@@ -920,7 +920,7 @@ function syncRiskBar() {
   }
 }
 
-function applySizing() {
+async function applySizing() {
   const acct = parseFloat(document.getElementById('risk-acct').value);
   const pct = parseFloat(document.getElementById('risk-pct').value);
   sizing.acct = isFinite(acct) && acct > 0 ? acct : null;
@@ -928,14 +928,39 @@ function applySizing() {
   sizing.on = !!sizing.acct;
   saveSizing();
   syncRiskBar();
+  // Rates must be in hand before the cards render, or the cross pairs report
+  // "no conversion rate" even though one was a single request away.
+  if (sizing.on) await ensureFxRates();
+  rerenderSizing();
   if (!scanning) runScan();
 }
 
-function toggleSizing() {
+async function toggleSizing() {
   sizing.on = !sizing.on && !!sizing.acct;
   saveSizing();
   syncRiskBar();
+  if (sizing.on) await ensureFxRates();
+  rerenderSizing();
   if (!scanning) runScan();
+}
+
+// Update the sizing block on cards that are already on screen, so turning
+// sizing on does not require waiting out a scan that is already running.
+function rerenderSizing() {
+  document.querySelectorAll('.res-card').forEach(card => {
+    const disp = card.querySelector('.res-pair')?.textContent;
+    const r = disp && resultRegistry[disp];
+    if (!r) return;
+    const existing = card.querySelector('.size-box');
+    const html = sizingHtml(r.pair, r.plan);
+    if (existing) {
+      if (html) existing.outerHTML = html; else existing.remove();
+    } else if (html) {
+      // Sits directly above the timing box, matching the scan-time order.
+      const timing = card.querySelector('.timing-box');
+      if (timing) timing.insertAdjacentHTML('beforebegin', html);
+    }
+  });
 }
 
 function saveSizing() {
@@ -1367,6 +1392,9 @@ updateClock();
 setInterval(updateClock, 1000);
 initPairSelect();
 syncRiskBar();
+// One cheap request, cached 5 minutes. Having the cross-pair conversion rates
+// ready up front means sizing never fails for want of a rate.
+if (sizing.on) ensureFxRates();
 fetchMacro();
 setInterval(fetchMacro, 60000);
 fetchCalendar();
