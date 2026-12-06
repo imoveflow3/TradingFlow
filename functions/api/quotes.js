@@ -22,32 +22,56 @@ export async function onRequestGet(context) {
   const chunks = [];
   for (let i = 0; i < symbols.length; i += CHUNK) chunks.push(symbols.slice(i, i + CHUNK));
 
+  // query1 and query2 are separate hosts. If one blocks or rate-limits our
+  // egress the other usually still answers, so a chunk retries before it is
+  // written off.
   await Promise.all(chunks.map(async chunk => {
-    try {
-      const yUrl = 'https://query1.finance.yahoo.com/v7/finance/spark?symbols='
-        + encodeURIComponent(chunk.join(',')) + '&range=1d&interval=15m';
-      const res = await fetch(yUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' } });
-      if (!res.ok) return;
-      const data = await res.json();
-      for (const r of data?.spark?.result || []) {
-        const meta = r?.response?.[0]?.meta;
-        if (!meta || meta.regularMarketPrice == null) continue;
-        const prev = meta.previousClose ?? meta.chartPreviousClose;
-        out[r.symbol] = {
-          price: meta.regularMarketPrice,
-          prevClose: prev,
-          changePct: prev ? ((meta.regularMarketPrice - prev) / prev) * 100 : 0,
-          volume: meta.regularMarketVolume ?? null,
-          marketTime: meta.regularMarketTime ?? null,
-        };
-      }
-    } catch (e) { /* chunk failed — others still return */ }
+    for (const host of ['query1', 'query2']) {
+      if (await fetchChunk(host, chunk, out)) return;
+    }
   }));
+
+  // An empty result means every host failed. Serve the stale copy instead of
+  // blanking the macro strip and the sizing rates.
+  if (!Object.keys(out).length) {
+    const stale = await cache.match(new Request(cacheKey.url), { ignoreMethod: true });
+    if (stale) return stale;
+    return json({ error: 'all quote sources failed', quotes: {}, ts: Date.now() }, 502);
+  }
 
   const resp = json({ quotes: out, ts: Date.now() });
   resp.headers.set('Cache-Control', `public, max-age=${CACHE_TTL}`);
   context.waitUntil(cache.put(cacheKey, resp.clone()));
   return resp;
+}
+
+// Fills `out` and returns true when the host produced at least one quote.
+async function fetchChunk(host, chunk, out) {
+  try {
+    const yUrl = 'https://' + host + '.finance.yahoo.com/v7/finance/spark?symbols='
+      + encodeURIComponent(chunk.join(',')) + '&range=1d&interval=15m';
+    const res = await fetch(yUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' } });
+    if (!res.ok) return false;
+    const data = await res.json();
+    let got = 0;
+    for (const r of data?.spark?.result || []) {
+      const meta = r?.response?.[0]?.meta;
+      if (!meta || meta.regularMarketPrice == null) continue;
+      const prev = meta.previousClose ?? meta.chartPreviousClose;
+      out[r.symbol] = {
+        price: meta.regularMarketPrice,
+        prevClose: prev,
+        changePct: prev ? ((meta.regularMarketPrice - prev) / prev) * 100 : 0,
+        volume: meta.regularMarketVolume ?? null,
+        marketTime: meta.regularMarketTime ?? null,
+        source: 'yahoo/' + host,
+      };
+      got++;
+    }
+    return got > 0;
+  } catch (e) {
+    return false;
+  }
 }
 
 function json(obj, status = 200) {

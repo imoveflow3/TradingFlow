@@ -1,0 +1,73 @@
+name: Signal alerts
+
+# Scans the market on a schedule and pushes a message when a setup fires, so
+# the scanner is useful with the browser tab closed.
+#
+# SETUP (one time):
+#   1. Create a webhook: a Discord channel webhook, a Slack incoming webhook,
+#      or a Telegram bot sendMessage URL.
+#   2. Repo -> Settings -> Secrets and variables -> Actions -> New secret
+#        TF_WEBHOOK_URL        the webhook URL
+#        TF_TELEGRAM_CHAT_ID   only if the URL is api.telegram.org
+#   3. Run it once by hand from the Actions tab to confirm delivery.
+#
+# Without TF_WEBHOOK_URL the job still runs and logs what would have fired, so
+# it is safe to merge before the secret exists.
+
+on:
+  schedule:
+    # Every hour at :05 during the FX week (Sunday 22:00 UTC – Friday 22:00 UTC).
+    # GitHub cron is UTC and schedules are best-effort, not to the second.
+    - cron: '5 * * * 1-5'
+    - cron: '5 22,23 * * 0'
+  workflow_dispatch:
+    inputs:
+      market:
+        description: 'spot or futures'
+        default: 'spot'
+      dry_run:
+        description: 'Scan and log without sending'
+        type: boolean
+        default: false
+
+concurrency:
+  group: alerts
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # Carries the "already alerted" state between runs so an unchanged setup
+      # does not fire every hour. restore-keys picks up the most recent state
+      # even though the save key is unique per run.
+      - name: Restore alert state
+        uses: actions/cache/restore@v4
+        with:
+          path: .alert-state.json
+          key: alert-state-${{ github.run_id }}
+          restore-keys: |
+            alert-state-
+
+      - name: Scan and alert
+        env:
+          TF_WEBHOOK_URL: ${{ secrets.TF_WEBHOOK_URL }}
+          TF_TELEGRAM_CHAT_ID: ${{ secrets.TF_TELEGRAM_CHAT_ID }}
+        run: |
+          node tools/alert-scan.mjs \
+            --market "${{ github.event.inputs.market || 'spot' }}" \
+            ${{ github.event.inputs.dry_run == 'true' && '--dry-run' || '' }}
+
+      - name: Save alert state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .alert-state.json
+          key: alert-state-${{ github.run_id }}

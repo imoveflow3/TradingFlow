@@ -195,6 +195,28 @@ body{padding-bottom:40px}
 .tfplan-note strong{color:var(--text);font-family:'Fira Code',monospace}
 
 /* TRADE PLAN */
+/* position sizing bar */
+.risk-bar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;background:var(--glass2);border:1px solid var(--border);border-radius:12px;padding:10px 16px;margin-bottom:14px}
+.risk-title{font-family:'Orbitron',sans-serif;font-size:9px;font-weight:700;color:var(--neon2);letter-spacing:0.1em}
+.risk-field{display:flex;align-items:center;gap:6px;font-family:'Fira Code',monospace;font-size:9.5px;color:var(--muted);letter-spacing:0.06em}
+.risk-field input{width:88px;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:6px;padding:5px 8px;color:var(--text);font-family:'Fira Code',monospace;font-size:11px}
+.risk-field input:focus{outline:none;border-color:var(--neon2)}
+.risk-out{flex:1;min-width:200px;font-family:'Fira Code',monospace;font-size:10.5px;color:var(--muted)}
+.risk-out.on{color:var(--green)}
+.risk-apply{background:rgba(59,130,246,0.14);border:1px solid rgba(59,130,246,0.35);color:var(--neon2);border-radius:6px;padding:5px 12px;font-family:'Orbitron',sans-serif;font-size:9px;font-weight:700;letter-spacing:0.08em;cursor:pointer}
+.risk-apply:hover{background:rgba(59,130,246,0.24)}
+.risk-apply.ghost{background:transparent;border-color:var(--border);color:var(--muted)}
+.risk-apply.ghost.on{border-color:rgba(16,185,129,0.4);color:var(--green)}
+.size-box{margin:0 16px 10px;background:rgba(16,185,129,0.06);border:1px solid rgba(16,185,129,0.22);border-radius:8px;padding:9px 12px}
+.size-t{font-family:'Orbitron',sans-serif;font-size:8.5px;font-weight:700;color:var(--green);letter-spacing:0.1em;margin-bottom:5px}
+.size-v{font-family:'Fira Code',monospace;font-size:12.5px;color:var(--text);font-weight:600}
+.size-s{font-family:'Fira Code',monospace;font-size:10px;color:var(--muted);margin-top:4px;line-height:1.5}
+.size-box.warn{background:rgba(245,158,11,0.06);border-color:rgba(245,158,11,0.25)}
+.size-box.warn .size-t{color:var(--gold)}
+/* data freshness */
+.age-chip{font-family:'Fira Code',monospace;font-size:9px;padding:2px 7px;border-radius:999px;border:1px solid var(--border);color:var(--muted);margin-left:6px;white-space:nowrap}
+.age-chip.fresh{border-color:rgba(16,185,129,0.35);color:var(--green)}
+.age-chip.stale{border-color:rgba(245,158,11,0.4);color:var(--gold)}
 .res-plan{padding:12px 16px}
 .plan-title{font-family:'Orbitron',sans-serif;font-size:9px;color:var(--muted);letter-spacing:0.1em;margin-bottom:8px}
 .plan-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
@@ -272,6 +294,19 @@ body{padding-bottom:40px}
     </div>
   </div>
 
+  <div class="risk-bar" id="risk-bar">
+    <span class="risk-title">POSITION SIZING</span>
+    <label class="risk-field">ACCOUNT $
+      <input type="number" id="risk-acct" min="0" step="100" placeholder="25000"/>
+    </label>
+    <label class="risk-field">RISK %
+      <input type="number" id="risk-pct" min="0.1" max="100" step="0.1" placeholder="1"/>
+    </label>
+    <span class="risk-out" id="risk-out">Enter an account size to size every plan to your risk.</span>
+    <button class="risk-apply" onclick="applySizing()">APPLY</button>
+    <button class="risk-apply ghost" onclick="toggleSizing()" id="risk-toggle">OFF</button>
+  </div>
+
   <div id="scan-progress">
     <div class="prog-row">
       <span class="prog-label" id="prog-label">Initializing…</span>
@@ -291,7 +326,17 @@ body{padding-bottom:40px}
 
 </div>
 
-<script>
+<script type="module">
+// The scoring math lives in engine.js so the scanner, the alert worker and the
+// backtest all run the exact same code. Changing it here changes all three.
+import {
+  TFS, ema, emaSeries, rsi, macdHist, atr, aggregate,
+  findPivots, readStructure, rateTF,
+  compositeOf, verdictOf, buildPlan,
+  positionSize, unitValueUsd, FUT_MICRO,
+  candleAge, fmtAge,
+} from './engine.js';
+
 // ═══════════════════════════════════════════════════════════
 // NEWS SENTIMENT — TUNABLE CONFIG (edit these freely)
 // ═══════════════════════════════════════════════════════════
@@ -408,138 +453,8 @@ function setMarketMode(mode) {
   document.getElementById('scan-progress').classList.remove('active');
 }
 
-// timeframe: yahoo interval + weight (higher TF = heavier) + display
-const TFS = [
-  { id:'1wk', disp:'1W',  weight:3.0, agg:1 },
-  { id:'1d',  disp:'1D',  weight:2.5, agg:1 },
-  { id:'60m', disp:'4H',  weight:2.0, agg:4 },  // aggregated from 1H
-  { id:'60m', disp:'1H',  weight:1.5, agg:1 },
-  { id:'15m', disp:'15M', weight:1.0, agg:1 },
-  { id:'5m',  disp:'5M',  weight:0.7, agg:1 },
-  { id:'1m',  disp:'1M',  weight:0.4, agg:1 },
-];
-
-// ─── INDICATORS ──────────────────────────────────────────────
-function ema(arr, period) {
-  if (arr.length < period) return null;
-  const k = 2 / (period + 1);
-  let e = arr.slice(0, period).reduce((a,b) => a+b, 0) / period;
-  for (let i = period; i < arr.length; i++) e = arr[i] * k + e * (1 - k);
-  return e;
-}
-function emaSeries(arr, period) {
-  if (arr.length < period) return [];
-  const k = 2 / (period + 1);
-  const out = [];
-  let e = arr.slice(0, period).reduce((a,b) => a+b, 0) / period;
-  out.push(e);
-  for (let i = period; i < arr.length; i++) { e = arr[i] * k + e * (1 - k); out.push(e); }
-  return out;
-}
-function rsi(closes, period = 14) {
-  if (closes.length < period + 1) return null;
-  let gains = 0, losses = 0;
-  for (let i = 1; i <= period; i++) {
-    const d = closes[i] - closes[i-1];
-    if (d > 0) gains += d; else losses -= d;
-  }
-  let ag = gains / period, al = losses / period;
-  for (let i = period + 1; i < closes.length; i++) {
-    const d = closes[i] - closes[i-1];
-    ag = (ag * (period - 1) + Math.max(d, 0)) / period;
-    al = (al * (period - 1) + Math.max(-d, 0)) / period;
-  }
-  if (al === 0) return 100;
-  return 100 - 100 / (1 + ag / al);
-}
-function macdHist(closes) {
-  if (closes.length < 35) return null;
-  const f = emaSeries(closes, 12), s = emaSeries(closes, 26);
-  const align = f.slice(f.length - s.length);
-  const macd = align.map((v, i) => v - s[i]);
-  if (macd.length < 9) return null;
-  const sig = emaSeries(macd, 9);
-  return macd[macd.length-1] - sig[sig.length-1];
-}
-function atr(h, l, c, period = 14) {
-  if (c.length < period + 1) return null;
-  const trs = [];
-  for (let i = 1; i < c.length; i++) {
-    trs.push(Math.max(h[i]-l[i], Math.abs(h[i]-c[i-1]), Math.abs(l[i]-c[i-1])));
-  }
-  return trs.slice(-period).reduce((a,b) => a+b, 0) / period;
-}
-
-// aggregate N candles into 1 (for 4H from 1H)
-function aggregate(d, n) {
-  const out = { t:[], o:[], h:[], l:[], c:[] };
-  for (let i = 0; i + n <= d.c.length; i += n) {
-    out.t.push(d.t[i]);
-    out.o.push(d.o[i]);
-    out.c.push(d.c[i + n - 1]);
-    out.h.push(Math.max(...d.h.slice(i, i + n)));
-    out.l.push(Math.min(...d.l.slice(i, i + n)));
-  }
-  return out;
-}
-
-// ── CHART STRUCTURE READING ──────────────────────────────────
-// Swing pivots (fractal highs/lows): a bar higher/lower than k bars each side.
-function findPivots(h, l, k = 2) {
-  const highs = [], lows = [];
-  for (let i = k; i < h.length - k; i++) {
-    let isH = true, isL = true;
-    for (let j = 1; j <= k; j++) {
-      if (h[i] < h[i-j] || h[i] < h[i+j]) isH = false;
-      if (l[i] > l[i-j] || l[i] > l[i+j]) isL = false;
-    }
-    if (isH) highs.push({ i, p: h[i] });
-    if (isL) lows.push({ i, p: l[i] });
-  }
-  return { highs, lows };
-}
-
-// Classify trend from the last swings: HH+HL = uptrend, LH+LL = downtrend.
-function readStructure(d) {
-  const { highs, lows } = findPivots(d.h, d.l, 2);
-  if (highs.length < 2 || lows.length < 2) return null;
-  const h1 = highs[highs.length-1].p, h2 = highs[highs.length-2].p;
-  const l1 = lows[lows.length-1].p,  l2 = lows[lows.length-2].p;
-  const hh = h1 > h2, hl = l1 > l2, lh = h1 < h2, ll = l1 < l2;
-  let trend, label;
-  if (hh && hl)      { trend = 'up';    label = 'UPTREND (HH + HL)'; }
-  else if (lh && ll) { trend = 'down';  label = 'DOWNTREND (LH + LL)'; }
-  else if (hh && ll) { trend = 'range'; label = 'EXPANDING RANGE'; }
-  else               { trend = 'range'; label = 'RANGE / CONSOLIDATION'; }
-
-  // nearest support (pivot low below price) and resistance (pivot high above)
-  const price = d.c[d.c.length - 1];
-  let sup = null, res = null;
-  for (const x of lows)  if (x.p < price && (sup == null || x.p > sup)) sup = x.p;
-  for (const x of highs) if (x.p > price && (res == null || x.p < res)) res = x.p;
-
-  return { trend, label, sup, res, lastHigh: h1, lastLow: l1 };
-}
-
-// rate one timeframe: indicator votes + chart-structure vote
-function rateTF(d) {
-  const c = d.c;
-  if (!c || c.length < 40) return null;
-  const price = c[c.length - 1];
-  const r = rsi(c);
-  const e20 = ema(c, 20), e50 = ema(c, 50) ?? ema(c, Math.min(50, c.length - 1));
-  const mh = macdHist(c);
-  const st = readStructure(d);
-  let votes = 0, total = 0;
-  if (r != null)  { total++; if (r > 55) votes++; else if (r < 45) votes--; }
-  if (e20 != null){ total++; if (price > e20) votes++; else votes--; }
-  if (e20 != null && e50 != null) { total++; if (e20 > e50) votes++; else votes--; }
-  if (mh != null) { total++; if (mh > 0) votes++; else votes--; }
-  if (st) { total += 1.5; if (st.trend === 'up') votes += 1.5; else if (st.trend === 'down') votes -= 1.5; }
-  if (!total) return null;
-  const score = votes / total;
-  return { sig: score > 0.25 ? 'bull' : score < -0.25 ? 'bear' : 'neut', score, rsi: r, structure: st };
-}
+// Indicators, structure reading, timeframe rating, composite/verdict and the
+// trade plan all come from engine.js (imported at the top of this script).
 
 // ─── NEWS SENTIMENT (lazy, per-pair) ─────────────────────────
 const newsCache = {};        // sym -> { items, tag, score, ts }
@@ -866,6 +781,7 @@ function clearCalibration(pairDisp) {
 // the newest candles the market has printed.
 const CLIENT_TTL = { '1m': 25e3, '5m': 45e3, '15m': 60e3, '60m': 120e3, '1d': 300e3, '1wk': 600e3 };
 const candleCache = {};
+const lastSource = {};   // sym -> candle payload, only when a fallback source answered
 async function getCandles(sym, interval) {
   const key = sym + '|' + interval;
   const hit = candleCache[key];
@@ -874,6 +790,10 @@ async function getCandles(sym, interval) {
   if (!res.ok) throw new Error('candles ' + res.status);
   const d = await res.json();
   if (!d.c || d.c.length < 10) throw new Error('thin data');
+  // Track which upstream answered, so a fallback source is visible on the card
+  // instead of silently changing the numbers.
+  if (d.source && d.source !== 'yahoo/query1') lastSource[sym] = d;
+  else delete lastSource[sym];
   candleCache[key] = { data: d, ts: Date.now() };
   return applyOffset(d, calOffsets[sym]);
 }
@@ -947,17 +867,124 @@ function refreshConfidence(pairDisp) {
   });
 }
 
+// ─── POSITION SIZING ─────────────────────────────────────────
+// Turns a plan's stop distance into an actual tradeable size for the account.
+// Sizing math is in engine.js; this is the state, the FX rates it needs and
+// the rendering.
+let sizing = { on: false, acct: null, pct: 1 };
+try {
+  const s = JSON.parse(localStorage.getItem('tf_risk') || 'null');
+  if (s && typeof s.acct === 'number') sizing = { on: !!s.on, acct: s.acct, pct: s.pct || 1 };
+} catch (e) {}
+
+// Cross pairs (EUR/GBP, EUR/JPY, GBP/JPY) are quoted in a non-USD currency, so
+// converting their risk to dollars needs the quote currency's USD rate.
+const FX_RATE_SYMS = ['GBPUSD=X', 'USDJPY=X', 'USDCHF=X', 'USDCAD=X', 'EURUSD=X'];
+let fxRates = {}, fxRatesTs = 0;
+async function ensureFxRates() {
+  if (Date.now() - fxRatesTs < 300e3 && Object.keys(fxRates).length) return fxRates;
+  try {
+    const res = await fetch('/api/quotes?symbols=' + FX_RATE_SYMS.join(','), { cache: 'no-store' });
+    if (!res.ok) throw new Error('quotes ' + res.status);
+    const j = await res.json();
+    const out = {};
+    for (const [sym, q] of Object.entries(j.quotes || {})) if (q.price) out[sym] = q.price;
+    if (Object.keys(out).length) { fxRates = out; fxRatesTs = Date.now(); }
+  } catch (e) { /* keep whatever we had; sizing reports "no rate" rather than guessing */ }
+  return fxRates;
+}
+
+function riskUsd() {
+  if (!sizing.acct || !sizing.pct) return null;
+  return sizing.acct * (sizing.pct / 100);
+}
+
+function syncRiskBar() {
+  const acct = document.getElementById('risk-acct');
+  const pct = document.getElementById('risk-pct');
+  const out = document.getElementById('risk-out');
+  const tog = document.getElementById('risk-toggle');
+  if (sizing.acct) acct.value = sizing.acct;
+  if (sizing.pct) pct.value = sizing.pct;
+  tog.textContent = sizing.on ? 'ON' : 'OFF';
+  tog.classList.toggle('on', sizing.on);
+  const r = riskUsd();
+  if (sizing.on && r) {
+    out.textContent = 'Risking $' + r.toFixed(2) + ' per trade — every plan below is sized so a stop-out loses that and no more.';
+    out.classList.add('on');
+  } else {
+    out.textContent = sizing.acct
+      ? 'Sizing off. Turn it on to size each plan to your risk.'
+      : 'Enter an account size to size every plan to your risk.';
+    out.classList.remove('on');
+  }
+}
+
+function applySizing() {
+  const acct = parseFloat(document.getElementById('risk-acct').value);
+  const pct = parseFloat(document.getElementById('risk-pct').value);
+  sizing.acct = isFinite(acct) && acct > 0 ? acct : null;
+  sizing.pct = isFinite(pct) && pct > 0 ? pct : 1;
+  sizing.on = !!sizing.acct;
+  saveSizing();
+  syncRiskBar();
+  if (!scanning) runScan();
+}
+
+function toggleSizing() {
+  sizing.on = !sizing.on && !!sizing.acct;
+  saveSizing();
+  syncRiskBar();
+  if (!scanning) runScan();
+}
+
+function saveSizing() {
+  try { localStorage.setItem('tf_risk', JSON.stringify(sizing)); } catch (e) {}
+}
+
+// Render the sizing block for one plan. Returns '' when sizing is off.
+function sizingHtml(pair, plan) {
+  if (!sizing.on || !plan) return '';
+  const risk = riskUsd();
+  if (!risk) return '';
+  const res = positionSize({ sym: pair.sym, entry: plan.entry, sl: plan.sl, riskUsd: risk, rates: fxRates });
+  if (res.error) {
+    return '<div class="size-box warn"><div class="size-t">POSITION SIZE</div>' +
+      '<div class="size-v">—</div><div class="size-s">' + escHtml(res.error) + '</div></div>';
+  }
+
+  const unitLabel = res.unit === 'contract' ? (res.size === 1 ? 'contract' : 'contracts')
+                  : res.unit === 'lot' ? (res.size === 1 ? 'lot' : 'lots') : res.unit;
+  const tooSmall = res.size <= 0;
+  const microLine = res.micro && res.micro.size > 0
+    ? '<br>Full-size is more than your risk allows. ' + res.micro.size + ' × <strong>' + res.micro.name +
+      '</strong> (micro) fits instead.'
+    : '';
+
+  return '<div class="size-box' + (tooSmall ? ' warn' : '') + '">' +
+    '<div class="size-t">POSITION SIZE — $' + risk.toFixed(0) + ' RISK (' + sizing.pct + '% of $' + sizing.acct.toLocaleString() + ')</div>' +
+    '<div class="size-v">' + (tooSmall ? 'below minimum size' : res.size + ' ' + unitLabel) + '</div>' +
+    '<div class="size-s">Stop is ' + fmtP(res.stopDist, pair.dec) + ' away = $' + res.riskPerUnit.toFixed(2) +
+    ' per ' + (res.unit === 'contract' ? 'contract' : res.unit) + '. ' +
+    (tooSmall ? 'One unit already risks more than $' + risk.toFixed(0) + ' — widen the account, cut the risk %, or trade a smaller contract.' : 'Exact size: ' + res.rawSize.toFixed(3) + '.') +
+    microLine +
+    '</div></div>';
+}
+
 // ─── SCAN ENGINE ─────────────────────────────────────────────
 let scanning = false;
 
 async function analyzePair(pair, onTf) {
   const tfResults = [];
+  const ages = {};
   for (let i = 0; i < TFS.length; i++) {
     const tf = TFS[i];
     onTf && onTf(i, 'scanning');
     let rating = null, data = null;
     try {
       let d = await getCandles(pair.sym, tf.id);
+      // Record freshness before aggregation — 4H inherits the 1H timestamp.
+      ages[tf.disp] = candleAge(d, tf.id);
       if (tf.agg > 1) d = aggregate(d, tf.agg);
       rating = rateTF(d);
       data = { t: d.t.slice(-120), o: d.o.slice(-120), h: d.h.slice(-120), l: d.l.slice(-120), c: d.c.slice(-120) };
@@ -968,76 +995,15 @@ async function analyzePair(pair, onTf) {
     onTf && onTf(i, rating ? 'done-' + rating.sig : 'done-neut');
   }
 
-  // composite score: weighted average of tf scores
-  let wsum = 0, sum = 0, used = 0;
-  tfResults.forEach(r => { if (r.rating) { sum += r.rating.score * r.weight; wsum += r.weight; used++; } });
-  if (!used) return null;
-  const composite = sum / wsum; // -1..1
+  // Composite score, verdict and trade plan — all from engine.js.
+  const comp = compositeOf(tfResults);
+  if (!comp) return null;
+  const { composite, used } = comp;
+  const verdict = verdictOf(composite);
 
-  const verdict =
-    composite >= 0.5  ? 'STRONG BUY'  :
-    composite >= 0.15 ? 'BUY'         :
-    composite <= -0.5 ? 'STRONG SELL' :
-    composite <= -0.15? 'SELL'        : 'NEUTRAL';
-
-  // trade plan from 1H ATR (fallback 1D)
+  // Plan is measured on 1H ATR, falling back to 1D.
   const src = pair._h1 || pair._d1;
-  let plan = null;
-  if (src && verdict !== 'NEUTRAL') {
-    const a = atr(src.h, src.l, src.c);
-    const entry = src.c[src.c.length - 1];
-    const e20 = ema(src.c, 20);
-    if (a && entry) {
-      const long = composite > 0;
-      const st = readStructure(src);
-      let tp = long ? entry + 2 * a : entry - 2 * a;
-      const sl = long ? entry - 1 * a : entry + 1 * a;
-      let tpCapped = false;
-      if (st) {
-        if (long && st.res != null && st.res < tp && st.res > entry) { tp = st.res; tpCapped = true; }
-        if (!long && st.sup != null && st.sup > tp && st.sup < entry) { tp = st.sup; tpCapped = true; }
-      }
-
-      // WHEN TO GET IN: structure first, then EMA20 position.
-      let entryMode, entryZoneLo = null, entryZoneHi = null;
-      const dist = e20 != null ? Math.abs(entry - e20) : 0;
-      const nearWall = st && (long
-        ? (st.res != null && st.res - entry < 0.7 * a)
-        : (st.sup != null && entry - st.sup < 0.7 * a));
-      if (st && ((long && st.trend === 'down') || (!long && st.trend === 'up'))) {
-        entryMode = 'structure'; // signal against chart structure — skip
-      } else if (nearWall) {
-        entryMode = 'wall'; // right against S/R — wait for break or pullback
-      } else if (e20 == null || dist <= 0.35 * a) {
-        entryMode = 'now';
-      } else if (long ? entry > e20 : entry < e20) {
-        entryMode = 'pullback';
-        entryZoneLo = Math.min(e20, e20 + (long ? 0.25 : -0.25) * a);
-        entryZoneHi = Math.max(e20, e20 + (long ? 0.25 : -0.25) * a);
-        if (st && long && st.sup != null && Math.abs(st.sup - e20) < a) entryZoneLo = Math.min(entryZoneLo, st.sup);
-        if (st && !long && st.res != null && Math.abs(st.res - e20) < a) entryZoneHi = Math.max(entryZoneHi, st.res);
-      } else {
-        entryMode = 'confirm'; // price on wrong side of EMA20 — wait for reclaim
-      }
-
-      // WHEN TO GET OUT (time estimate): TP distance vs average net 1H bar drift.
-      const tail = src.c.slice(-40);
-      let drift = 0;
-      for (let i = 1; i < tail.length; i++) drift += Math.abs(tail[i] - tail[i-1]);
-      drift = drift / (tail.length - 1) || a * 0.5;
-      const barsToTp = (2 * a) / drift;
-      const hrsLo = Math.max(2, Math.round(barsToTp * 0.8));
-      const hrsHi = Math.max(hrsLo + 2, Math.round(barsToTp * 2));
-
-      plan = {
-        entry, tp, sl, atr: a, long,
-        rr: ((Math.abs(tp - entry)) / (Math.abs(entry - sl) || 1)).toFixed(1) + ' : 1',
-        entryMode, entryZoneLo, entryZoneHi, e20,
-        etaLo: hrsLo, etaHi: hrsHi,
-        st, tpCapped
-      };
-    }
-  }
+  const plan = verdict === 'NEUTRAL' ? null : buildPlan(src, composite);
 
   // day change from 1D data
   let chgPct = null;
@@ -1048,7 +1014,7 @@ async function analyzePair(pair, onTf) {
 
   const confidence = computeConfidence(pair, composite, verdict);
 
-  return { pair, tfResults, composite, verdict, plan, chgPct, used, confidence };
+  return { pair, tfResults, composite, verdict, plan, chgPct, used, confidence, ages };
 }
 
 async function runScan() {
@@ -1062,6 +1028,10 @@ async function runScan() {
   const prog = document.getElementById('scan-progress');
   prog.classList.add('active');
   const progTfs = document.getElementById('prog-tfs');
+
+  // Sizing needs USD conversion rates for the cross pairs; fetch before the
+  // first card renders so no plan shows an unsized block then fills in late.
+  if (sizing.on) await ensureFxRates();
 
   const list = selectedPair === 'ALL' ? PAIRS : PAIRS.filter(x => x.disp === selectedPair);
   const total = list.length;
@@ -1233,6 +1203,29 @@ function showTfPlan(pairDisp, tfIdx, cardId) {
 
 // ─── RENDER ──────────────────────────────────────────────────
 function fmtP(v, dec) { return v == null ? '—' : v.toFixed(dec); }
+
+// Honest freshness: the age of the newest candle the plan was built on, not a
+// "LIVE" badge. Yahoo delays some feeds (futures by up to ~15 minutes), and
+// overnight or weekend data is last session's close.
+function ageChipHtml(ages) {
+  if (!ages) return '';
+  const a = ages['1H'] || ages['1D'] || ages['15M'];
+  if (!a) return '';
+  const cls = a.stale ? 'stale' : 'fresh';
+  const title = a.stale
+    ? 'Newest 1H candle is ' + fmtAge(a.ageMs) + ' old — older than this timeframe should be. Market may be closed, or the feed is delayed. Treat the entry price as indicative.'
+    : 'Newest 1H candle is ' + fmtAge(a.ageMs) + ' old.';
+  return '<div class="age-chip ' + cls + '" title="' + escHtml(title) + '">' +
+    (a.stale ? '⚠ ' : '● ') + 'data ' + fmtAge(a.ageMs) + ' old</div>';
+}
+
+// Shown only when the primary feed failed and a backup answered.
+function sourceChipHtml(sym) {
+  const d = lastSource[sym];
+  if (!d) return '';
+  const note = d.sourceNote || ('Served by ' + d.source + ' — the primary feed did not answer.');
+  return '<div class="age-chip stale" title="' + escHtml(note) + '">⚠ source: ' + escHtml(d.source) + '</div>';
+}
 let cardSeq = 0;
 
 function renderResult(r, pair, idx) {
@@ -1307,6 +1300,7 @@ function renderResult(r, pair, idx) {
         '<div class="plan-meta"><span>R:R ' + p.rr + '</span><span>1H ATR ' + fmtP(p.atr, d) + '</span></div>' +
       '</div>' +
       structRow +
+      sizingHtml(pair, p) +
       '<div class="timing-box">' +
         '<div class="timing-title">WHEN TO GET IN</div>' +
         '<div class="timing-main">' + timingMain + '</div>' +
@@ -1330,7 +1324,8 @@ function renderResult(r, pair, idx) {
     '<div class="res-head">' +
       '<div><div class="res-pair">' + pair.disp + '</div><div class="res-name">' + pair.name + '</div>' + calBadge + '</div>' +
       '<div><div class="res-price">' + (price != null ? fmtP(price, pair.dec) : '—') + '</div>' +
-      (r.chgPct != null ? '<div class="res-chg ' + chgCls + '">' + (r.chgPct >= 0 ? '+' : '') + r.chgPct.toFixed(2) + '% today</div>' : '') + '</div>' +
+      (r.chgPct != null ? '<div class="res-chg ' + chgCls + '">' + (r.chgPct >= 0 ? '+' : '') + r.chgPct.toFixed(2) + '% today</div>' : '') +
+      ageChipHtml(r.ages) + sourceChipHtml(pair.sym) + '</div>' +
     '</div>' +
     '<div class="res-verdict">' +
       '<span class="verdict-badge ' + vClass + '">' + r.verdict + confidenceHtml(r.confidence) + '</span>' +
@@ -1371,12 +1366,14 @@ function updateClock() {
 updateClock();
 setInterval(updateClock, 1000);
 initPairSelect();
+syncRiskBar();
 fetchMacro();
 setInterval(fetchMacro, 60000);
 fetchCalendar();
 
 // ─── AUTO-UPDATE ─────────────────────────────────────────────
 let autoTimer = null;
+window.toggleAuto = toggleAuto;
 function toggleAuto() {
   const on = document.getElementById('auto-update').checked;
   if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
@@ -1385,6 +1382,15 @@ function toggleAuto() {
     autoTimer = setInterval(() => { if (!scanning && !document.hidden) runScan(); }, 60000);
   }
 }
+// ─── INLINE-HANDLER BRIDGE ───────────────────────────────────
+// This script is a module, so its functions are not globals. The HTML uses
+// onclick="name(...)" attributes, which resolve against window — so every
+// function named in an attribute has to be published here explicitly.
+Object.assign(window, {
+  runScan, setMarketMode, pickPair, showTfPlan, toggleNews,
+  calibrate, clearCalibration, dismissEventBanner, toggleAuto,
+  applySizing, toggleSizing,
+});
 </script>
 <script src="bg-fx.js"></script>
 </body>
