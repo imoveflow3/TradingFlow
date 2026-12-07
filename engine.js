@@ -1,8 +1,8 @@
 // TradingFlow scoring engine — the single copy of the math.
 //
-// Imported by scan.html (browser), functions/api/alerts.js (Cloudflare Worker)
-// and tools/backtest.mjs (Node). Keeping one copy is the point: a backtest that
-// replays different code than the live scanner proves nothing.
+// Imported by scan.html (browser), tools/alert-scan.mjs (the scheduled alert
+// job) and tools/backtest.mjs (Node). Keeping one copy is the point: a backtest
+// that replays different code than the live scanner proves nothing.
 //
 // Everything here is pure. No fetch, no DOM, no globals.
 

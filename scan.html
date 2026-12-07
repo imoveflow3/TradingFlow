@@ -547,6 +547,7 @@ function renderNewsPanel(panel, n) {
 // ─── ECONOMIC CALENDAR (high-impact event flags) ─────────────
 // Flag/badge layer only — does not alter composite scoring.
 let todaysEvents = [];   // high-impact events scheduled today (ET)
+let calendarSource = null; // which upstream answered: 'forexfactory/live', 'snapshot', 'none'
 
 // currency -> instrument symbols affected
 const CUR_MAP = {
@@ -570,8 +571,12 @@ async function fetchCalendar() {
   try {
     const res = await fetch('/api/calendar');
     if (!res.ok) return;
-    const data = await res.json();
+    const body = await res.json();
+    // The endpoint used to return a bare array; it now returns
+    // { events, source, fetchedAt } so the fallback source is visible.
+    const data = Array.isArray(body) ? body : body?.events;
     if (!Array.isArray(data)) return;
+    calendarSource = Array.isArray(body) ? null : (body.source || null);
 
     const todayKey = etDayKey(new Date());
     todaysEvents = data.filter(e => {

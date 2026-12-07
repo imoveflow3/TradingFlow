@@ -1,0 +1,66 @@
+name: Economic calendar snapshot
+
+# ForexFactory rate-limits Cloudflare's datacenter egress (429) while serving
+# ordinary IPs fine, so /api/calendar cannot reliably fetch it at request time.
+# This job pulls the feed from a GitHub runner and commits it as a static file
+# that Pages serves, and /api/calendar falls back to.
+#
+# Same failure mode as Google News blocking the news endpoint: the upstream is
+# fine, our egress is the problem, so fetch from somewhere else.
+
+on:
+  schedule:
+    # Hourly. The weekly schedule barely changes intraday, but revisions and
+    # actual-vs-forecast values land through the day.
+    - cron: '20 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: calendar
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch calendar
+        run: |
+          mkdir -p data
+          curl -sS --fail --retry 3 --retry-delay 5 \
+            -A "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)" \
+            https://nfs.faireconomy.media/ff_calendar_thisweek.json \
+            -o /tmp/calendar.json
+
+          # Refuse to commit anything that is not a non-empty JSON array —
+          # an error page overwriting the snapshot would be worse than a stale one.
+          node -e '
+            const d = JSON.parse(require("fs").readFileSync("/tmp/calendar.json", "utf8"));
+            if (!Array.isArray(d) || !d.length) { console.error("not a non-empty array"); process.exit(1); }
+            console.log("ok: " + d.length + " events");
+          '
+          node -e '
+            const fs = require("fs");
+            const events = JSON.parse(fs.readFileSync("/tmp/calendar.json", "utf8"));
+            fs.writeFileSync("data/calendar.json", JSON.stringify({
+              fetchedAt: Date.now(), source: "forexfactory", events,
+            }));
+          '
+
+      - name: Commit if changed
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/calendar.json
+          # `fetchedAt` changes every run, so compare the events themselves.
+          if git diff --cached --quiet; then
+            echo "No change."
+          else
+            git commit -m "Update economic calendar snapshot [skip ci]"
+            git push
+          fi
