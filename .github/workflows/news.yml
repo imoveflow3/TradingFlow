@@ -1,0 +1,54 @@
+name: World news snapshot
+
+# Builds data/news.json: world financial news, classified by theme and mapped
+# onto the instruments and sectors each story tends to move.
+#
+# This runs in Actions rather than in a Pages Function because several of these
+# publishers refuse Cloudflare's datacenter egress (Google News answers 503,
+# ForexFactory 429) while serving an ordinary IP fine. Fetching from a runner
+# and committing the result is the only arrangement that has held up.
+
+on:
+  schedule:
+    # Every 30 minutes. Markets react faster than that, but the flow meter on
+    # the page re-reads live prices every two minutes independently.
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: news
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # news-build.mjs exits non-zero rather than writing an empty file, so a
+      # bad run leaves the previous good snapshot in place.
+      - name: Build news snapshot
+        run: node tools/news-build.mjs --out data/news.json
+
+      - name: Commit if changed
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/news.json
+          if git diff --cached --quiet; then
+            echo "No change."
+          else
+            git commit -m "Update world news snapshot [skip ci]"
+            # The calendar job writes to the same branch on its own schedule,
+            # so rebase onto whatever landed first instead of failing.
+            git pull --rebase --autostash origin main
+            git push
+          fi
