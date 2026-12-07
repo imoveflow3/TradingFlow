@@ -14,8 +14,19 @@ const MAX_ITEMS = 8;
 const MAX_LEN = 200;
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)';
 
+// The world snapshot is read straight from the repo rather than from this
+// deployment's own files. Those commits land every 30 minutes and carry
+// [skip ci] so Cloudflare does not spend a build on each one — the free tier
+// allows 500 builds a month and this job alone would ask for about 1,400.
+// Reading from raw keeps the data current without rebuilding the site.
+const RAW_BASE = 'https://raw.githubusercontent.com/imoveflow3/TradingFlow/main';
+const WORLD_TTL = 600;
+
 export async function onRequestGet(context) {
   const url = new URL(context.request.url);
+
+  if (url.searchParams.get('feed') === 'world') return worldNews(context, url);
+
   const s = (url.searchParams.get('s') || '').trim().slice(0, MAX_LEN);
   const q = (url.searchParams.get('q') || '').trim().slice(0, MAX_LEN);
   if (!s && !q) return json({ error: 's or q required' }, 400);
@@ -50,6 +61,46 @@ export async function onRequestGet(context) {
 
   const resp = json(items);
   resp.headers.set('Cache-Control', `public, max-age=${CACHE_TTL}`);
+  context.waitUntil(cache.put(cacheKey, resp.clone()));
+  return resp;
+}
+
+// Aggregated world news, built by tools/news-build.mjs in GitHub Actions.
+// Order: the repo's current copy, then whatever shipped with this deployment,
+// then the stale edge copy.
+async function worldNews(context, url) {
+  const cache = caches.default;
+  const cacheKey = new Request(url.origin + '/api/news?feed=world');
+  const hit = await cache.match(cacheKey);
+  if (hit) return hit;
+
+  const attempts = [];
+  let payload = null;
+
+  for (const [label, src] of [['raw', RAW_BASE + '/data/news.json'], ['bundled', url.origin + '/data/news.json']]) {
+    try {
+      const res = await fetch(src, { headers: { 'User-Agent': UA } });
+      if (!res.ok) { attempts.push(label + ': HTTP ' + res.status); continue; }
+      const body = await res.json();
+      if (!Array.isArray(body?.articles)) { attempts.push(label + ': unexpected shape'); continue; }
+      payload = body;
+      payload.servedFrom = label;
+      attempts.push(label + ': ok');
+      break;
+    } catch (e) {
+      attempts.push(label + ': fetch failed');
+    }
+  }
+
+  if (!payload) {
+    const stale = await cache.match(new Request(cacheKey.url), { ignoreMethod: true });
+    if (stale) return stale;
+    return json({ error: 'news snapshot unavailable', attempts }, 502);
+  }
+
+  payload.attempts = attempts;
+  const resp = json(payload);
+  resp.headers.set('Cache-Control', `public, max-age=${WORLD_TTL}`);
   context.waitUntil(cache.put(cacheKey, resp.clone()));
   return resp;
 }

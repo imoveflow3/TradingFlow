@@ -161,8 +161,10 @@ function ago(ts) {
 async function load() {
   let data;
   try {
-    const res = await fetch('/data/news.json', { cache: 'no-store' });
-    if (!res.ok) throw new Error('news.json ' + res.status);
+    // Through the API, not the static file: snapshot commits skip the
+    // Cloudflare build, so this deployment's own copy can be hours behind.
+    const res = await fetch('/api/news?feed=world', { cache: 'no-store' });
+    if (!res.ok) throw new Error('news feed ' + res.status);
     data = await res.json();
   } catch (e) {
     document.getElementById('page').innerHTML =

@@ -11,8 +11,10 @@ name: Signal alerts
 #        TF_TELEGRAM_CHAT_ID   only if the URL is api.telegram.org
 #   3. Run it once by hand from the Actions tab to confirm delivery.
 #
-# Without TF_WEBHOOK_URL the job still runs and logs what would have fired, so
-# it is safe to merge before the secret exists.
+# Without TF_WEBHOOK_URL the job runs, logs what would have fired, and exits
+# cleanly — so it is safe to merge before the secret exists and the run does
+# not show up red. Those setups are not marked as alerted, so the first real
+# run still sends them.
 
 on:
   schedule:

@@ -122,8 +122,10 @@ function buildMessage(fired) {
 async function send(text) {
   const url = process.env.TF_WEBHOOK_URL;
   if (!url) {
-    console.error('TF_WEBHOOK_URL is not set — nothing sent. Use --dry-run to suppress this.');
-    return false;
+    // Not an error: the job is meant to run before the secret exists, logging
+    // what it would have sent. Failing here would mark every run red.
+    console.log('TF_WEBHOOK_URL is not set — logged above, nothing sent.');
+    return 'unconfigured';
   }
 
   let body, target = url;
@@ -189,5 +191,9 @@ if (DRY) {
 }
 
 const ok = await send(msg);
+if (ok === 'unconfigured') {
+  // Do not record these as alerted: the first real run should still send them.
+  process.exit(0);
+}
 if (ok) { saveState(state); console.log('Sent.'); }
 process.exit(ok ? 0 : 1);
