@@ -94,6 +94,17 @@ body{padding-bottom:40px}
 .imp.down{background:rgba(239,68,68,0.12);color:var(--red2);border:1px solid rgba(239,68,68,0.25)}
 .imp.flat{background:rgba(140,170,210,0.08);color:var(--muted);border:1px solid var(--border)}
 
+/* economic calendar */
+.cal-day{background:var(--glass2);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:10px}
+.cal-day-h{padding:9px 16px;background:rgba(59,130,246,0.07);border-bottom:1px solid var(--border);font-family:'Orbitron',sans-serif;font-size:9.5px;font-weight:700;letter-spacing:0.1em;color:var(--neon2)}
+.cal-ev.past{opacity:0.45}
+.cal-time{font-family:'Fira Code',monospace;font-size:11.5px;color:var(--text);min-width:62px;font-weight:600}
+.cal-cur{font-family:'Orbitron',sans-serif;font-size:9px;font-weight:700;letter-spacing:0.06em;padding:3px 7px;border-radius:5px;background:rgba(59,130,246,0.14);border:1px solid var(--border2);color:var(--neon2);min-width:40px;text-align:center}
+.cal-news{font-family:'Fira Code',monospace;font-size:9.5px;color:var(--gold);white-space:nowrap}
+.cal-soon{font-family:'Orbitron',sans-serif;font-size:8.5px;font-weight:700;letter-spacing:0.08em;padding:3px 8px;border-radius:999px;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.35);color:var(--gold);white-space:nowrap}
+.cal-art{font-size:11.5px;line-height:1.55;margin-bottom:6px;padding-left:10px;border-left:2px solid var(--border2)}
+.cal-art a{color:var(--text);text-decoration:none}
+.cal-art a:hover{color:var(--neon2)}
 .filters{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}
 .fchip{background:var(--glass2);border:1px solid var(--border);color:var(--muted);border-radius:999px;padding:6px 13px;font-family:'Orbitron',sans-serif;font-size:9.5px;font-weight:700;letter-spacing:0.08em;cursor:pointer;transition:all 0.15s}
 .fchip:hover{border-color:var(--border2);color:var(--text)}
@@ -135,6 +146,7 @@ body{padding-bottom:40px}
 <script type="module">
 import {
   THEMES, INSTRUMENTS, SECTOR_STOCKS, biasLabel, moneyFlow,
+  classifyEvent, newsForEvent, CURRENCY_INSTRUMENTS,
 } from './news-rules.js';
 
 const state = { data: null, theme: 'ALL' };
@@ -147,11 +159,32 @@ function esc(s) {
 
 function ago(ts) {
   if (!ts) return 'undated';
-  const m = Math.round((Date.now() - ts) / 60000);
+  // Some feeds stamp items slightly ahead of the reader's clock. Clamping
+  // beats rendering "-141m ago".
+  const m = Math.max(0, Math.round((Date.now() - ts) / 60000));
+  if (m < 2) return 'just now';
   if (m < 60) return m + 'm ago';
   const h = Math.floor(m / 60);
   if (h < 24) return h + 'h ago';
   return Math.floor(h / 24) + 'd ago';
+}
+
+// Try each URL in turn, returning the first response that parses and passes
+// `valid`. Throws with the last error if none do.
+async function firstOk(urls, valid) {
+  let last = 'no sources tried';
+  for (const u of urls) {
+    try {
+      const res = await fetch(u, { cache: 'no-store' });
+      if (!res.ok) { last = u + ' → ' + res.status; continue; }
+      const j = await res.json();
+      if (!valid(j)) { last = u + ' → unexpected shape'; continue; }
+      return j;
+    } catch (e) {
+      last = u + ' → ' + (e.message || 'failed');
+    }
+  }
+  throw new Error(last);
 }
 
 // ─── LOAD ────────────────────────────────────────────────────
@@ -159,13 +192,15 @@ function ago(ts) {
 // of these publishers refuse Cloudflare's egress. Live quotes are fetched here
 // so the money-flow read reflects right now rather than the last build.
 async function load() {
+  // The API is preferred because snapshot commits skip the Cloudflare build,
+  // so this deployment's own copy of the file can be hours behind. The static
+  // file is the fallback if the Function itself is down.
   let data;
   try {
-    // Through the API, not the static file: snapshot commits skip the
-    // Cloudflare build, so this deployment's own copy can be hours behind.
-    const res = await fetch('/api/news?feed=world', { cache: 'no-store' });
-    if (!res.ok) throw new Error('news feed ' + res.status);
-    data = await res.json();
+    data = await firstOk([
+      '/api/news?feed=world',
+      '/data/news.json',
+    ], j => Array.isArray(j?.articles));
   } catch (e) {
     document.getElementById('page').innerHTML =
       '<div class="loading">Could not load the news snapshot (' + esc(e.message) + ').<br><br>' +
@@ -173,6 +208,15 @@ async function load() {
       'If this is a fresh deploy, that job has not run yet.</div>';
     return;
   }
+
+  // This week's economic calendar, so scheduled events sit beside the news
+  // that is covering them.
+  try {
+    const body = await firstOk(['/api/calendar', '/data/calendar.json'],
+      j => Array.isArray(j) || Array.isArray(j?.events));
+    data.calendar = Array.isArray(body) ? body : (body.events || []);
+    data.calendarSource = Array.isArray(body) ? null : body.source;
+  } catch (e) { data.calendar = []; }
 
   // Refresh the flow read with live prices; fall back to the snapshot's.
   try {
@@ -206,7 +250,8 @@ function render() {
     (d.stats.noise ? '<span>' + d.stats.noise + ' advice columns filtered out</span>' : '');
 
   document.getElementById('page').innerHTML =
-    flowSection(d) + themeSection(d) + impactSection(d) + headlineSection(d) + caveat(d);
+    flowSection(d) + themeSection(d) + impactSection(d) + calendarSection(d) +
+    headlineSection(d) + caveat(d);
 
   document.querySelectorAll('.row').forEach(r => {
     r.addEventListener('click', () => r.classList.toggle('open'));
@@ -309,6 +354,82 @@ function reasonsHtml(reasons) {
     const arrow = r.dir > 0 ? '▲ tailwind' : r.dir < 0 ? '▼ headwind' : '• relevant, no clear direction';
     return '<div class="why-line"><b>' + meta.icon + ' ' + esc(meta.label) + ' — ' + arrow + '</b>' + esc(r.why) + '</div>';
   }).join('');
+}
+
+// This week's scheduled releases, each with the instruments it moves and any
+// headlines already covering it.
+function calendarSection(d) {
+  const evs = (d.calendar || []).filter(e => e && e.date && e.impact !== 'Holiday');
+  if (!evs.length) {
+    return '<div class="sect"><div class="sect-h">THIS WEEK\'S CALENDAR</div>' +
+      '<div class="sect-sub">Calendar unavailable right now' +
+      (d.calendarSource === 'none' ? ' — every source failed this build.' : '.') + '</div></div>';
+  }
+
+  // High impact first, then Medium. Low-impact releases are noise next to these.
+  const big = evs.filter(e => e.impact === 'High' || e.impact === 'Medium');
+  const now = Date.now();
+  const byDay = new Map();
+  for (const e of big) {
+    const t = Date.parse(e.date);
+    if (!isFinite(t)) continue;
+    const day = new Date(t).toLocaleDateString('en-US',
+      { timeZone: 'America/New_York', weekday: 'long', month: 'short', day: 'numeric' });
+    if (!byDay.has(day)) byDay.set(day, []);
+    byDay.get(day).push({ ...e, t });
+  }
+
+  const days = [...byDay.entries()].map(([day, list]) => {
+    list.sort((a, b) => a.t - b.t);
+    return '<div class="cal-day"><div class="cal-day-h">' + esc(day) + '</div>' +
+      list.map(e => eventHtml(e, d, now)).join('') + '</div>';
+  });
+
+  return '<div class="sect">' +
+    '<div class="sect-h">THIS WEEK\'S CALENDAR</div>' +
+    '<div class="sect-sub">Scheduled releases that move price, in your time (ET). Tap one for what it is, ' +
+    'what it moves, and the headlines already covering it. These are the moments where a clean technical ' +
+    'setup gets invalidated by a number, which is why the scanner caps confidence on event days.</div>' +
+    days.join('') + '</div>';
+}
+
+function eventHtml(e, d, now) {
+  const past = e.t < now;
+  const soon = !past && e.t - now < 3 * 3600e3;
+  const time = new Date(e.t).toLocaleTimeString('en-US',
+    { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
+  const info = classifyEvent(e);
+  const related = newsForEvent(e, d.articles || []);
+  const syms = (CURRENCY_INSTRUMENTS[e.country] || []).filter(s => INSTRUMENTS[s]);
+
+  const nums = [
+    e.forecast ? 'forecast ' + esc(e.forecast) : '',
+    e.previous ? 'previous ' + esc(e.previous) : '',
+  ].filter(Boolean).join(' · ');
+
+  return '<div class="row cal-ev' + (past ? ' past' : '') + '">' +
+    '<div class="row-top">' +
+      '<span class="cal-time">' + esc(time) + '</span>' +
+      '<span class="cal-cur">' + esc(e.country) + '</span>' +
+      '<span class="row-name" style="flex:2">' + esc(e.title) + '</span>' +
+      (nums ? '<span class="row-n">' + nums + '</span>' : '') +
+      '<span class="tagb ' + (e.impact === 'High' ? 'down' : 'flat') + '">' + esc(e.impact.toUpperCase()) + '</span>' +
+      (related.length ? '<span class="cal-news">📰 ' + related.length + '</span>' : '') +
+      (soon ? '<span class="cal-soon">SOON</span>' : past ? '<span class="row-n">done</span>' : '') +
+    '</div>' +
+    '<div class="row-why">' +
+      (info.what ? '<div class="why-line"><b>' + (THEMES[info.theme]?.icon || '') + ' ' +
+        esc(THEMES[info.theme]?.label || 'Scheduled release') + '</b>' + esc(info.what) + '</div>' : '') +
+      (syms.length ? '<div style="font-size:11.5px;color:var(--muted);margin:6px 0 4px">Moves:</div>' +
+        '<div class="tickers">' + syms.map(s => '<span class="tick">' + esc(INSTRUMENTS[s].disp) + '</span>').join('') + '</div>' : '') +
+      (related.length
+        ? '<div style="font-size:11.5px;color:var(--muted);margin:10px 0 4px">Headlines around it:</div>' +
+          related.slice(0, 4).map(a => '<div class="cal-art">' +
+            (a.link ? '<a href="' + esc(a.link) + '" target="_blank" rel="noopener noreferrer">' + esc(a.title) + '</a>' : esc(a.title)) +
+            ' <span class="row-n">' + esc(a.source) + ' · ' + ago(a.ts) + '</span></div>').join('')
+        : '<div style="font-size:11.5px;color:var(--muted);margin-top:8px">No coverage matched to this one yet.</div>') +
+    '</div>' +
+  '</div>';
 }
 
 function headlineSection(d) {

@@ -292,6 +292,71 @@ export const SECTOR_STOCKS = {
 
 // Sectors a rule can touch that hold no stocks in this universe simply list none.
 
+// ─── ECONOMIC CALENDAR ───────────────────────────────────────
+// Which currency each release belongs to, and what it moves.
+export const CURRENCY_INSTRUMENTS = {
+  USD: ['DX-Y.NYB', '^TNX', '^GSPC', '^NDX', 'GC=F'],
+  EUR: ['EURUSD=X', 'DX-Y.NYB'],
+  GBP: ['GBPUSD=X'],
+  JPY: ['USDJPY=X'],
+  AUD: ['AUDUSD=X'],
+  NZD: ['AUDUSD=X'],
+  CAD: ['CL=F'],
+  CHF: [],
+  CNY: ['AUDUSD=X', 'CL=F'],
+};
+
+// Event title to theme, so a release can be shown next to the news covering it.
+// Checked in order; the first match wins.
+export const EVENT_TYPES = [
+  { theme: 'RATES', match: /\b(?:cash rate|official cash rate|overnight rate|federal funds rate|policy rate|bank rate|rate statement|rate decision|interest rate|monetary policy|press conference|speaks|testimony|fomc|minutes|policy statement)\b/i,
+    what: 'A policy decision or the commentary around one. These move the currency more than any data release.' },
+  { theme: 'INFLATION', match: /\b(?:cpi|ppi|inflation|price index|pce|deflator)\b/i,
+    what: 'An inflation print. It decides how soon the central bank can cut, which is what the whole curve trades on.' },
+  { theme: 'JOBS', match: /\b(?:employment|payroll|unemployment|jobless|claims|job|labou?r)\b/i,
+    what: 'A labour reading. Strong jobs let a central bank stay restrictive; weak jobs bring cuts forward.' },
+  { theme: 'JOBS', match: /\b(?:gdp|growth|retail sales|consumer|confidence|sentiment|pmi|ism|manufacturing|services|industrial|production|durable)\b/i,
+    what: 'An activity reading. It shapes the growth half of the central bank\'s mandate.' },
+  { theme: 'ENERGY', match: /\b(?:oil|crude|inventories|gasoline|natural gas|opec)\b/i,
+    what: 'An energy supply number. It feeds through to inflation and to margins.' },
+  { theme: 'CREDIT', match: /\b(?:bond auction|debt|deficit|budget|treasury|borrowing)\b/i,
+    what: 'A funding or fiscal number. Watch it for how much supply the bond market has to absorb.' },
+  { theme: 'TRADE', match: /\b(?:trade balance|exports?|imports?|current account|tariff)\b/i,
+    what: 'A trade number. It shows which way goods and the money paying for them are flowing.' },
+];
+
+export function classifyEvent(ev) {
+  for (const t of EVENT_TYPES) {
+    if (t.match.test(ev.title)) return { theme: t.theme, what: t.what };
+  }
+  return { theme: null, what: '' };
+}
+
+// Headlines plausibly about a given event: same currency region and same theme.
+// Deliberately loose — this is "here is the coverage around it", not a claim
+// that any article is about that specific release.
+export function newsForEvent(ev, articles) {
+  const { theme } = classifyEvent(ev);
+  const cur = ev.country;
+  const curWords = {
+    USD: /\b(?:fed|federal reserve|fomc|powell|u\.?s\.?|america|dollar|treasury)\b/i,
+    EUR: /\b(?:ecb|euro ?zone|euro|lagarde|germany|france|italy)\b/i,
+    GBP: /\b(?:boe|bank of england|britain|uk|sterling|pound)\b/i,
+    JPY: /\b(?:boj|bank of japan|japan|yen|nikkei)\b/i,
+    AUD: /\b(?:rba|australia|aussie)\b/i,
+    NZD: /\b(?:rbnz|new zealand|kiwi)\b/i,
+    CAD: /\b(?:boc|bank of canada|canada|loonie)\b/i,
+    CHF: /\b(?:snb|swiss|switzerland|franc)\b/i,
+    CNY: /\b(?:china|beijing|pboc|yuan|renminbi)\b/i,
+  }[cur];
+
+  return articles.filter(a => {
+    const themeHit = theme && a.hits?.some(h => h.theme === theme);
+    const curHit = curWords && curWords.test(a.title + ' ' + (a.summary || ''));
+    return themeHit && curHit;
+  });
+}
+
 // ─── NOISE ───────────────────────────────────────────────────
 // Financial outlets run large personal-finance desks: retirement columns,
 // inheritance disputes, adviser Q&As, Buffett quizzes. It is real content and
