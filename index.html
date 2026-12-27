@@ -4845,8 +4845,8 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
     <!-- Avatar + Name -->
     <div class="profile-avatar-section">
       <div class="profile-avatar-big" id="profile-avatar-letter">?</div>
-      <div class="profile-username-display" id="profile-username-display">—</div>
-      <div class="profile-email-display" id="profile-email-display">—</div>
+      <div class="profile-username-display" id="profile-username-display" style="display:none">—</div>
+      <div class="profile-email-display" id="profile-email-display" style="display:none">—</div>
     </div>
 
     <!-- Editable Fields -->
@@ -4856,7 +4856,7 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
       <div class="profile-section-label">ACCOUNT INFO</div>
 
       <!-- Username -->
-      <div class="profile-field-row" id="pf-username-row">
+      <div class="profile-field-row" id="pf-username-row" style="display:none">
         <div>
           <div class="profile-field-label">USERNAME</div>
           <div class="profile-field-value" id="pf-username-val">—</div>
@@ -4886,7 +4886,7 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
       <div class="profile-section-label">SECURITY</div>
 
       <!-- Email (display only) -->
-      <div class="profile-field-row">
+      <div class="profile-field-row" style="display:none">
         <div>
           <div class="profile-field-label">EMAIL</div>
           <div class="profile-field-value" id="pf-email-val">—</div>
@@ -18289,7 +18289,7 @@ function authShowUserMenu(){
   menu.id = 'auth-user-menu';
   menu.style.cssText = 'position:fixed;top:52px;right:16px;background:var(--bg1);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:6px;z-index:9000;min-width:160px;box-shadow:0 16px 40px rgba(0,0,0,0.4)';
   menu.innerHTML = `
-    <div style="padding:8px 12px 10px;border-bottom:1px solid rgba(255,255,255,0.06);margin-bottom:4px">
+    <div style="display:none;padding:8px 12px 10px;border-bottom:1px solid rgba(255,255,255,0.06);margin-bottom:4px">
       <div style="font-size:9px;font-family:'Orbitron',monospace;color:var(--muted);letter-spacing:.08em">SIGNED IN AS</div>
       <div style="font-size:11px;color:var(--text);margin-top:2px;font-family:'Fira Code',monospace">${escHtml(_authProfile?.username || _authUser?.email || '')}</div>
     </div>
