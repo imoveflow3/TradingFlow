@@ -18069,8 +18069,7 @@ function _isOwner(){ return _authUser && _authUser.email === _ADMIN_EMAIL; }
 
 // ── Hero button ──
 function heroPrimaryClick(){
-  if(_authUser){ goPage('page-chart'); }
-  else { authShowWall('signup'); }
+  goPage('page-chart'); // login gate off for now
 }
 
 // ── Show/hide wall ──
