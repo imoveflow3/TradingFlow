@@ -4730,7 +4730,7 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
 <div id="auth-wall" style="display:none">
   <div id="auth-box">
     <div class="auth-tabs">
-      <button class="auth-tab active" id="auth-tab-signup" onclick="authSwitchTab('signup')">SIGN UP</button>
+      <button class="auth-tab active" id="auth-tab-signup" onclick="authSwitchTab('signup')" style="display:none">SIGN UP</button>
       <button class="auth-tab" id="auth-tab-login" onclick="authSwitchTab('login')">LOG IN</button>
     </div>
     <div class="auth-body">
@@ -5106,8 +5106,8 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
     <!-- Auth user pill (shown when logged in) -->
     <div id="auth-topbar-slot" style="display:none">
       <div class="auth-user-pill" onclick="authShowUserMenu()">
-        <div class="auth-user-avatar" id="topbar-avatar">?</div>
-        <span class="auth-user-name" id="topbar-username">USER</span>
+        <div class="auth-user-avatar" id="topbar-avatar" style="display:none">?</div>
+        <span class="auth-user-name" id="topbar-username" style="display:none">USER</span>
       </div>
     </div>
   </div>
@@ -18086,6 +18086,8 @@ function authHideWall(){
 
 // ── Tab switching ──
 function authSwitchTab(tab){
+  if(tab === 'signup') tab = 'login'; // signup disabled
+  document.getElementById('auth-tab-login').classList.add('active');
   document.getElementById('auth-tab-signup').classList.toggle('active', tab==='signup');
   document.getElementById('auth-tab-login').classList.toggle('active', tab==='login');
   document.querySelectorAll('.auth-step').forEach(s => s.classList.remove('active'));
