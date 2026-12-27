@@ -8782,7 +8782,7 @@ function activePage(){
 }
 function goPage(id){
   // Auth gate — only home is public
-  if(id !== 'page-home' && typeof _authUser !== 'undefined' && !_authUser){
+  if(false && id !== 'page-home' && typeof _authUser !== 'undefined' && !_authUser){ // login gate off for now
     if(typeof authShowWall === 'function') authShowWall('login');
     return;
   }
