@@ -8,7 +8,7 @@
   /* ── CSS ─────────────────────────────────────────────── */
   var css = [
     '#bgfx{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}',
-    'body>*:not(#bgfx){position:relative;z-index:1}',
+    'body>*:not(#bgfx):not(#auth-wall){position:relative;z-index:1}',
 
     /* aurora blobs */
     '.bgfx-blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:0.55;will-change:transform}',
