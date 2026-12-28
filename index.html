@@ -9775,12 +9775,39 @@ async function ncRefreshNews() {
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
         LIVE FEED UNAVAILABLE — SHOWING RECENT HEADLINES
       </div>
-      ${ncGetFallbackNews()}
+      ${await ncGetFallbackNews()}
     </div>`;
   }
 }
 
-function ncGetFallbackNews() {
+async function ncGetFallbackNews() {
+  try {
+    const r = await fetch('/api/news?feed=world', { signal: AbortSignal.timeout(10000) });
+    if (r.ok) {
+      const j = await r.json();
+      const arts = (j.articles || []).slice(0, 25);
+      if (arts.length) return arts.map(a => {
+        const d = new Date(Number(a.ts));
+        const ago = isNaN(d) ? '' : ncTimeAgo(d);
+        const link = a.link && /^https?:\/\//i.test(a.link) ? a.link : '';
+        return `<div class="nc-news-card" ${link ? `onclick="window.open(${JSON.stringify(link)},'_blank')"` : ''}>
+          <div style="display:flex;align-items:flex-start;gap:7px;margin-bottom:4px">
+            <div class="nc-news-dot general" style="margin-top:5px"></div>
+            <div class="nc-news-card-headline">${escHtml(a.title || '')}</div>
+          </div>
+          ${a.summary ? `<div class="nc-news-card-snippet" style="padding-left:14px">${escHtml(a.summary)}</div>` : ''}
+          <div class="nc-news-card-meta" style="padding-left:14px">
+            <span class="nc-news-card-src">${escHtml(a.source || 'NEWS')}</span>
+            <span class="nc-news-card-time">${ago}</span>
+          </div>
+        </div>`;
+      }).join('');
+    }
+  } catch (e) { /* fall through to demo */ }
+  return ncGetDemoNews();
+}
+
+function ncGetDemoNews() {
   const now = new Date();
   const items = [
     {title:'Fed Holds Rates Steady — Powell Signals Patience Amid Easing Inflation',snippet:'Chairman Powell emphasized the Fed needs more confidence inflation is moving sustainably toward 2% before cutting rates.',cur:'USD',mins:14,fx:true},
