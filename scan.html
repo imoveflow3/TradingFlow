@@ -241,7 +241,7 @@ body{padding-bottom:40px}
 ::-webkit-scrollbar{width:4px;height:4px}
 ::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
 
-.content{max-width:1180px;margin:0 auto;padding:34px 24px 0}
+.content{max-width:var(--page);margin:0 auto;padding:34px 24px 0}
 .honest{margin:18px 0 0;padding:13px 16px;background:var(--panel2);border-radius:9px;font-size:15px;line-height:1.5;max-width:78ch}
 .honest:empty{display:none}.honest a{color:var(--blue)}
 .macro-strip{background:none;border:0;border-block:1px solid var(--line);border-radius:0;padding:12px 0;margin:22px 0 18px;gap:28px}
@@ -1040,16 +1040,22 @@ async function analyzePair(pair, onTf) {
   const src = pair._h1 || pair._d1;
   const plan = verdict === 'NEUTRAL' ? null : buildPlan(src, composite);
 
-  // day change from 1D data
-  let chgPct = null;
-  if (pair._d1 && pair._d1.c.length > 1) {
-    const c = pair._d1.c;
-    chgPct = (c[c.length-1] - c[c.length-2]) / c[c.length-2] * 100;
-  }
+  // Day change comes from the quote feed. The daily candles' last close for
+  // currencies is not the real previous close, so it cannot be measured on them.
+  const chgPct = dayChange[pair.sym] ?? null;
 
   const confidence = computeConfidence(pair, composite, verdict);
 
   return { pair, tfResults, composite, verdict, plan, chgPct, used, confidence, ages };
+}
+
+const dayChange = {};         // sym -> % since the previous close
+async function loadDayChange(list) {
+  try {
+    const res = await fetch('/api/quotes?symbols=' + encodeURIComponent(list.map(p => p.sym).join(',')), { cache: 'no-store' });
+    const { quotes } = await res.json();
+    for (const p of list) if (quotes[p.sym]) dayChange[p.sym] = quotes[p.sym].changePct; else delete dayChange[p.sym];
+  } catch (e) { /* cards simply leave the day change out */ }
 }
 
 async function runScan() {
@@ -1068,6 +1074,7 @@ async function runScan() {
   if (sizing.on) await ensureFxRates();
 
   const list = selectedPair === 'ALL' ? PAIRS : PAIRS.filter(x => x.disp === selectedPair);
+  await loadDayChange(list);
   const queue = list.slice();
   let done = 0, failed = 0;
   label.textContent = 'Checking ' + list.length + (list.length === 1 ? ' market' : ' markets');

@@ -13,7 +13,7 @@ export function fmt(v, dec) {
 export const pct = v => v == null || !isFinite(v) ? '–' : (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2) + '%';
 export const dirClass = v => v == null ? '' : v >= 0 ? 'tf-up' : 'tf-down';
 
-export function sparkline(values, { w = 120, h = 34, label = '' } = {}) {
+export function sparkline(values, { w = 120, h = 34, label = '', area = false } = {}) {
   const v = values.filter(x => x != null);
   if (v.length < 2) return '';
   const lo = Math.min(...v), hi = Math.max(...v), span = hi - lo || 1;
@@ -21,7 +21,7 @@ export function sparkline(values, { w = 120, h = 34, label = '' } = {}) {
   const up = v[v.length - 1] >= v[0];
   return `<svg class="tf-spark ${up ? 'tf-up' : 'tf-down'}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" ` +
     (label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"') +
-    `><polyline points="${pts.join(' ')}" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
+    `>${area ? `<polygon points="0,${h} ${pts.join(' ')} ${w},${h}"/>` : ''}<polyline points="${pts.join(' ')}" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
 // Candles with the plan's entry, target and stop drawn where they really are.

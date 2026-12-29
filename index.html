@@ -5119,50 +5119,50 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
     <!-- ═══ HOME ═══ -->
     <div class="page active" id="page-home">
       <main>
-      <section class="h-hero">
-        <div class="h-copy">
-          <h1>Know what the market is doing before you trade it</h1>
-          <p>TradingFlow checks 14 markets on seven timeframes, shows you which way each one is leaning, and tells you what news is coming.</p>
-          <button class="tf-btn" id="hero-main-btn" onclick="heroPrimaryClick()">Sign up free</button>
-          <p class="h-free">The scanners and news are open to everyone. The chart, strategies and bot guides need a free account.</p>
+      <section class="fl-hero">
+        <h1>Which way is the market leaning?</h1>
+        <div class="fl-say">
+          <p id="fl-sum" aria-live="polite">Checking 14 markets on seven timeframes…</p>
+          <div class="fl-act">
+            <button class="tf-btn" id="hero-main-btn" onclick="heroPrimaryClick()">Sign up free</button>
+            <a class="h-more" href="scan.html">Open the scanner</a>
+          </div>
         </div>
-        <a class="h-setup" id="h-setup" href="scan.html" aria-busy="true"><div class="h-wait">Checking five big markets…</div></a>
       </section>
 
-      <section class="h-strip" id="h-strip" aria-label="Live prices"></section>
+      <section class="fl-wall" aria-label="How 14 markets are leaning right now">
+        <p class="fl-key">Thick bar: the overall lean. Thin line: how far its seven timeframes disagree. Pick a market to see its chart.</p>
+        <span class="fl-end up">Up</span><span class="fl-end down">Down</span>
+        <div class="fl-cols" id="fl-cols"></div>
+      </section>
+      <section class="fl-stage" id="fl-stage" aria-live="polite" aria-busy="true"><div class="fl-in"><p class="fl-wait">Finding the clearest market right now…</p></div></section>
 
-      <div class="tf-wrap">
-        <section class="h-two">
-          <div>
-            <h2 class="tf-h2">Strongest stock trends</h2>
-            <div id="h-stocks"><p class="tf-err">Loading stocks…</p></div>
-            <a class="h-more" href="picks.html">See every stock</a>
-          </div>
-          <div>
-            <h2 class="tf-h2">Coming up this week</h2>
-            <div id="h-cal"><p class="tf-err">Loading the calendar…</p></div>
-            <a class="h-more" href="news.html">See the news and full calendar</a>
-          </div>
-        </section>
+      <section class="fl-in fl-stocks">
+        <h2 class="fl-h2">Stocks in the strongest uptrends</h2>
+        <div id="h-stocks"><p class="tf-err">Loading stocks…</p></div>
+      </section>
 
-        <section class="h-test">
-          <div>
-            <h2 class="tf-h2">We tested it, and we show you the result</h2>
-            <p class="tf-lede" id="h-verdict"></p>
-            <a class="h-more" href="strategy.html#results">See the full test</a>
-          </div>
-          <div id="h-curve"></div>
-        </section>
+      <section class="fl-next"><div class="fl-in" id="h-cal"><h2 class="fl-h2">Loading the calendar…</h2></div></section>
 
-        <section class="h-learn">
-          <h2 class="tf-h2">New to this?</h2>
-          <div>
-            <a href="strategy.html"><b>How the scanner works</b><span>The rules behind every score, in plain English.</span></a>
-            <a href="./#strategies"><b>Strategies you can copy</b><span>Chart ideas with written rules and code.</span></a>
-            <a href="./#bots"><b>Set up a trading bot</b><span>Step-by-step guides for five platforms.</span></a>
-          </div>
-        </section>
-      </div>
+      <section class="fl-in fl-test">
+        <div class="fl-test-top">
+          <h2 class="fl-h2" id="h-test-head">We tested the scanner on past trades</h2>
+          <div><p id="h-verdict"></p><a class="h-more" href="strategy.html#results">See the full test</a></div>
+        </div>
+        <div id="h-curve"></div>
+      </section>
+
+      <section class="fl-in fl-learn">
+        <div>
+          <h2 class="fl-h2">Learn to spot a setup</h2>
+          <p>Six chart patterns, drawn out, with written rules for each one.</p>
+          <a class="h-more" href="strategy.html">How the scanner works</a>
+          <a class="h-more" href="./#bots">Set up a trading bot</a>
+        </div>
+        <a class="fl-draw big" href="strategy.html"><span data-draw="trend"></span><b>Buy the dip in a rising market</b></a>
+        <a class="fl-draw" href="strategy.html"><span data-draw="breakout"></span><b>Follow the breakout</b></a>
+        <a class="fl-draw" href="strategy.html"><span data-draw="range"></span><b>Trade floor to ceiling</b></a>
+      </section>
       </main>
       <footer data-tf-foot></footer>
     </div>
