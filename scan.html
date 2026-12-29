@@ -2,9 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>TradingFlow // Currency Scanner</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@400;600;700;900&family=Fira+Code:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<title>Currency and futures scanner | TradingFlow</title>
+<meta name="description" content="Currencies, gold, bitcoin and futures checked on seven timeframes with live prices, strongest first."/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet"/>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -14,23 +16,23 @@
   --red:#ef4444;--red2:#f87171;
   --gold:#f59e0b;--purple:#818cf8;--magenta:#c084fc;
   --border:rgba(255,255,255,0.07);--border2:rgba(59,130,246,0.2);
-  --text:#e2ecff;--muted:rgba(140,170,210,0.55);
+  --text:#e2ecff;--muted:var(--soft);
   --glass:rgba(6,13,28,0.88);--glass2:rgba(10,22,40,0.72);
   --ease:cubic-bezier(.16,1,.3,1);
 }
-html,body{min-height:100%;background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;font-size:13px;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+html,body{min-height:100%;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;-webkit-font-smoothing:antialiased;overflow-x:hidden}
 body{padding-bottom:40px}
 
 /* TOPBAR */
 .topbar{position:sticky;top:0;z-index:100;display:flex;align-items:center;gap:16px;padding:0 20px;height:54px;background:var(--glass);border-bottom:1px solid var(--border2);backdrop-filter:blur(20px)}
-.topbar-back{display:flex;align-items:center;gap:6px;color:var(--neon);font-family:'Orbitron',sans-serif;font-size:11px;font-weight:600;text-decoration:none;letter-spacing:0.08em;padding:6px 10px;border:1px solid var(--border2);border-radius:6px;transition:all 0.2s;white-space:nowrap}
+.topbar-back{display:flex;align-items:center;gap:6px;color:var(--neon);font-family:var(--sans);font-size:13.5px;font-weight:600;text-decoration:none;letter-spacing:.01em;padding:6px 10px;border:1px solid var(--border2);border-radius:6px;transition:all 0.2s;white-space:nowrap}
 .topbar-back:hover{background:rgba(59,130,246,0.1)}
-.topbar-title{font-family:'Orbitron',sans-serif;font-size:16px;font-weight:700;background:linear-gradient(90deg,var(--neon),var(--neon2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:0.1em}
+.topbar-title{font-family:var(--sans);font-size:16px;font-weight:700;background:linear-gradient(90deg,var(--neon),var(--neon2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:.01em}
 .topbar-spacer{flex:1}
-#live-clock{font-family:'Fira Code',monospace;font-size:12px;color:var(--neon2)}
+#live-clock{font-family:var(--sans);font-size:14px;color:var(--neon2)}
 
 /* DISCLAIMER */
-.disclaimer{margin:14px 20px 0;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);border-radius:8px;padding:8px 14px;display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--gold)}
+.disclaimer{margin:14px 20px 0;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);border-radius:8px;padding:8px 14px;display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--gold)}
 .disclaimer a{color:var(--gold)}
 
 .content{padding:16px 20px;max-width:1800px}
@@ -38,103 +40,103 @@ body{padding-bottom:40px}
 /* SCAN CONTROL */
 .scan-hero{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;background:var(--glass2);border:1px solid var(--border);border-radius:14px;padding:20px 24px;margin-bottom:16px;position:relative;overflow:hidden}
 .scan-hero::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at top left,rgba(59,130,246,0.07),transparent 60%);pointer-events:none}
-.scan-hero-title{font-family:'Orbitron',sans-serif;font-size:15px;font-weight:700;letter-spacing:0.08em;margin-bottom:6px}
-.scan-hero-sub{font-size:12px;color:var(--muted);max-width:560px;line-height:1.5}
-.scan-btn{display:flex;align-items:center;gap:10px;background:linear-gradient(135deg,var(--neon),var(--neon2));border:none;border-radius:10px;color:#00101f;font-family:'Orbitron',sans-serif;font-size:12px;font-weight:800;letter-spacing:0.1em;padding:14px 30px;cursor:pointer;transition:all 0.25s;box-shadow:0 0 24px rgba(59,130,246,0.35)}
-.scan-btn:hover{transform:translateY(-1px);box-shadow:0 0 36px rgba(59,130,246,0.55)}
+.scan-hero-title{font-family:var(--sans);font-size:15px;font-weight:700;letter-spacing:.01em;margin-bottom:6px}
+.scan-hero-sub{font-size:14px;color:var(--muted);max-width:560px;line-height:1.5}
+.scan-btn{display:flex;align-items:center;gap:10px;background:linear-gradient(135deg,var(--neon),var(--neon2));border:none;border-radius:10px;color:#00101f;font-family:var(--sans);font-size:14px;font-weight:700;letter-spacing:.01em;padding:14px 30px;cursor:pointer;transition:all 0.25s}
+.scan-btn:hover{transform:translateY(-1px)}
 .scan-btn:disabled{opacity:0.5;cursor:wait;transform:none}
 .scan-btn svg{width:16px;height:16px}
 
 /* EVENT BANNER */
-.event-banner{margin:14px 20px 0;border-radius:8px;padding:9px 14px;display:flex;align-items:flex-start;gap:10px;font-size:11.5px;line-height:1.5}
+.event-banner{margin:14px 20px 0;border-radius:8px;padding:9px 14px;display:flex;align-items:flex-start;gap:10px;font-size:13.5px;line-height:1.5}
 .event-banner.high{background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.25);color:var(--red)}
 .event-banner.med{background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);color:var(--gold)}
 .event-banner strong{font-weight:700}
-.event-banner .eb-list{color:var(--text);font-family:'Fira Code',monospace;font-size:11px;margin-top:4px}
+.event-banner .eb-list{color:var(--text);font-family:var(--sans);font-size:13.5px;margin-top:4px}
 .event-banner .eb-row{margin-top:2px}
 .event-banner .eb-time{color:var(--muted)}
 .eb-close{background:none;border:none;color:inherit;cursor:pointer;font-size:15px;line-height:1;opacity:0.65;padding:0 2px;margin-left:auto}
 .eb-close:hover{opacity:1}
 
 /* EVENT DAY BADGE */
-.event-chip{font-family:'Fira Code',monospace;font-size:9.5px;padding:4px 10px;border-radius:12px;white-space:nowrap;background:rgba(239,68,68,0.1);color:var(--red);border:1px solid rgba(239,68,68,0.3)}
-.event-warn{padding:0 16px 12px;font-size:11px;color:var(--gold);line-height:1.45}
+.event-chip{font-family:var(--sans);font-size:12.5px;padding:4px 10px;border-radius:12px;white-space:nowrap;background:rgba(239,68,68,0.1);color:var(--red);border:1px solid rgba(239,68,68,0.3)}
+.event-warn{padding:0 16px 12px;font-size:13.5px;color:var(--gold);line-height:1.45}
 
 /* CONFIDENCE SUFFIX ON VERDICT BADGE */
-.conf-suffix{font-family:'Fira Code',monospace;font-size:9px;font-weight:600;letter-spacing:0.02em;opacity:0.95}
+.conf-suffix{font-family:var(--sans);font-size:12.5px;font-weight:600;letter-spacing:0.02em;opacity:0.95}
 .conf-suffix.conf-high{color:var(--green2)}
 .conf-suffix.conf-med{color:var(--gold)}
 .conf-suffix.conf-low{color:var(--muted)}
-.conf-note{font-size:8.5px;opacity:0.8;font-weight:400}
+.conf-note{font-size:12.5px;opacity:0.8;font-weight:400}
 
 /* NEWS SENTIMENT CHIP + PANEL */
-.news-chip{font-family:'Fira Code',monospace;font-size:9.5px;padding:4px 10px;border-radius:12px;white-space:nowrap;cursor:pointer;transition:all 0.15s;border:1px solid var(--border);background:rgba(255,255,255,0.03);color:var(--muted)}
+.news-chip{font-family:var(--sans);font-size:12.5px;padding:4px 10px;border-radius:12px;white-space:nowrap;cursor:pointer;transition:all 0.15s;border:1px solid var(--border);background:rgba(255,255,255,0.03);color:var(--muted)}
 .news-chip:hover{border-color:var(--border2);color:var(--text)}
 .news-chip.bull{background:rgba(16,185,129,0.1);color:var(--green);border-color:rgba(16,185,129,0.3)}
 .news-chip.bear{background:rgba(239,68,68,0.1);color:var(--red);border-color:rgba(239,68,68,0.3)}
 .news-chip.mixed{background:rgba(245,158,11,0.1);color:var(--gold);border-color:rgba(245,158,11,0.3)}
 .news-panel{display:none;margin:0 16px 12px;background:rgba(0,0,0,0.25);border:1px solid var(--border);border-radius:10px;padding:10px 12px}
 .news-panel.open{display:block;animation:res-in 0.3s var(--ease)}
-.news-head{font-family:'Orbitron',sans-serif;font-size:9px;color:var(--neon2);letter-spacing:0.1em;margin-bottom:7px}
-.news-item{display:block;font-size:11px;line-height:1.45;color:var(--muted);text-decoration:none;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.03)}
+.news-head{font-family:var(--sans);font-size:12.5px;color:var(--neon2);letter-spacing:.01em;margin-bottom:7px}
+.news-item{display:block;font-size:13.5px;line-height:1.45;color:var(--muted);text-decoration:none;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.03)}
 .news-item:last-child{border-bottom:none}
 .news-item:hover{color:var(--text)}
-.news-item .ni-meta{font-family:'Fira Code',monospace;font-size:9.5px;color:var(--muted);opacity:0.7;margin-top:2px}
+.news-item .ni-meta{font-family:var(--sans);font-size:12.5px;color:var(--muted);opacity:0.7;margin-top:2px}
 .news-item .ni-tone{font-weight:700}
 .news-item .ni-tone.bull{color:var(--green)}
 .news-item .ni-tone.bear{color:var(--red)}
 
 /* MACRO SNAPSHOT STRIP */
 .macro-strip{display:flex;gap:12px;flex-wrap:wrap;background:var(--glass2);border:1px solid var(--border);border-radius:12px;padding:10px 16px;margin-bottom:14px;align-items:center}
-.macro-strip-title{font-family:'Orbitron',sans-serif;font-size:9px;font-weight:700;color:var(--neon2);letter-spacing:0.1em;margin-right:4px}
+.macro-strip-title{font-family:var(--sans);font-size:12.5px;font-weight:700;color:var(--neon2);letter-spacing:.01em;margin-right:4px}
 .macro-item{display:flex;align-items:baseline;gap:7px;padding:4px 12px;border:1px solid var(--border);border-radius:8px;background:rgba(0,0,0,0.2)}
-.macro-lbl{font-family:'Orbitron',sans-serif;font-size:9px;color:var(--muted);letter-spacing:0.06em}
-.macro-val{font-family:'Fira Code',monospace;font-size:12.5px;font-weight:600;color:var(--text)}
-.macro-chg{font-family:'Fira Code',monospace;font-size:10.5px;font-weight:600}
+.macro-lbl{font-family:var(--sans);font-size:12.5px;color:var(--muted);letter-spacing:.01em}
+.macro-val{font-family:var(--sans);font-size:14px;font-weight:600;color:var(--text)}
+.macro-chg{font-family:var(--sans);font-size:12.5px;font-weight:600}
 .macro-chg.up{color:var(--green)}
 .macro-chg.dn{color:var(--red)}
 .macro-chg.flat{color:var(--muted)}
 
 /* MACRO CONFLUENCE CHIP */
-.macro-chip{font-family:'Fira Code',monospace;font-size:9.5px;padding:4px 10px;border-radius:12px;white-space:nowrap}
+.macro-chip{font-family:var(--sans);font-size:12.5px;padding:4px 10px;border-radius:12px;white-space:nowrap}
 .macro-chip.confirm{background:rgba(16,185,129,0.1);color:var(--green);border:1px solid rgba(16,185,129,0.3)}
 .macro-chip.conflict{background:rgba(245,158,11,0.1);color:var(--gold);border:1px solid rgba(245,158,11,0.3)}
 .macro-chip.none{background:rgba(255,255,255,0.03);color:var(--muted);border:1px solid var(--border)}
 
 /* PAIR SELECTOR */
 .pair-select{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
-.pair-chip{font-family:'Fira Code',monospace;font-size:11px;padding:7px 14px;border-radius:20px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;transition:all 0.15s}
+.pair-chip{font-family:var(--sans);font-size:13.5px;padding:7px 14px;border-radius:20px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;transition:all 0.15s}
 .pair-chip:hover{border-color:var(--border2);color:var(--text)}
-.pair-chip.active{background:rgba(59,130,246,0.15);border-color:var(--neon);color:var(--neon);box-shadow:0 0 12px rgba(59,130,246,0.25)}
+.pair-chip.active{background:rgba(59,130,246,0.15);border-color:var(--neon);color:var(--neon)}
 
 /* FOCUSED CARD */
 .res-card.focused{grid-column:1/-1}
 .res-card.focused .res-pair{font-size:22px}
 .res-card.focused .verdict-badge{font-size:17px;padding:12px 26px}
 .timing-box{margin:0 16px 12px;background:rgba(6,182,212,0.06);border:1px solid rgba(6,182,212,0.25);border-radius:10px;padding:12px 14px}
-.timing-title{font-family:'Orbitron',sans-serif;font-size:9px;color:var(--neon2);letter-spacing:0.1em;margin-bottom:6px}
-.timing-main{font-size:13px;font-weight:600;color:var(--text);margin-bottom:4px}
-.timing-sub{font-size:11px;color:var(--muted);line-height:1.5}
+.timing-title{font-family:var(--sans);font-size:12.5px;color:var(--neon2);letter-spacing:.01em;margin-bottom:6px}
+.timing-main{font-size:14px;font-weight:600;color:var(--text);margin-bottom:4px}
+.timing-sub{font-size:13.5px;color:var(--muted);line-height:1.5}
 .exit-rules{margin:0 16px 12px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
 @media(max-width:700px){.exit-rules{grid-template-columns:1fr}}
 .exit-rule{background:rgba(0,0,0,0.25);border:1px solid var(--border);border-radius:8px;padding:9px 12px}
-.exit-rule .er-t{font-family:'Orbitron',sans-serif;font-size:8.5px;letter-spacing:0.08em;margin-bottom:4px}
+.exit-rule .er-t{font-family:var(--sans);font-size:12.5px;letter-spacing:.01em;margin-bottom:4px}
 .exit-rule.win .er-t{color:var(--green)}
 .exit-rule.lose .er-t{color:var(--red)}
-.exit-rule .er-b{font-size:11px;color:var(--muted);line-height:1.45}
-.exit-rule .er-b strong{color:var(--text);font-family:'Fira Code',monospace}
+.exit-rule .er-b{font-size:13.5px;color:var(--muted);line-height:1.45}
+.exit-rule .er-b strong{color:var(--text);font-family:var(--sans)}
 
 /* PROGRESS */
 #scan-progress{display:none;margin-bottom:16px;background:var(--glass2);border:1px solid var(--border2);border-radius:12px;padding:16px 20px}
 #scan-progress.active{display:block}
 .prog-row{display:flex;align-items:center;gap:12px;margin-bottom:10px}
-.prog-label{font-family:'Fira Code',monospace;font-size:12px;color:var(--neon2);flex:1}
-.prog-pct{font-family:'Fira Code',monospace;font-size:12px;color:var(--text)}
+.prog-label{font-family:var(--sans);font-size:14px;color:var(--neon2);flex:1}
+.prog-pct{font-family:var(--sans);font-size:14px;color:var(--text)}
 .prog-track{height:6px;background:var(--border);border-radius:3px;overflow:hidden}
-.prog-fill{height:100%;width:0%;border-radius:3px;background:linear-gradient(90deg,var(--neon),var(--neon2));transition:width 0.3s var(--ease);box-shadow:0 0 12px rgba(6,182,212,0.5)}
+.prog-fill{height:100%;width:0%;border-radius:3px;background:linear-gradient(90deg,var(--neon),var(--neon2));transition:width 0.3s var(--ease)}
 .prog-tfs{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
-.prog-tf{font-family:'Fira Code',monospace;font-size:10px;padding:3px 10px;border-radius:12px;border:1px solid var(--border);color:var(--muted);transition:all 0.2s}
-.prog-tf.scanning{border-color:var(--neon2);color:var(--neon2);box-shadow:0 0 10px rgba(6,182,212,0.3);animation:tf-pulse 0.8s ease-in-out infinite}
+.prog-tf{font-family:var(--sans);font-size:12.5px;padding:3px 10px;border-radius:12px;border:1px solid var(--border);color:var(--muted);transition:all 0.2s}
+.prog-tf.scanning{border-color:var(--neon2);color:var(--neon2);animation:tf-pulse 0.8s ease-in-out infinite}
 .prog-tf.done-bull{border-color:rgba(16,185,129,0.4);color:var(--green)}
 .prog-tf.done-bear{border-color:rgba(239,68,68,0.4);color:var(--red)}
 .prog-tf.done-neut{border-color:rgba(245,158,11,0.4);color:var(--gold)}
@@ -144,33 +146,33 @@ body{padding-bottom:40px}
 .results-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:14px}
 .res-card{background:var(--glass2);border:1px solid var(--border);border-radius:14px;overflow:hidden;transition:all 0.3s;opacity:0;transform:translateY(16px);animation:res-in 0.5s var(--ease) forwards}
 @keyframes res-in{to{opacity:1;transform:translateY(0)}}
-.res-card:hover{border-color:var(--border2);box-shadow:0 0 26px rgba(59,130,246,0.12)}
+.res-card:hover{border-color:var(--border2)}
 .res-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--border)}
-.res-pair{font-family:'Orbitron',sans-serif;font-size:16px;font-weight:900}
-.res-name{font-size:10.5px;color:var(--muted);margin-top:2px}
-.res-price{font-family:'Fira Code',monospace;font-size:14px;font-weight:600;text-align:right}
-.res-chg{font-family:'Fira Code',monospace;font-size:11px;font-weight:600;text-align:right}
+.res-pair{font-family:var(--sans);font-size:16px;font-weight:700}
+.res-name{font-size:12.5px;color:var(--muted);margin-top:2px}
+.res-price{font-family:var(--sans);font-size:14px;font-weight:600;text-align:right}
+.res-chg{font-family:var(--sans);font-size:13.5px;font-weight:600;text-align:right}
 .res-chg.up{color:var(--green)}.res-chg.dn{color:var(--red)}
 
 /* VERDICT */
 .res-verdict{display:flex;align-items:center;gap:14px;padding:14px 16px;border-bottom:1px solid var(--border)}
-.verdict-badge{font-family:'Orbitron',sans-serif;font-size:14px;font-weight:900;letter-spacing:0.08em;padding:8px 18px;border-radius:10px;white-space:nowrap}
-.v-strongbuy{background:rgba(16,185,129,0.18);color:var(--green2);border:1px solid rgba(16,185,129,0.5);box-shadow:0 0 18px rgba(16,185,129,0.25)}
+.verdict-badge{font-family:var(--sans);font-size:14px;font-weight:700;letter-spacing:.01em;padding:8px 18px;border-radius:10px;white-space:nowrap}
+.v-strongbuy{background:rgba(16,185,129,0.18);color:var(--green2);border:1px solid rgba(16,185,129,0.5)}
 .v-buy{background:rgba(16,185,129,0.1);color:var(--green);border:1px solid rgba(16,185,129,0.3)}
 .v-neutral{background:rgba(245,158,11,0.1);color:var(--gold);border:1px solid rgba(245,158,11,0.3)}
 .v-sell{background:rgba(239,68,68,0.1);color:var(--red);border:1px solid rgba(239,68,68,0.3)}
-.v-strongsell{background:rgba(239,68,68,0.18);color:var(--red2);border:1px solid rgba(239,68,68,0.5);box-shadow:0 0 18px rgba(239,68,68,0.25)}
+.v-strongsell{background:rgba(239,68,68,0.18);color:var(--red2);border:1px solid rgba(239,68,68,0.5)}
 .verdict-meter{flex:1}
 .vm-track{height:8px;border-radius:4px;background:linear-gradient(90deg,rgba(239,68,68,0.35),rgba(245,158,11,0.3),rgba(16,185,129,0.35));position:relative}
-.vm-needle{position:absolute;top:-4px;width:3px;height:16px;background:#fff;border-radius:2px;box-shadow:0 0 8px rgba(255,255,255,0.8);transition:left 0.8s var(--ease)}
-.vm-labels{display:flex;justify-content:space-between;font-family:'Fira Code',monospace;font-size:8.5px;color:var(--muted);margin-top:5px}
-.vm-score{font-family:'Fira Code',monospace;font-size:10.5px;color:var(--muted);text-align:center;margin-top:3px}
+.vm-needle{position:absolute;top:-4px;width:3px;height:16px;background:#fff;border-radius:2px;transition:left 0.8s var(--ease)}
+.vm-labels{display:flex;justify-content:space-between;font-family:var(--sans);font-size:12.5px;color:var(--muted);margin-top:5px}
+.vm-score{font-family:var(--sans);font-size:12.5px;color:var(--muted);text-align:center;margin-top:3px}
 
 /* TIMEFRAME ROW */
 .res-tfs{display:flex;gap:5px;padding:12px 16px;border-bottom:1px solid var(--border);flex-wrap:wrap}
 .tf-chip{flex:1;min-width:44px;text-align:center;border-radius:8px;padding:6px 2px;border:1px solid var(--border)}
-.tf-chip .tf-name{font-family:'Orbitron',sans-serif;font-size:8.5px;color:var(--muted);letter-spacing:0.05em}
-.tf-chip .tf-sig{font-family:'Fira Code',monospace;font-size:9.5px;font-weight:700;margin-top:3px}
+.tf-chip .tf-name{font-family:var(--sans);font-size:12.5px;color:var(--muted);letter-spacing:.01em}
+.tf-chip .tf-sig{font-family:var(--sans);font-size:12.5px;font-weight:700;margin-top:3px}
 .tf-chip.bull{background:rgba(16,185,129,0.08);border-color:rgba(16,185,129,0.3)}
 .tf-chip.bull .tf-sig{color:var(--green)}
 .tf-chip.bear{background:rgba(239,68,68,0.08);border-color:rgba(239,68,68,0.3)}
@@ -179,152 +181,156 @@ body{padding-bottom:40px}
 .tf-chip.neut .tf-sig{color:var(--gold)}
 .tf-chip.na .tf-sig{color:var(--muted)}
 .tf-chip{cursor:pointer;transition:all 0.15s}
-.tf-chip:hover{transform:translateY(-1px);box-shadow:0 0 10px rgba(59,130,246,0.2)}
+.tf-chip:hover{transform:translateY(-1px)}
 .tf-chip.selected{outline:2px solid var(--neon2);outline-offset:1px}
 
 /* PER-TIMEFRAME PLAN */
 .tfplan{display:none;margin:0 16px 12px;background:rgba(59,130,246,0.05);border:1px solid var(--border2);border-radius:10px;padding:12px 14px}
 .tfplan.open{display:block;animation:res-in 0.3s var(--ease)}
 .tfplan-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
-.tfplan-style{font-family:'Orbitron',sans-serif;font-size:10px;font-weight:800;letter-spacing:0.08em;padding:4px 10px;border-radius:6px;background:rgba(129,140,248,0.12);color:var(--purple);border:1px solid rgba(129,140,248,0.3)}
-.tfplan-dir{font-family:'Orbitron',sans-serif;font-size:11px;font-weight:800;padding:4px 12px;border-radius:6px}
+.tfplan-style{font-family:var(--sans);font-size:12.5px;font-weight:700;letter-spacing:.01em;padding:4px 10px;border-radius:6px;background:rgba(129,140,248,0.12);color:var(--purple);border:1px solid rgba(129,140,248,0.3)}
+.tfplan-dir{font-family:var(--sans);font-size:13.5px;font-weight:700;padding:4px 12px;border-radius:6px}
 .tfplan-dir.bull{background:rgba(16,185,129,0.12);color:var(--green);border:1px solid rgba(16,185,129,0.35)}
 .tfplan-dir.bear{background:rgba(239,68,68,0.12);color:var(--red);border:1px solid rgba(239,68,68,0.35)}
 .tfplan-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:8px 0}
-.tfplan-note{font-size:11px;color:var(--muted);line-height:1.5}
-.tfplan-note strong{color:var(--text);font-family:'Fira Code',monospace}
+.tfplan-note{font-size:13.5px;color:var(--muted);line-height:1.5}
+.tfplan-note strong{color:var(--text);font-family:var(--sans)}
 
 /* TRADE PLAN */
 /* position sizing bar */
 .risk-bar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;background:var(--glass2);border:1px solid var(--border);border-radius:12px;padding:10px 16px;margin-bottom:14px}
-.risk-title{font-family:'Orbitron',sans-serif;font-size:9px;font-weight:700;color:var(--neon2);letter-spacing:0.1em}
-.risk-field{display:flex;align-items:center;gap:6px;font-family:'Fira Code',monospace;font-size:9.5px;color:var(--muted);letter-spacing:0.06em}
-.risk-field input{width:88px;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:6px;padding:5px 8px;color:var(--text);font-family:'Fira Code',monospace;font-size:11px}
+.risk-title{font-family:var(--sans);font-size:12.5px;font-weight:700;color:var(--neon2);letter-spacing:.01em}
+.risk-field{display:flex;align-items:center;gap:6px;font-family:var(--sans);font-size:12.5px;color:var(--muted);letter-spacing:.01em}
+.risk-field input{width:88px;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:6px;padding:5px 8px;color:var(--text);font-family:var(--sans);font-size:13.5px}
 .risk-field input:focus{outline:none;border-color:var(--neon2)}
-.risk-out{flex:1;min-width:200px;font-family:'Fira Code',monospace;font-size:10.5px;color:var(--muted)}
+.risk-out{flex:1;min-width:200px;font-family:var(--sans);font-size:12.5px;color:var(--muted)}
 .risk-out.on{color:var(--green)}
-.risk-apply{background:rgba(59,130,246,0.14);border:1px solid rgba(59,130,246,0.35);color:var(--neon2);border-radius:6px;padding:5px 12px;font-family:'Orbitron',sans-serif;font-size:9px;font-weight:700;letter-spacing:0.08em;cursor:pointer}
+.risk-apply{background:rgba(59,130,246,0.14);border:1px solid rgba(59,130,246,0.35);color:var(--neon2);border-radius:6px;padding:5px 12px;font-family:var(--sans);font-size:12.5px;font-weight:700;letter-spacing:.01em;cursor:pointer}
 .risk-apply:hover{background:rgba(59,130,246,0.24)}
 .risk-apply.ghost{background:transparent;border-color:var(--border);color:var(--muted)}
 .risk-apply.ghost.on{border-color:rgba(16,185,129,0.4);color:var(--green)}
 .size-box{margin:0 16px 10px;background:rgba(16,185,129,0.06);border:1px solid rgba(16,185,129,0.22);border-radius:8px;padding:9px 12px}
-.size-t{font-family:'Orbitron',sans-serif;font-size:8.5px;font-weight:700;color:var(--green);letter-spacing:0.1em;margin-bottom:5px}
-.size-v{font-family:'Fira Code',monospace;font-size:12.5px;color:var(--text);font-weight:600}
-.size-s{font-family:'Fira Code',monospace;font-size:10px;color:var(--muted);margin-top:4px;line-height:1.5}
+.size-t{font-family:var(--sans);font-size:12.5px;font-weight:700;color:var(--green);letter-spacing:.01em;margin-bottom:5px}
+.size-v{font-family:var(--sans);font-size:14px;color:var(--text);font-weight:600}
+.size-s{font-family:var(--sans);font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.5}
 .size-box.warn{background:rgba(245,158,11,0.06);border-color:rgba(245,158,11,0.25)}
 .size-box.warn .size-t{color:var(--gold)}
 /* data freshness */
-.age-chip{font-family:'Fira Code',monospace;font-size:9px;padding:2px 7px;border-radius:999px;border:1px solid var(--border);color:var(--muted);margin-left:6px;white-space:nowrap}
+.age-chip{font-family:var(--sans);font-size:12.5px;padding:2px 7px;border-radius:999px;border:1px solid var(--border);color:var(--muted);margin-left:6px;white-space:nowrap}
 .age-chip.fresh{border-color:rgba(16,185,129,0.35);color:var(--green)}
 .age-chip.stale{border-color:rgba(245,158,11,0.4);color:var(--gold)}
 .res-plan{padding:12px 16px}
-.plan-title{font-family:'Orbitron',sans-serif;font-size:9px;color:var(--muted);letter-spacing:0.1em;margin-bottom:8px}
+.plan-title{font-family:var(--sans);font-size:12.5px;color:var(--muted);letter-spacing:.01em;margin-bottom:8px}
 .plan-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .plan-cell{background:rgba(0,0,0,0.25);border:1px solid var(--border);border-radius:8px;padding:8px 10px;text-align:center}
-.plan-lbl{font-size:9px;color:var(--muted);letter-spacing:0.05em;margin-bottom:3px}
-.plan-val{font-family:'Fira Code',monospace;font-size:12.5px;font-weight:600}
+.plan-lbl{font-size:12.5px;color:var(--muted);letter-spacing:.01em;margin-bottom:3px}
+.plan-val{font-family:var(--sans);font-size:14px;font-weight:600}
 .plan-val.entry{color:var(--neon2)}
 .plan-val.tp{color:var(--green)}
 .plan-val.sl{color:var(--red)}
-.plan-meta{display:flex;justify-content:space-between;margin-top:8px;font-family:'Fira Code',monospace;font-size:10px;color:var(--muted)}
-.res-note{padding:0 16px 12px;font-size:10.5px;color:var(--muted);line-height:1.45}
+.plan-meta{display:flex;justify-content:space-between;margin-top:8px;font-family:var(--sans);font-size:12.5px;color:var(--muted)}
+.res-note{padding:0 16px 12px;font-size:12.5px;color:var(--muted);line-height:1.45}
 
 /* empty state */
 #empty-state{text-align:center;padding:60px 20px;color:var(--muted)}
 #empty-state svg{width:44px;height:44px;margin-bottom:14px;opacity:0.4}
 
-.err-chip{font-family:'Fira Code',monospace;font-size:10px;color:var(--red);padding:8px 16px}
+.err-chip{font-family:var(--sans);font-size:12.5px;color:var(--red);padding:8px 16px}
 
 @media(max-width:700px){.results-grid{grid-template-columns:1fr}.scan-hero{flex-direction:column;align-items:flex-start}}
 ::-webkit-scrollbar{width:4px;height:4px}
 ::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+.content{max-width:1180px;margin:0 auto;padding:34px 24px 0}
+.honest{margin:18px 0 0;padding:13px 16px;background:var(--panel2);border-radius:9px;font-size:15px;line-height:1.5;max-width:78ch}
+.honest:empty{display:none}.honest a{color:var(--blue)}
+.macro-strip{background:none;border:0;border-block:1px solid var(--line);border-radius:0;padding:12px 0;margin:22px 0 18px;gap:28px}
+.macro-item{border:0;background:none;padding:0}
+.macro-lbl{color:var(--soft);font-size:14px}.macro-val{font-size:16px}.macro-chg{font-size:14px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-bottom:14px}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:3px}
+.seg button{border:0;background:none;color:var(--soft);font-size:14px;font-weight:600;padding:9px 14px;border-radius:6px;cursor:pointer}
+.seg button.active{background:var(--panel2);color:var(--fg)}
+.auto{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--soft);cursor:pointer}
+.auto input{accent-color:var(--blue);width:17px;height:17px}
+#last-scan{font-size:14px;color:var(--soft)}
+.pair-chip{font-size:14px;padding:8px 13px;border-radius:8px;border-color:var(--line)}
+.pair-chip.active{background:var(--panel2);border-color:var(--panel2);color:var(--fg)}
+.risk-wrap{margin-bottom:18px;font-size:15px}.risk-wrap summary{cursor:pointer;color:var(--blue);font-weight:600;padding:6px 0;width:max-content}
+.risk-bar{margin-top:8px}.risk-field input{height:38px;font-size:15px;width:110px}.risk-apply{height:38px;font-size:14px;color:var(--fg);border-color:var(--line)}
+#scan-progress{background:none;border:0;padding:0;font-size:14px;color:var(--soft)}
+.prog-track{margin-top:8px;height:4px;background:var(--panel2)}.prog-fill{background:var(--blue)}
+.results-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,370px),1fr));gap:18px;align-items:start}
+.res-card{animation:none;opacity:1;transform:none;border-color:var(--line);border-radius:12px}
+.res-card:hover{border-color:var(--line);box-shadow:none}
+.res-head,.res-verdict,.res-tfs{border-bottom:0}.res-head{padding-bottom:4px;align-items:flex-start}
+.res-pair{font-size:20px;letter-spacing:-.01em}.res-price{font-size:18px}
+.res-verdict{flex-wrap:wrap;gap:8px 10px;padding-top:8px}
+.verdict-badge{font-size:16px;padding:6px 13px;border-radius:7px;border:0;letter-spacing:0}
+.verdict-meter{flex-basis:100%}
+.res-chart{padding:2px 16px 6px}
+.res-note{padding:0 0 8px}
+.plan-cell{border:0;background:var(--panel2);padding:9px 8px}.plan-val{font-size:15px;white-space:nowrap}.plan-lbl{font-size:13px}
+.timing-box,.exit-rule{background:none;border:0;padding:0}.timing-title,.exit-rule .er-t{font-size:13.5px;color:var(--soft);font-weight:600;margin-bottom:3px}
+.exit-rules{gap:18px}.timing-main{font-size:15px}
+.tf-chip{border:0;min-width:42px;padding:8px 2px}
+@media(max-width:700px){.content{padding:24px 16px 0}.bar .seg{width:100%}.bar .seg button{flex:1}.macro-strip{gap:10px 22px}.pair-select{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding-inline:16px;scrollbar-width:none}.pair-chip{flex:none}}
+.verdict-badge{white-space:normal;max-width:100%}
+.conf-suffix{display:inline-block;margin-left:9px;letter-spacing:0}
+.tf-chip{min-width:0}
+@media(max-width:600px){.res-verdict{flex-wrap:wrap}.tf-chip .tf-sig{font-size:12px}}
 </style>
+<link rel="stylesheet" href="ui.css"/>
 </head>
 <body>
 
-<div class="topbar">
-  <a class="topbar-back" href="index.html">
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
-    DASHBOARD
-  </a>
-  <div class="topbar-title">CURRENCY SCANNER</div>
-  <div class="topbar-spacer"></div>
-  <span id="live-clock"></span>
-</div>
-
-<div class="disclaimer">
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-  <span><strong>Algorithmic signals — not financial advice.</strong> Ratings are computed from technical indicators (RSI, MACD, EMA) on real market data. Verify everything with your broker. <a href="disclaimer.html">Full disclaimer</a></span>
-</div>
+<header class="tf-head" id="tf-head"></header>
+<script src="ui.js"></script>
 
 <div id="event-banner-slot"></div>
 
-<div class="content">
+<main class="content">
+  <h1 class="tf-h1">Currencies and futures, strongest first</h1>
+  <p class="tf-lede">Each market is checked on seven timeframes, from one week down to one minute. When most of them point the same way, it moves to the top.</p>
+  <p class="honest" id="honest"></p>
 
-  <div class="macro-strip" id="macro-strip">
-    <span class="macro-strip-title">MACRO SNAPSHOT</span>
-    <span style="font-size:11px;color:var(--muted)">loading…</span>
-  </div>
+  <div class="macro-strip" id="macro-strip"></div>
 
-  <div class="pair-select" style="margin-bottom:8px">
-    <button class="pair-chip active" id="mode-spot" onclick="setMarketMode('spot')" style="font-weight:700">🌐 SPOT FX / CRYPTO</button>
-    <button class="pair-chip" id="mode-fut" onclick="setMarketMode('futures')" style="font-weight:700">📊 FUTURES — TRADOVATE / CME</button>
+  <div class="bar">
+    <div class="seg" role="group" aria-label="Market type">
+      <button class="active" id="mode-spot" onclick="setMarketMode('spot')">Currencies and crypto</button>
+      <button id="mode-fut" onclick="setMarketMode('futures')">Futures</button>
+    </div>
+    <button class="tf-btn small" id="scan-btn" onclick="runScan()">Scan again</button>
+    <label class="auto"><input type="checkbox" id="auto-update" onchange="toggleAuto()"/> Rescan every minute</label>
+    <span id="last-scan"></span>
   </div>
   <div class="pair-select" id="pair-select"></div>
 
-  <div class="scan-hero">
-    <div>
-      <div class="scan-hero-title">MULTI-TIMEFRAME CURRENCY SCAN</div>
-      <div class="scan-hero-sub">
-        Analyzes every pair across <strong style="color:var(--neon2)">7 timeframes</strong> — 1W → 1D → 4H → 1H → 15m → 5m → 1m —
-        computing RSI, MACD, and EMA structure on each. Timeframes are weighted (higher = heavier) into one composite rating
-        with ATR-based target and invalidation levels.
-      </div>
-    </div>
-    <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">
-      <button class="scan-btn" id="scan-btn" onclick="runScan()">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        START SCAN
-      </button>
-      <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-family:'Fira Code',monospace;font-size:10.5px;color:var(--muted)">
-        <input type="checkbox" id="auto-update" onchange="toggleAuto()" style="accent-color:var(--neon2);cursor:pointer"/>
-        AUTO-UPDATE (re-scan every 60s)
+  <details class="risk-wrap">
+    <summary>Work out my position size</summary>
+    <div class="risk-bar" id="risk-bar">
+      <label class="risk-field">Account size ($)
+        <input type="number" id="risk-acct" min="0" step="100" placeholder="25000"/>
       </label>
-      <span id="last-scan" style="font-family:'Fira Code',monospace;font-size:10px;color:var(--muted)"></span>
+      <label class="risk-field">Risk per trade (%)
+        <input type="number" id="risk-pct" min="0.1" max="100" step="0.1" placeholder="1"/>
+      </label>
+      <button class="risk-apply" onclick="applySizing()">Apply</button>
+      <button class="risk-apply ghost" onclick="toggleSizing()" id="risk-toggle">OFF</button>
+      <span class="risk-out" id="risk-out">Enter an account size to size every plan to your risk.</span>
     </div>
-  </div>
+  </details>
 
-  <div class="risk-bar" id="risk-bar">
-    <span class="risk-title">POSITION SIZING</span>
-    <label class="risk-field">ACCOUNT $
-      <input type="number" id="risk-acct" min="0" step="100" placeholder="25000"/>
-    </label>
-    <label class="risk-field">RISK %
-      <input type="number" id="risk-pct" min="0.1" max="100" step="0.1" placeholder="1"/>
-    </label>
-    <span class="risk-out" id="risk-out">Enter an account size to size every plan to your risk.</span>
-    <button class="risk-apply" onclick="applySizing()">APPLY</button>
-    <button class="risk-apply ghost" onclick="toggleSizing()" id="risk-toggle">OFF</button>
-  </div>
-
-  <div id="scan-progress">
-    <div class="prog-row">
-      <span class="prog-label" id="prog-label">Initializing…</span>
-      <span class="prog-pct" id="prog-pct">0%</span>
-    </div>
+  <div id="scan-progress" role="status">
+    <span id="prog-label">Starting the scan</span>
     <div class="prog-track"><div class="prog-fill" id="prog-fill"></div></div>
-    <div class="prog-tfs" id="prog-tfs"></div>
-  </div>
-
-  <div id="empty-state">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-    <div style="font-family:'Orbitron',sans-serif;font-size:12px;letter-spacing:0.08em;margin-bottom:6px">NO SCAN YET</div>
-    <div style="font-size:12px">Hit START SCAN to analyze all currency pairs across every timeframe.</div>
   </div>
 
   <div class="results-grid" id="results-grid"></div>
 
-</div>
+</main>
+<footer data-tf-foot></footer>
 
 <script type="module">
 // The scoring math lives in engine.js so the scanner, the alert worker and the
@@ -336,6 +342,7 @@ import {
   positionSize, unitValueUsd, FUT_MICRO,
   candleAge, fmtAge,
 } from './engine.js';
+import { candles } from './viz.js';
 
 // ═══════════════════════════════════════════════════════════
 // NEWS SENTIMENT — TUNABLE CONFIG (edit these freely)
@@ -448,9 +455,7 @@ function setMarketMode(mode) {
   document.getElementById('mode-spot').classList.toggle('active', mode === 'spot');
   document.getElementById('mode-fut').classList.toggle('active', mode === 'futures');
   initPairSelect();
-  document.getElementById('results-grid').innerHTML = '';
-  document.getElementById('empty-state').style.display = '';
-  document.getElementById('scan-progress').classList.remove('active');
+  runScan();
 }
 
 // Indicators, structure reading, timeframe rating, composite/verdict and the
@@ -509,10 +514,10 @@ async function toggleNews(pairDisp, cardId) {
 
   panel.classList.add('open');
   if (!panel.dataset.loaded) {
-    panel.innerHTML = '<div class="news-head">HEADLINES · LAST 48H</div><div style="font-size:11px;color:var(--muted)">loading…</div>';
+    panel.innerHTML = '<div class="news-head">HEADLINES · LAST 48H</div><div style="font-size:13.5px;color:var(--muted)">loading…</div>';
     try {
       const n = await fetchNews(r.pair.sym);
-      if (!n) { panel.innerHTML = '<div class="news-head">HEADLINES</div><div style="font-size:11px;color:var(--muted)">No news query configured for this instrument.</div>'; return; }
+      if (!n) { panel.innerHTML = '<div class="news-head">HEADLINES</div><div style="font-size:13.5px;color:var(--muted)">No news query configured for this instrument.</div>'; return; }
       renderNewsPanel(panel, n);
       if (chip) {
         chip.className = 'news-chip ' + (n.tag === 'neutral' ? '' : n.tag);
@@ -522,7 +527,7 @@ async function toggleNews(pairDisp, cardId) {
       panel.dataset.loaded = '1';
       refreshConfidence(pairDisp);   // news may shift the tier
     } catch (e) {
-      panel.innerHTML = '<div class="news-head">HEADLINES</div><div style="font-size:11px;color:var(--muted)">News unavailable right now.</div>';
+      panel.innerHTML = '<div class="news-head">HEADLINES</div><div style="font-size:13.5px;color:var(--muted)">News unavailable right now.</div>';
     }
   }
 }
@@ -540,8 +545,8 @@ function renderNewsPanel(panel, n) {
   }).join('');
   panel.innerHTML =
     '<div class="news-head">HEADLINES · LAST 48H · ' + n.label.toUpperCase() + '</div>' +
-    (rows || '<div style="font-size:11px;color:var(--muted)">No headlines found.</div>') +
-    '<div style="font-size:9.5px;color:var(--muted);margin-top:7px;opacity:0.75">Keyword sentiment only — headlines are not analyzed for context or sarcasm. Read before acting.</div>';
+    (rows || '<div style="font-size:13.5px;color:var(--muted)">No headlines found.</div>') +
+    '<div style="font-size:12.5px;color:var(--muted);margin-top:7px;opacity:0.75">Keyword sentiment only — headlines are not analyzed for context or sarcasm. Read before acting.</div>';
 }
 
 // ─── ECONOMIC CALENDAR (high-impact event flags) ─────────────
@@ -645,13 +650,13 @@ function applyEventBadges() {
 }
 
 function eventChipHtml(evs) {
-  return '<span class="event-chip" title="' + escHtml(evs.map(e => e.cur + ' ' + e.title + ' @ ' + e.time).join(' · ')) + '">⚡ Event Day</span>';
+  return '<span class="event-chip" title="' + escHtml(evs.map(e => e.cur + ' ' + e.title + ' @ ' + e.time).join(' · ')) + '">Big news today</span>';
 }
 
 function eventWarnHtml(evs) {
   const e = evs[0];
   const extra = evs.length > 1 ? ' +' + (evs.length - 1) + ' more' : '';
-  return '<div class="event-warn">⚡ High-impact ' + e.cur + ' data today (' + escHtml(e.title) + ', ' + e.time + ')' + extra +
+  return '<div class="event-warn">High-impact ' + e.cur + ' data today (' + escHtml(e.title) + ', ' + e.time + ')' + extra +
     ' — expect volatility around the release; consider reduced size or a wider stop.</div>';
 }
 
@@ -673,7 +678,7 @@ async function fetchMacro() {
   } catch (e) {
     if (!macroState) {
       const el = document.getElementById('macro-strip');
-      if (el) el.innerHTML = '<span class="macro-strip-title">MACRO SNAPSHOT</span><span style="font-size:11px;color:var(--muted)">unavailable</span>';
+      if (el) el.innerHTML = '<span style="font-size:13.5px;color:var(--muted)">unavailable</span>';
     }
   }
 }
@@ -691,10 +696,10 @@ function renderMacroStrip() {
       '<span class="macro-chg ' + cls + '">' + arrow + ' ' + (chg >= 0 ? '+' : '') + chg.toFixed(2) + '%</span></div>';
   };
   el.innerHTML =
-    '<span class="macro-strip-title">MACRO SNAPSHOT</span>' +
-    item('DXY · US DOLLAR', macroState.dxy, 3) +
-    item('10Y YIELD', macroState.tnx, 3) +
-    item('VIX · FEAR', macroState.vix, 2);
+    '' +
+    item('US dollar', macroState.dxy, 3) +
+    item('10-year yield', macroState.tnx, 3) +
+    item('VIX (fear)', macroState.vix, 2);
 }
 
 // Directional agreement between a pair's call and the macro backdrop.
@@ -808,12 +813,12 @@ let selectedPair = 'ALL';
 function initPairSelect() {
   const el = document.getElementById('pair-select');
   el.innerHTML = ['ALL', ...PAIRS.map(p => p.disp)].map(d =>
-    '<button class="pair-chip' + (d === selectedPair ? ' active' : '') + '" onclick="pickPair(\'' + d + '\')">' + d + '</button>'
+    '<button class="pair-chip' + (d === selectedPair ? ' active' : '') + '" data-pair="' + d + '" onclick="pickPair(\'' + d + '\')">' + (d === 'ALL' ? 'All' : d) + '</button>'
   ).join('');
 }
 function pickPair(d) {
   selectedPair = d;
-  document.querySelectorAll('#pair-select .pair-chip').forEach(c => c.classList.toggle('active', c.textContent === d));
+  document.querySelectorAll('#pair-select .pair-chip').forEach(c => c.classList.toggle('active', c.dataset.pair === d));
   if (!scanning) runScan();
 }
 
@@ -832,7 +837,7 @@ function computeConfidence(pair, composite, verdict) {
   // Phase 1 — macro confluence
   const mc = macroConfluence(pair, composite);
   if (mc.s === 'conflict') { tier = stepTier(tier, -1); reasons.push('macro conflict'); }
-  else if (mc.s === 'confirm') reasons.push('macro confirms');
+  else if (mc.s === 'confirm') reasons.push('dollar and rates agree');
 
   // Phase 3 — news sentiment, only when already loaded (lazy by design)
   const news = newsCache[pair.sym];
@@ -857,7 +862,7 @@ function confidenceHtml(conf) {
   if (!conf) return '';
   const cls = conf.tier === 'HIGH' ? 'conf-high' : conf.tier === 'MEDIUM' ? 'conf-med' : 'conf-low';
   const note = conf.note ? ' <span class="conf-note">(' + escHtml(conf.note) + ')</span>' : '';
-  return '<span class="conf-suffix ' + cls + '"> · ' + conf.tier + ' CONFIDENCE' + note + '</span>';
+  return '<span class="conf-suffix ' + cls + '">' + ({ HIGH: 'checks agree', MEDIUM: 'checks mostly agree' }[conf.tier] || 'checks disagree') + note + '</span>';
 }
 
 // Recompute the badge in place after lazily-loaded news arrives.
@@ -868,7 +873,7 @@ function refreshConfidence(pairDisp) {
   document.querySelectorAll('.res-card').forEach(card => {
     if (card.querySelector('.res-pair')?.textContent !== pairDisp) return;
     const badge = card.querySelector('.verdict-badge');
-    if (badge) badge.innerHTML = r.verdict + confidenceHtml(r.confidence);
+    if (badge) badge.innerHTML = VERDICT_WORD[r.verdict] + confidenceHtml(r.confidence);
   });
 }
 
@@ -1052,41 +1057,40 @@ async function runScan() {
   scanning = true;
   const btn = document.getElementById('scan-btn');
   btn.disabled = true;
-  btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="animation:tf-pulse 1s linear infinite"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> SCANNING…';
-  document.getElementById('empty-state').style.display = 'none';
+  btn.textContent = 'Scanning';
   document.getElementById('results-grid').innerHTML = '';
-  const prog = document.getElementById('scan-progress');
-  prog.classList.add('active');
-  const progTfs = document.getElementById('prog-tfs');
+  document.getElementById('scan-progress').classList.add('active');
+  const fill = document.getElementById('prog-fill'), label = document.getElementById('prog-label');
+  fill.style.width = '0';
 
   // Sizing needs USD conversion rates for the cross pairs; fetch before the
   // first card renders so no plan shows an unsized block then fills in late.
   if (sizing.on) await ensureFxRates();
 
   const list = selectedPair === 'ALL' ? PAIRS : PAIRS.filter(x => x.disp === selectedPair);
-  const total = list.length;
-  for (let p = 0; p < total; p++) {
-    const pair = list[p];
-    document.getElementById('prog-label').textContent = 'Scanning ' + pair.disp + ' — ' + pair.name;
-    progTfs.innerHTML = TFS.map(t => '<span class="prog-tf" id="ptf-' + t.disp + '">' + t.disp + '</span>').join('');
+  const queue = list.slice();
+  let done = 0, failed = 0;
+  label.textContent = 'Checking ' + list.length + (list.length === 1 ? ' market' : ' markets');
 
-    const result = await analyzePair(pair, (i, state) => {
-      const el = document.getElementById('ptf-' + TFS[i].disp);
-      if (el) el.className = 'prog-tf ' + state;
-    });
+  // Four at a time keeps the scan quick without tripping upstream rate limits.
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let pair; (pair = queue.shift());) {
+      let result = null;
+      try { result = await analyzePair(pair); } catch (e) { /* shown as unavailable */ }
+      if (!result) failed++;
+      renderResult(result, pair);
+      done++;
+      fill.style.width = (done / list.length * 100) + '%';
+      label.textContent = 'Checked ' + done + ' of ' + list.length;
+    }
+  }));
 
-    const pct = Math.round(((p + 1) / total) * 100);
-    document.getElementById('prog-fill').style.width = pct + '%';
-    document.getElementById('prog-pct').textContent = pct + '%';
-
-    renderResult(result, pair, p);
-  }
-
-  const doneAt = new Date();
-  document.getElementById('prog-label').textContent = 'Scan complete — ' + total + ' pairs × ' + TFS.length + ' timeframes analyzed';
-  document.getElementById('last-scan').textContent = 'Last scan: ' + doneAt.toLocaleTimeString('en-US', { hour12:false }) + ' (market data as of this moment)';
+  document.getElementById('scan-progress').classList.remove('active');
+  document.getElementById('last-scan').textContent = 'Scanned at ' +
+    new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) +
+    (failed ? '. ' + failed + ' did not load.' : '');
   btn.disabled = false;
-  btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> RE-SCAN';
+  btn.textContent = 'Scan again';
   scanning = false;
 }
 
@@ -1175,7 +1179,7 @@ function showTfPlan(pairDisp, tfIdx, cardId) {
     inMain = '🚫 SKIP — chart structure is ' + st.label + ', against this signal';
     inSub = 'The indicators lean ' + (long ? 'long' : 'short') + ' but the swings on this chart still print ' + st.label.toLowerCase() + '. Trading against structure is the #1 way to get stopped out — wait for a ' + (long ? 'higher high' : 'lower low') + ' to confirm the turn.';
   } else if (nearWall) {
-    inMain = '⚠️ WAIT — price is right ' + (long ? 'under resistance at ' + fmtP(st.res, d) : 'above support at ' + fmtP(st.sup, d));
+    inMain = 'Wait: price is right ' + (long ? 'under resistance at ' + fmtP(st.res, d) : 'above support at ' + fmtP(st.sup, d));
     inSub = long
       ? 'Buying directly into resistance gives the worst entry. Either wait for a ' + tfr.tf + ' close above ' + fmtP(st.res, d) + ' (breakout), or wait for a pullback to ' + (st.sup != null ? 'support at ' + fmtP(st.sup, d) : 'the EMA20') + '.'
       : 'Selling directly into support gives the worst entry. Either wait for a ' + tfr.tf + ' close below ' + fmtP(st.sup, d) + ' (breakdown), or a bounce back toward ' + (st.res != null ? 'resistance at ' + fmtP(st.res, d) : 'the EMA20') + '.';
@@ -1191,7 +1195,7 @@ function showTfPlan(pairDisp, tfIdx, cardId) {
     inMain = '⏳ WAIT — ' + (long ? 'BUY' : 'SELL') + ' the pullback into ' + fmtP(zLo, d) + ' – ' + fmtP(zHi, d);
     inSub = 'Price is extended on the ' + tfr.tf + '. That zone is the EMA20' + (st && ((long && st.sup != null) || (!long && st.res != null)) ? ' backed by a real swing ' + (long ? 'low' : 'high') : '') + '. If it runs without pulling back, skip it.';
   } else {
-    inMain = '🚧 NOT YET — wait for a ' + tfr.tf + ' close ' + (long ? 'above' : 'below') + ' ' + fmtP(e20, d);
+    inMain = 'Not yet: wait for a ' + tfr.tf + ' close ' + (long ? 'above' : 'below') + ' ' + fmtP(e20, d);
     inSub = 'The signal is there but price hasn\'t confirmed on this timeframe yet.';
   }
 
@@ -1206,10 +1210,10 @@ function showTfPlan(pairDisp, tfIdx, cardId) {
 
   const rr = ((Math.abs(tp - entry)) / (Math.abs(entry - sl) || 1)).toFixed(1);
   const structLine = st
-    ? '<div style="font-family:\'Fira Code\',monospace;font-size:10.5px;margin-bottom:6px;color:' + (st.trend === 'up' ? 'var(--green)' : st.trend === 'down' ? 'var(--red)' : 'var(--gold)') + '">📈 CHART STRUCTURE: ' + st.label +
+    ? '<div style="font-family:var(--sans);font-size:12.5px;margin-bottom:6px;color:' + (st.trend === 'up' ? 'var(--green)' : st.trend === 'down' ? 'var(--red)' : 'var(--gold)') + '">📈 CHART STRUCTURE: ' + st.label +
       '<span style="color:var(--muted)">' +
-      (st.sup != null ? ' · support ' + fmtP(st.sup, d) : '') +
-      (st.res != null ? ' · resistance ' + fmtP(st.res, d) : '') +
+      (st.sup != null ? ', support ' + fmtP(st.sup, d) : '') +
+      (st.res != null ? ', resistance ' + fmtP(st.res, d) : '') +
       '</span></div>'
     : '';
 
@@ -1217,13 +1221,13 @@ function showTfPlan(pairDisp, tfIdx, cardId) {
     '<div class="tfplan-head">' +
       '<span class="tfplan-style">' + meta.style + ' — ' + tfr.tf + ' TIMEFRAME</span>' +
       '<span class="tfplan-dir ' + (long ? 'bull' : 'bear') + '">' + (long ? 'BUY / LONG' : 'SELL / SHORT') + '</span>' +
-      '<span style="font-family:\'Fira Code\',monospace;font-size:10px;color:var(--muted)">RSI ' + (tfr.rating.rsi != null ? tfr.rating.rsi.toFixed(1) : '—') + '</span>' +
+      '<span style="font-family:var(--sans);font-size:12.5px;color:var(--muted)">RSI ' + (tfr.rating.rsi != null ? tfr.rating.rsi.toFixed(1) : '—') + '</span>' +
     '</div>' +
     structLine +
-    '<div class="timing-main" style="font-size:12.5px">' + inMain + '</div>' +
+    '<div class="timing-main" style="font-size:14px">' + inMain + '</div>' +
     '<div class="timing-sub" style="margin-bottom:6px">' + inSub + '</div>' +
     '<div class="tfplan-grid">' +
-      '<div class="plan-cell"><div class="plan-lbl">ENTRY</div><div class="plan-val entry">' + fmtP(entry, d) + '</div></div>' +
+      '<div class="plan-cell"><div class="plan-lbl">Entry</div><div class="plan-val entry">' + fmtP(entry, d) + '</div></div>' +
       '<div class="plan-cell"><div class="plan-lbl">GET OUT — WIN</div><div class="plan-val tp">' + fmtP(tp, d) + tpNote + '</div></div>' +
       '<div class="plan-cell"><div class="plan-lbl">GET OUT — WRONG</div><div class="plan-val sl">' + fmtP(sl, d) + '</div></div>' +
     '</div>' +
@@ -1257,16 +1261,23 @@ function sourceChipHtml(sym) {
   return '<div class="age-chip stale" title="' + escHtml(note) + '">⚠ source: ' + escHtml(d.source) + '</div>';
 }
 let cardSeq = 0;
+const VERDICT_WORD = { 'STRONG BUY': 'Strong buy', BUY: 'Buy', NEUTRAL: 'Mixed', SELL: 'Sell', 'STRONG SELL': 'Strong sell' };
 
-function renderResult(r, pair, idx) {
+// Strongest agreement first; markets with no data go last.
+function placeCard(grid, card, strength) {
+  card.dataset.s = strength;
+  const next = [...grid.children].find(c => +c.dataset.s < strength);
+  grid.insertBefore(card, next || null);
+}
+
+function renderResult(r, pair) {
   const grid = document.getElementById('results-grid');
   const card = document.createElement('div');
   card.className = 'res-card' + (selectedPair !== 'ALL' ? ' focused' : '');
-  card.style.animationDelay = (idx % 4) * 0.06 + 's';
 
   if (!r) {
-    card.innerHTML = '<div class="res-head"><div><div class="res-pair">' + pair.disp + '</div><div class="res-name">' + pair.name + '</div></div></div><div class="err-chip">DATA UNAVAILABLE — try re-scan</div>';
-    grid.appendChild(card);
+    card.innerHTML = '<div class="res-head"><div><div class="res-pair">' + pair.disp + '</div><div class="res-name">' + pair.name + '</div></div></div><div class="err-chip">Prices for this market did not load. Tap Scan again.</div>';
+    placeCard(grid, card, -1);
     return;
   }
 
@@ -1293,62 +1304,62 @@ function renderResult(r, pair, idx) {
 
     let timingMain, timingSub;
     if (p.entryMode === 'structure') {
-      timingMain = '🚫 SKIP FOR NOW — 1H chart structure is ' + p.st.label + ', against the signal';
+      timingMain = 'Skip for now: 1H chart structure is ' + p.st.label + ', against the signal';
       timingSub = 'Indicators lean ' + (p.long ? 'long' : 'short') + ' but the actual swings still print ' + p.st.label.toLowerCase() + '. Wait for price to print a ' + (p.long ? 'higher high above ' + fmtP(p.st.lastHigh, d) : 'lower low below ' + fmtP(p.st.lastLow, d)) + ' before trusting this signal.';
     } else if (p.entryMode === 'wall') {
-      timingMain = '⚠️ WAIT — price is right ' + (p.long ? 'under resistance at ' + fmtP(p.st.res, d) : 'above support at ' + fmtP(p.st.sup, d));
+      timingMain = 'Wait: price is right ' + (p.long ? 'under resistance at ' + fmtP(p.st.res, d) : 'above support at ' + fmtP(p.st.sup, d));
       timingSub = (p.long
         ? 'Buying into resistance is the worst entry. Wait for a 1H close above ' + fmtP(p.st.res, d) + ' (breakout entry) or a pullback toward ' + (p.st.sup != null ? fmtP(p.st.sup, d) + ' support' : 'the EMA20') + '.'
         : 'Selling into support is the worst entry. Wait for a 1H close below ' + fmtP(p.st.sup, d) + ' (breakdown entry) or a bounce toward ' + (p.st.res != null ? fmtP(p.st.res, d) + ' resistance' : 'the EMA20') + '.');
     } else if (p.entryMode === 'now') {
-      timingMain = '✅ GET IN NOW — ' + dir + ' at market (' + fmtP(p.entry, d) + ')';
+      timingMain = 'Price is in the entry area now, at ' + fmtP(p.entry, d);
       timingSub = 'Price is sitting near the 1H EMA20 (' + fmtP(p.e20, d) + ') with timeframes aligned' + (p.st && ((p.long && p.st.trend==='up') || (!p.long && p.st.trend==='down')) ? ' and chart structure agrees (' + p.st.label + ')' : '') + ' — no better pullback is likely before the move.';
     } else if (p.entryMode === 'pullback') {
-      timingMain = '⏳ WAIT — ' + dir + ' on pullback into ' + fmtP(p.entryZoneLo, d) + ' – ' + fmtP(p.entryZoneHi, d);
+      timingMain = 'Wait for a pullback to ' + fmtP(p.entryZoneLo, d) + ' – ' + fmtP(p.entryZoneHi, d);
       timingSub = 'Price is extended ' + (p.long ? 'above' : 'below') + ' the 1H EMA20. That zone is the EMA20' + (p.st && ((p.long && p.st.sup != null) || (!p.long && p.st.res != null)) ? ' backed by a real swing level' : '') + '. If it never pulls back and breaks ' + (p.long ? 'higher' : 'lower') + ', skip the trade — don\'t chase.';
     } else {
-      timingMain = '🚧 NOT YET — wait for price to reclaim the 1H EMA20 (' + fmtP(p.e20, d) + ')';
+      timingMain = 'Not yet: wait for price to reclaim the 1H EMA20 (' + fmtP(p.e20, d) + ')';
       timingSub = 'The higher timeframes point ' + (p.long ? 'up' : 'down') + ' but the 1H is on the wrong side of its EMA20. Wait for a 1H close ' + (p.long ? 'above' : 'below') + ' it before entering.';
     }
 
     const structRow = p.st
-      ? '<div style="margin:0 16px 10px;font-family:\'Fira Code\',monospace;font-size:10.5px;color:' + (p.st.trend === 'up' ? 'var(--green)' : p.st.trend === 'down' ? 'var(--red)' : 'var(--gold)') + '">📈 1H STRUCTURE: ' + p.st.label +
+      ? '<div style="margin:0 16px 10px;font-family:var(--sans);font-size:12.5px;color:' + (p.st.trend === 'up' ? 'var(--green)' : p.st.trend === 'down' ? 'var(--red)' : 'var(--gold)') + '">1-hour chart: ' + p.st.label.charAt(0) + p.st.label.slice(1).toLowerCase().replace(/\b(hh|hl|lh|ll)\b/g, m => m.toUpperCase()) +
         '<span style="color:var(--muted)">' +
-        (p.st.sup != null ? ' · support ' + fmtP(p.st.sup, d) : '') +
-        (p.st.res != null ? ' · resistance ' + fmtP(p.st.res, d) + (p.tpCapped && p.long ? ' (target capped here)' : '') : '') +
+        (p.st.sup != null ? ', support ' + fmtP(p.st.sup, d) : '') +
+        (p.st.res != null ? ', resistance ' + fmtP(p.st.res, d) + (p.tpCapped && p.long ? ' (target capped here)' : '') : '') +
         '</span></div>'
       : '';
 
     planHtml =
       '<div class="res-plan">' +
-        '<div class="plan-title">' + (p.long ? 'LONG' : 'SHORT') + ' PLAN — ATR-BASED PROJECTION</div>' +
+        '<div class="plan-title">' + (p.long ? 'Buy plan' : 'Sell plan') + '</div>' +
         '<div class="plan-grid">' +
-          '<div class="plan-cell"><div class="plan-lbl">ENTRY</div><div class="plan-val entry">' + fmtP(p.entry, d) + '</div></div>' +
-          '<div class="plan-cell"><div class="plan-lbl">TARGET (TP)</div><div class="plan-val tp">' + fmtP(p.tp, d) + '</div></div>' +
-          '<div class="plan-cell"><div class="plan-lbl">INVALID (SL)</div><div class="plan-val sl">' + fmtP(p.sl, d) + '</div></div>' +
+          '<div class="plan-cell"><div class="plan-lbl">Entry</div><div class="plan-val entry">' + fmtP(p.entry, d) + '</div></div>' +
+          '<div class="plan-cell"><div class="plan-lbl">Target</div><div class="plan-val tp">' + fmtP(p.tp, d) + '</div></div>' +
+          '<div class="plan-cell"><div class="plan-lbl">Stop</div><div class="plan-val sl">' + fmtP(p.sl, d) + '</div></div>' +
         '</div>' +
         '<div class="plan-meta"><span>R:R ' + p.rr + '</span><span>1H ATR ' + fmtP(p.atr, d) + '</span></div>' +
       '</div>' +
       structRow +
       sizingHtml(pair, p) +
       '<div class="timing-box">' +
-        '<div class="timing-title">WHEN TO GET IN</div>' +
+        '<div class="timing-title">Getting in</div>' +
         '<div class="timing-main">' + timingMain + '</div>' +
         '<div class="timing-sub">' + timingSub + '</div>' +
       '</div>' +
       '<div class="exit-rules">' +
-        '<div class="exit-rule win"><div class="er-t">WHEN TO GET OUT — WIN</div><div class="er-b">Exit at <strong>' + fmtP(p.tp, d) + '</strong> if price ' + dirWord + ' to target. Estimated <strong>' + p.etaLo + '–' + p.etaHi + ' hours</strong> at recent 1H pace. After +1 ATR in profit, move stop to entry (risk-free).</div></div>' +
-        '<div class="exit-rule lose"><div class="er-t">WHEN TO GET OUT — WRONG</div><div class="er-b">Exit immediately at <strong>' + fmtP(p.sl, d) + '</strong> — no averaging down, no hoping. A 1H close beyond the stop means the setup is invalid.</div></div>' +
+        '<div class="exit-rule win"><div class="er-t">If it works</div><div class="er-b">Exit at <strong>' + fmtP(p.tp, d) + '</strong> if price ' + dirWord + ' to target. Estimated <strong>' + p.etaLo + '–' + p.etaHi + ' hours</strong> at recent 1H pace. After +1 ATR in profit, move stop to entry (risk-free).</div></div>' +
+        '<div class="exit-rule lose"><div class="er-t">If it does not</div><div class="er-b">Exit immediately at <strong>' + fmtP(p.sl, d) + '</strong> — no averaging down, no hoping. A 1H close beyond the stop means the setup is invalid.</div></div>' +
       '</div>';
   } else {
-    planHtml = '<div class="res-plan"><div class="plan-title">NO TRADE PLAN — MIXED TIMEFRAMES</div><div style="font-size:11px;color:var(--muted)">Timeframes disagree. The algo does not project a direction until alignment improves. Re-scan later or pick another pair.</div></div>';
+    planHtml = '<div class="res-plan"><div class="plan-title">No plan: the timeframes disagree</div><div style="font-size:13.5px;color:var(--muted)">Timeframes disagree. The algo does not project a direction until alignment improves. Re-scan later or pick another pair.</div></div>';
   }
 
   const pairEvents = eventsForPair(pair);
   const calOff = calOffsets[pair.sym];
   const calBadge = calOff
-    ? '<span style="font-family:\'Fira Code\',monospace;font-size:9px;color:var(--neon2);cursor:pointer" onclick="clearCalibration(\'' + pair.disp + '\')" title="Calibrated to your platform — click to reset">⚙ CAL ' + (calOff > 0 ? '+' : '') + calOff.toFixed(pair.dec) + ' ✕</span>'
-    : '<span style="font-family:\'Fira Code\',monospace;font-size:9px;color:var(--muted);cursor:pointer" onclick="calibrate(\'' + pair.disp + '\')" title="Match prices to your charting platform (WealthCharts, Tradovate...)">⚙ CALIBRATE</span>';
+    ? '<span style="font-family:var(--sans);font-size:12.5px;color:var(--neon2);cursor:pointer" onclick="clearCalibration(\'' + pair.disp + '\')" title="Calibrated to your platform — click to reset">⚙ CAL ' + (calOff > 0 ? '+' : '') + calOff.toFixed(pair.dec) + ' ✕</span>'
+    : '<span style="font-family:var(--sans);font-size:12.5px;color:var(--muted);cursor:pointer" onclick="calibrate(\'' + pair.disp + '\')" title="Match prices to your charting platform (WealthCharts, Tradovate...)">Match my platform’s prices</span>';
 
   card.innerHTML =
     '<div class="res-head">' +
@@ -1358,43 +1369,39 @@ function renderResult(r, pair, idx) {
       ageChipHtml(r.ages) + sourceChipHtml(pair.sym) + '</div>' +
     '</div>' +
     '<div class="res-verdict">' +
-      '<span class="verdict-badge ' + vClass + '">' + r.verdict + confidenceHtml(r.confidence) + '</span>' +
+      '<span class="verdict-badge ' + vClass + '">' + VERDICT_WORD[r.verdict] + confidenceHtml(r.confidence) + '</span>' +
       (function () {
         const mc = r.verdict === 'NEUTRAL' ? { s: 'none' } : macroConfluence(pair, r.composite);
-        if (mc.s === 'confirm') return '<span class="macro-chip confirm" title="' + mc.why + '">🔗 Macro Confirms</span>';
-        if (mc.s === 'conflict') return '<span class="macro-chip conflict" title="' + mc.why + '">⚠️ Macro Conflicts</span>';
-        return '<span class="macro-chip none">— No Macro Read</span>';
+        if (mc.s === 'confirm') return ''; // already said in the confidence line
+        if (mc.s === 'conflict') return '<span class="macro-chip conflict" title="' + mc.why + '">Dollar and rates disagree</span>';
+        return '';
       })() +
       (pairEvents.length ? eventChipHtml(pairEvents) : '') +
       (NEWS_QUERY[pair.sym]
         ? '<span class="news-chip' + (newsCache[pair.sym] && newsCache[pair.sym].tag !== 'neutral' ? ' ' + newsCache[pair.sym].tag : '') + '"' +
           ' id="newschip-' + cardId + '" onclick="toggleNews(\'' + pair.disp + '\',' + cardId + ')"' +
-          ' title="Click to load recent headlines">📰 ' + (newsCache[pair.sym] ? newsCache[pair.sym].label : 'News') + '</span>'
+          ' title="Load recent headlines">' + (newsCache[pair.sym] ? newsCache[pair.sym].label : 'News') + '</span>'
         : '') +
       '<div class="verdict-meter">' +
         '<div class="vm-track"><div class="vm-needle" style="left:' + needlePos + '%"></div></div>' +
-        '<div class="vm-labels"><span>STRONG SELL</span><span>NEUTRAL</span><span>STRONG BUY</span></div>' +
-        '<div class="vm-score">composite ' + r.composite.toFixed(2) + ' · ' + r.used + '/7 timeframes</div>' +
+        '<div class="vm-labels"><span>Sell</span><span>Mixed</span><span>Buy</span></div>' +
+        '<div class="vm-score">Score ' + r.composite.toFixed(2) + ', from ' + r.used + ' of 7 timeframes</div>' +
       '</div>' +
     '</div>' +
+    (function () {
+      const h = r.tfResults.find(t => t.tf === '1H' && t.data) || r.tfResults.find(t => t.tf === '1D' && t.data);
+      return h ? '<div class="res-chart">' + candles(h.data, { w: 460, h: 190, bars: 60, plan: r.plan, levels: false,
+        label: pair.disp + ' last 60 bars, ' + h.tf }) + '</div>' : '';
+    })() +
     '<div class="res-tfs">' + tfChips + '</div>' +
-    '<div style="padding:0 16px 8px;font-size:10px;color:var(--muted)">👆 Click any timeframe for a trade plan matched to that style (scalp → position)</div>' +
     '<div class="news-panel" id="news-' + cardId + '"></div>' +
     '<div class="tfplan" id="tfplan-' + cardId + '"></div>' +
     planHtml +
-    (pairEvents.length ? eventWarnHtml(pairEvents) : '') +
-    '<div class="res-note">Signal = weighted RSI/MACD/EMA votes per timeframe. TP/SL are ATR projections, not guarantees — the market can invalidate any level.</div>';
+    (pairEvents.length ? eventWarnHtml(pairEvents) : '') + '<div class="res-note"></div>';
 
-  grid.appendChild(card);
+  placeCard(grid, card, Math.abs(r.composite));
 }
 
-// ─── CLOCK ───────────────────────────────────────────────────
-function updateClock() {
-  document.getElementById('live-clock').textContent =
-    new Date().toLocaleTimeString('en-US', { hour12:false, timeZone:'America/New_York' }) + ' ET';
-}
-updateClock();
-setInterval(updateClock, 1000);
 initPairSelect();
 syncRiskBar();
 // One cheap request, cached 5 minutes. Having the cross-pair conversion rates
@@ -1403,6 +1410,14 @@ if (sizing.on) ensureFxRates();
 fetchMacro();
 setInterval(fetchMacro, 60000);
 fetchCalendar();
+runScan();
+
+// What this same scoring did when replayed on past prices.
+fetch('data/backtest.json').then(r => r.json()).then(b => {
+  document.getElementById('honest').innerHTML = 'We replayed these scores on ' + b.overall.n.toLocaleString() +
+    ' past setups. They ' + (b.overall.avgR < 0 ? '<b>lost' : '<b>made') + ' money overall</b>, even though ' + Math.round(b.overall.win * 100) +
+    '% of trades won. Treat this page as a place to find charts to study. <a href="strategy.html#results">See the full test</a>';
+}).catch(() => {});
 
 // ─── AUTO-UPDATE ─────────────────────────────────────────────
 let autoTimer = null;
@@ -1425,6 +1440,5 @@ Object.assign(window, {
   applySizing, toggleSizing,
 });
 </script>
-<script src="bg-fx.js"></script>
 </body>
 </html>

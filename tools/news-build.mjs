@@ -74,12 +74,12 @@ function attr(block, name, a) {
 }
 function stripTags(s) { return s.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(); }
 function decode(s) {
-  return s
+  return s.replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"').replace(/&#0?39;|&apos;|&rsquo;/g, "'")
     .replace(/&nbsp;/g, ' ').replace(/&#8217;/g, "'").replace(/&#8211;|&ndash;/g, '-')
     .replace(/&#(\d+);/g, (_, d) => String.fromCharCode(+d))
-    .replace(/&amp;/g, '&');
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)));
 }
 
 // ─── FETCH ───────────────────────────────────────────────────

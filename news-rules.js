@@ -443,11 +443,11 @@ export function aggregateImpact(articles) {
 }
 
 export function biasLabel(bias, articles) {
-  if (articles < 2 || Math.abs(bias) < 0.2) return { word: 'MIXED', dir: 0 };
-  if (bias >= 0.6) return { word: 'TAILWIND', dir: 1 };
-  if (bias > 0) return { word: 'LEANS POSITIVE', dir: 1 };
-  if (bias <= -0.6) return { word: 'HEADWIND', dir: -1 };
-  return { word: 'LEANS NEGATIVE', dir: -1 };
+  if (articles < 2 || Math.abs(bias) < 0.2) return { word: 'Mixed', dir: 0 };
+  if (bias >= 0.6) return { word: 'Helped', dir: 1 };
+  if (bias > 0) return { word: 'Slightly helped', dir: 1 };
+  if (bias <= -0.6) return { word: 'Hurt', dir: -1 };
+  return { word: 'Slightly hurt', dir: -1 };
 }
 
 // ─── WHERE THE MONEY ACTUALLY IS ─────────────────────────────
@@ -470,43 +470,43 @@ export function moneyFlow(quotes) {
   };
 
   if (vix != null) add(vix, vix > 3 ? -2 : vix < -3 ? 2 : 0,
-    vix > 3 ? 'VIX up ' + vix.toFixed(1) + '% — money is paying up for protection'
-    : vix < -3 ? 'VIX down ' + Math.abs(vix).toFixed(1) + '% — hedges being sold, fear draining'
-    : 'VIX flat — no urgency either way');
+    vix > 3 ? 'VIX up ' + vix.toFixed(1) + '%, money is paying up for protection'
+    : vix < -3 ? 'VIX down ' + Math.abs(vix).toFixed(1) + '%, hedges being sold, fear draining'
+    : 'VIX flat, no urgency either way');
 
   if (dxy != null) add(dxy, dxy > 0.3 ? -1 : dxy < -0.3 ? 1 : 0,
-    dxy > 0.3 ? 'Dollar up ' + dxy.toFixed(2) + '% — capital moving into cash and the US'
-    : dxy < -0.3 ? 'Dollar down ' + Math.abs(dxy).toFixed(2) + '% — money leaving the dollar for risk'
-    : 'Dollar flat — no clear rotation');
+    dxy > 0.3 ? 'Dollar up ' + dxy.toFixed(2) + '%, capital moving into cash and the US'
+    : dxy < -0.3 ? 'Dollar down ' + Math.abs(dxy).toFixed(2) + '%, money leaving the dollar for risk'
+    : 'Dollar flat, no clear rotation');
 
   if (gold != null) add(gold, gold > 1 ? -1 : gold < -1 ? 1 : 0,
-    gold > 1 ? 'Gold up ' + gold.toFixed(2) + '% — demand for a store of value'
-    : gold < -1 ? 'Gold down ' + Math.abs(gold).toFixed(2) + '% — no bid for safety'
+    gold > 1 ? 'Gold up ' + gold.toFixed(2) + '%, demand for a store of value'
+    : gold < -1 ? 'Gold down ' + Math.abs(gold).toFixed(2) + '%, no bid for safety'
     : 'Gold flat');
 
   if (spx != null) add(spx, spx > 0.4 ? 2 : spx < -0.4 ? -2 : 0,
-    spx > 0.4 ? 'S&P up ' + spx.toFixed(2) + '% — money is being put to work'
-    : spx < -0.4 ? 'S&P down ' + Math.abs(spx).toFixed(2) + '% — equities being sold'
+    spx > 0.4 ? 'S&P up ' + spx.toFixed(2) + '%, money is being put to work'
+    : spx < -0.4 ? 'S&P down ' + Math.abs(spx).toFixed(2) + '%, equities being sold'
     : 'S&P flat');
 
   if (btc != null) add(btc, btc > 2 ? 1 : btc < -2 ? -1 : 0,
-    btc > 2 ? 'Bitcoin up ' + btc.toFixed(1) + '% — the speculative end is bid'
-    : btc < -2 ? 'Bitcoin down ' + Math.abs(btc).toFixed(1) + '% — risk appetite shrinking'
+    btc > 2 ? 'Bitcoin up ' + btc.toFixed(1) + '%, the speculative end is bid'
+    : btc < -2 ? 'Bitcoin down ' + Math.abs(btc).toFixed(1) + '%, risk appetite shrinking'
     : 'Bitcoin flat');
 
   if (tnx != null) signals.push({
     text: 'US 10-year yield ' + (tnx >= 0 ? 'up ' : 'down ') + Math.abs(tnx).toFixed(2) +
-      '% — ' + (tnx >= 0 ? 'bonds being sold, so money is not hiding there' : 'bonds being bought, the classic defensive move'),
+      '%, ' + (tnx >= 0 ? 'bonds being sold, so money is not hiding there' : 'bonds being bought, the classic defensive move'),
     dir: 0,
   });
 
   const norm = counted ? score / (counted * 2) : 0;
   const regime =
-    norm >= 0.4  ? { word: 'RISK-ON',       note: 'Money is moving out of safety and into risk.' } :
-    norm >= 0.15 ? { word: 'LEANING RISK-ON',  note: 'Mild appetite for risk, nothing decisive.' } :
-    norm <= -0.4 ? { word: 'RISK-OFF',      note: 'Capital is moving to safety: cash, bonds, gold.' } :
-    norm <= -0.15? { word: 'LEANING RISK-OFF', note: 'Defensive tilt, but not a scramble.' } :
-                   { word: 'NO CLEAR FLOW', note: 'Cross-currents. No side has control today.' };
+    norm >= 0.4  ? { word: 'Into risk',       note: 'Money is moving out of safety and into risk.' } :
+    norm >= 0.15 ? { word: 'Slightly into risk',  note: 'Mild appetite for risk, nothing decisive.' } :
+    norm <= -0.4 ? { word: 'Into safety',      note: 'Capital is moving to safety: cash, bonds, gold.' } :
+    norm <= -0.15? { word: 'Slightly into safety', note: 'Defensive tilt, but not a scramble.' } :
+                   { word: 'No clear flow', note: 'Cross-currents. No side has control today.' };
 
   return { regime, score: norm, signals };
 }

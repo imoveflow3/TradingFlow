@@ -2,9 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>TradingFlow // Money Flow &amp; News</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@400;600;700;900&family=Fira+Code:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<title>Market news and calendar | TradingFlow</title>
+<meta name="description" content="Where money is moving today, a countdown to the next big economic release, and headlines matched to the markets they affect."/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet"/>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -14,134 +16,138 @@
   --red:#ef4444;--red2:#f87171;
   --gold:#f59e0b;--purple:#818cf8;--magenta:#c084fc;
   --border:rgba(255,255,255,0.07);--border2:rgba(59,130,246,0.2);
-  --text:#e2ecff;--muted:rgba(140,170,210,0.55);
+  --text:#e2ecff;--muted:var(--soft);
   --glass:rgba(6,13,28,0.88);--glass2:rgba(10,22,40,0.72);
   --ease:cubic-bezier(.16,1,.3,1);
 }
-html,body{min-height:100%;background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;font-size:13px;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+html,body{min-height:100%;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;-webkit-font-smoothing:antialiased;overflow-x:hidden}
 body{padding-bottom:40px}
 
 .topbar{position:sticky;top:0;z-index:100;display:flex;align-items:center;gap:16px;padding:0 20px;height:54px;background:var(--glass);border-bottom:1px solid var(--border2);backdrop-filter:blur(20px)}
-.topbar-back{display:flex;align-items:center;gap:6px;color:var(--neon);font-family:'Orbitron',sans-serif;font-size:11px;font-weight:600;text-decoration:none;letter-spacing:0.08em;padding:6px 10px;border:1px solid var(--border2);border-radius:6px;transition:all 0.2s;white-space:nowrap}
+.topbar-back{display:flex;align-items:center;gap:6px;color:var(--neon);font-family:var(--sans);font-size:13.5px;font-weight:600;text-decoration:none;letter-spacing:.01em;padding:6px 10px;border:1px solid var(--border2);border-radius:6px;transition:all 0.2s;white-space:nowrap}
 .topbar-back:hover{background:rgba(59,130,246,0.1)}
-.topbar-title{font-family:'Orbitron',sans-serif;font-size:16px;font-weight:700;background:linear-gradient(90deg,var(--neon),var(--neon2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:0.1em}
+.topbar-title{font-family:var(--sans);font-size:16px;font-weight:700;background:linear-gradient(90deg,var(--neon),var(--neon2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:.01em}
 .topbar-spacer{flex:1}
-#live-clock{font-family:'Fira Code',monospace;font-size:12px;color:var(--neon2)}
+#live-clock{font-family:var(--sans);font-size:14px;color:var(--neon2)}
 
-.disclaimer{margin:14px 20px 0;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);border-radius:8px;padding:8px 14px;display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--gold)}
+.disclaimer{margin:14px 20px 0;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);border-radius:8px;padding:8px 14px;display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--gold)}
 .disclaimer a{color:var(--gold)}
 
 .content{max-width:1280px;margin:0 auto;padding:16px 20px 0}
 .sect{margin-bottom:20px}
-.sect-h{font-family:'Orbitron',sans-serif;font-size:11px;font-weight:700;letter-spacing:0.12em;color:var(--neon2);margin-bottom:4px}
-.sect-sub{font-size:11.5px;color:var(--muted);margin-bottom:12px;line-height:1.55;max-width:760px}
+.sect-h{font-family:var(--sans);font-size:13.5px;font-weight:700;letter-spacing:.01em;color:var(--neon2);margin-bottom:4px}
+.sect-sub{font-size:13.5px;color:var(--muted);margin-bottom:12px;line-height:1.55;max-width:760px}
 
 /* money flow hero */
 .flow{background:var(--glass2);border:1px solid var(--border);border-radius:14px;padding:22px 24px;position:relative;overflow:hidden}
 .flow::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at top left,rgba(59,130,246,0.08),transparent 60%);pointer-events:none}
 .flow-top{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin-bottom:6px}
-.flow-word{font-family:'Orbitron',sans-serif;font-size:30px;font-weight:900;letter-spacing:0.04em;line-height:1}
+.flow-word{font-family:var(--sans);font-size:30px;font-weight:700;letter-spacing:.01em;line-height:1}
 .flow-word.on{color:var(--green)}.flow-word.off{color:var(--red)}.flow-word.mid{color:var(--gold)}
-.flow-note{font-size:12.5px;color:var(--muted)}
-.flow-meter{height:6px;border-radius:999px;background:linear-gradient(90deg,var(--red),rgba(140,170,210,0.25),var(--green));margin:16px 0 6px;position:relative}
-.flow-needle{position:absolute;top:-4px;width:3px;height:14px;background:var(--text);border-radius:2px;box-shadow:0 0 10px rgba(226,236,255,0.8);transform:translateX(-50%)}
-.flow-scale{display:flex;justify-content:space-between;font-family:'Fira Code',monospace;font-size:9px;color:var(--muted);letter-spacing:0.06em}
+.flow-note{font-size:14px;color:var(--muted)}
+.flow-meter{height:6px;border-radius:999px;background:linear-gradient(90deg,var(--red),var(--soft),var(--green));margin:16px 0 6px;position:relative}
+.flow-needle{position:absolute;top:-4px;width:3px;height:14px;background:var(--text);border-radius:2px;transform:translateX(-50%)}
+.flow-scale{display:flex;justify-content:space-between;font-family:var(--sans);font-size:12.5px;color:var(--muted);letter-spacing:.01em}
 .flow-sigs{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px;margin-top:16px}
-.flow-sig{display:flex;gap:8px;align-items:flex-start;font-size:11.5px;line-height:1.5;padding:8px 11px;background:rgba(255,255,255,0.025);border-radius:7px;border-left:2px solid var(--border)}
+.flow-sig{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;line-height:1.5;padding:8px 11px;background:rgba(255,255,255,0.025);border-radius:7px;border-left:2px solid var(--border)}
 .flow-sig.up{border-left-color:var(--green)}.flow-sig.down{border-left-color:var(--red)}
 
 /* themes */
 .themes{display:flex;gap:8px;flex-wrap:wrap}
-.theme-chip{display:flex;align-items:center;gap:7px;background:var(--glass2);border:1px solid var(--border);border-radius:999px;padding:7px 13px;font-size:11.5px}
-.theme-chip b{font-family:'Orbitron',sans-serif;font-size:9.5px;letter-spacing:0.08em;font-weight:700}
+.theme-chip{display:flex;align-items:center;gap:7px;background:var(--glass2);border:1px solid var(--border);border-radius:999px;padding:7px 13px;font-size:13.5px}
+.theme-chip b{font-family:var(--sans);font-size:12.5px;letter-spacing:.01em;font-weight:700}
 .theme-bar{width:40px;height:4px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden}
 .theme-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--neon),var(--neon2))}
 
 /* impact tables */
 .imp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:14px}
 .panel{background:var(--glass2);border:1px solid var(--border);border-radius:12px;overflow:hidden}
-.panel-h{padding:11px 16px;border-bottom:1px solid var(--border);font-family:'Orbitron',sans-serif;font-size:10px;font-weight:700;letter-spacing:0.1em;color:var(--text)}
-.panel-h span{color:var(--muted);font-family:'Inter',sans-serif;font-size:10px;font-weight:400;letter-spacing:0;text-transform:none}
+.panel-h{padding:11px 16px;border-bottom:1px solid var(--border);font-family:var(--sans);font-size:12.5px;font-weight:700;letter-spacing:.01em;color:var(--text)}
+.panel-h span{color:var(--muted);font-family:var(--sans);font-size:12.5px;font-weight:400;letter-spacing:0;text-transform:none}
 .row{padding:11px 16px;border-bottom:1px solid rgba(255,255,255,0.04);cursor:pointer;transition:background 0.15s}
 .row:last-child{border-bottom:none}
 .row:hover{background:rgba(255,255,255,0.03)}
 .row-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.row-key{font-family:'Fira Code',monospace;font-size:12.5px;font-weight:600;min-width:78px}
-.row-name{font-size:11px;color:var(--muted);flex:1;min-width:90px}
-.tagb{font-family:'Orbitron',sans-serif;font-size:8.5px;font-weight:700;letter-spacing:0.08em;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.row-key{font-family:var(--sans);font-size:14px;font-weight:600;min-width:78px}
+.row-name{font-size:13.5px;color:var(--muted);flex:1;min-width:90px}
+.tagb{font-family:var(--sans);font-size:12.5px;font-weight:700;letter-spacing:.01em;padding:3px 8px;border-radius:999px;white-space:nowrap}
 .tagb.up{background:rgba(16,185,129,0.14);color:var(--green);border:1px solid rgba(16,185,129,0.3)}
 .tagb.down{background:rgba(239,68,68,0.14);color:var(--red);border:1px solid rgba(239,68,68,0.3)}
-.tagb.flat{background:rgba(140,170,210,0.1);color:var(--muted);border:1px solid var(--border)}
-.row-n{font-family:'Fira Code',monospace;font-size:9.5px;color:var(--muted);white-space:nowrap}
+.tagb.flat{background:var(--panel2);color:var(--muted);border:1px solid var(--border)}
+.row-n{font-family:var(--sans);font-size:12.5px;color:var(--muted);white-space:nowrap}
 .row-why{display:none;margin-top:9px;padding-top:9px;border-top:1px dashed rgba(255,255,255,0.08)}
 .row.open .row-why{display:block}
-.why-line{font-size:11.5px;line-height:1.6;color:var(--text);margin-bottom:7px;padding-left:10px;border-left:2px solid var(--border2)}
-.why-line b{color:var(--neon2);font-family:'Orbitron',sans-serif;font-size:8.5px;letter-spacing:0.08em;display:block;margin-bottom:2px}
+.why-line{font-size:13.5px;line-height:1.6;color:var(--text);margin-bottom:7px;padding-left:10px;border-left:2px solid var(--border2)}
+.why-line b{color:var(--neon2);font-family:var(--sans);font-size:12.5px;letter-spacing:.01em;display:block;margin-bottom:2px}
 .tickers{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
-.tick{font-family:'Fira Code',monospace;font-size:10px;padding:2px 7px;border-radius:5px;background:rgba(59,130,246,0.1);border:1px solid var(--border2);color:var(--text)}
+.tick{font-family:var(--sans);font-size:12.5px;padding:2px 7px;border-radius:5px;background:rgba(59,130,246,0.1);border:1px solid var(--border2);color:var(--text)}
 
 /* headlines */
 .art{padding:13px 16px;border-bottom:1px solid rgba(255,255,255,0.04)}
 .art:last-child{border-bottom:none}
-.art-t{font-size:13px;line-height:1.5;font-weight:500;margin-bottom:6px}
+.art-t{font-size:14px;line-height:1.5;font-weight:500;margin-bottom:6px}
 .art-t a{color:var(--text);text-decoration:none}
 .art-t a:hover{color:var(--neon2)}
-.art-m{display:flex;gap:9px;flex-wrap:wrap;align-items:center;font-family:'Fira Code',monospace;font-size:9.5px;color:var(--muted)}
+.art-m{display:flex;gap:9px;flex-wrap:wrap;align-items:center;font-family:var(--sans);font-size:12.5px;color:var(--muted)}
 .art-src{color:var(--neon2)}
 .art-imp{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
-.imp{font-family:'Fira Code',monospace;font-size:9.5px;padding:2px 7px;border-radius:5px;white-space:nowrap}
+.imp{font-family:var(--sans);font-size:12.5px;padding:2px 7px;border-radius:5px;white-space:nowrap}
 .imp.up{background:rgba(16,185,129,0.12);color:var(--green2);border:1px solid rgba(16,185,129,0.25)}
 .imp.down{background:rgba(239,68,68,0.12);color:var(--red2);border:1px solid rgba(239,68,68,0.25)}
-.imp.flat{background:rgba(140,170,210,0.08);color:var(--muted);border:1px solid var(--border)}
+.imp.flat{background:var(--panel2);color:var(--muted);border:1px solid var(--border)}
 
 /* economic calendar */
 .cal-day{background:var(--glass2);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:10px}
-.cal-day-h{padding:9px 16px;background:rgba(59,130,246,0.07);border-bottom:1px solid var(--border);font-family:'Orbitron',sans-serif;font-size:9.5px;font-weight:700;letter-spacing:0.1em;color:var(--neon2)}
+.cal-day-h{padding:9px 16px;background:rgba(59,130,246,0.07);border-bottom:1px solid var(--border);font-family:var(--sans);font-size:12.5px;font-weight:700;letter-spacing:.01em;color:var(--neon2)}
 .cal-ev.past{opacity:0.45}
-.cal-time{font-family:'Fira Code',monospace;font-size:11.5px;color:var(--text);min-width:62px;font-weight:600}
-.cal-cur{font-family:'Orbitron',sans-serif;font-size:9px;font-weight:700;letter-spacing:0.06em;padding:3px 7px;border-radius:5px;background:rgba(59,130,246,0.14);border:1px solid var(--border2);color:var(--neon2);min-width:40px;text-align:center}
-.cal-news{font-family:'Fira Code',monospace;font-size:9.5px;color:var(--gold);white-space:nowrap}
-.cal-soon{font-family:'Orbitron',sans-serif;font-size:8.5px;font-weight:700;letter-spacing:0.08em;padding:3px 8px;border-radius:999px;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.35);color:var(--gold);white-space:nowrap}
-.cal-art{font-size:11.5px;line-height:1.55;margin-bottom:6px;padding-left:10px;border-left:2px solid var(--border2)}
+.cal-time{font-family:var(--sans);font-size:13.5px;color:var(--text);min-width:62px;font-weight:600}
+.cal-cur{font-family:var(--sans);font-size:12.5px;font-weight:700;letter-spacing:.01em;padding:3px 7px;border-radius:5px;background:rgba(59,130,246,0.14);border:1px solid var(--border2);color:var(--neon2);min-width:40px;text-align:center}
+.cal-news{font-family:var(--sans);font-size:12.5px;color:var(--gold);white-space:nowrap}
+.cal-soon{font-family:var(--sans);font-size:12.5px;font-weight:700;letter-spacing:.01em;padding:3px 8px;border-radius:999px;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.35);color:var(--gold);white-space:nowrap}
+.cal-art{font-size:13.5px;line-height:1.55;margin-bottom:6px;padding-left:10px;border-left:2px solid var(--border2)}
 .cal-art a{color:var(--text);text-decoration:none}
 .cal-art a:hover{color:var(--neon2)}
 .filters{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}
-.fchip{background:var(--glass2);border:1px solid var(--border);color:var(--muted);border-radius:999px;padding:6px 13px;font-family:'Orbitron',sans-serif;font-size:9.5px;font-weight:700;letter-spacing:0.08em;cursor:pointer;transition:all 0.15s}
+.fchip{background:var(--glass2);border:1px solid var(--border);color:var(--muted);border-radius:999px;padding:6px 13px;font-family:var(--sans);font-size:12.5px;font-weight:700;letter-spacing:.01em;cursor:pointer;transition:all 0.15s}
 .fchip:hover{border-color:var(--border2);color:var(--text)}
 .fchip.active{background:rgba(59,130,246,0.16);border-color:var(--border2);color:var(--neon2)}
 
-.meta-bar{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-family:'Fira Code',monospace;font-size:10px;color:var(--muted);margin-bottom:14px}
-.dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);display:inline-block;margin-right:5px}
-.dot.stale{background:var(--gold);box-shadow:0 0 8px var(--gold)}
-.loading{padding:50px 20px;text-align:center;color:var(--muted);font-size:12.5px}
-.caveat{margin-top:18px;background:rgba(255,255,255,0.025);border:1px solid var(--border);border-radius:10px;padding:13px 16px;font-size:11.5px;color:var(--muted);line-height:1.65}
+.meta-bar{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-family:var(--sans);font-size:12.5px;color:var(--muted);margin-bottom:14px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--green);display:inline-block;margin-right:5px}
+.dot.stale{background:var(--gold)}
+.loading{padding:50px 20px;text-align:center;color:var(--muted);font-size:14px}
+.caveat{margin-top:18px;background:rgba(255,255,255,0.025);border:1px solid var(--border);border-radius:10px;padding:13px 16px;font-size:13.5px;color:var(--muted);line-height:1.65}
 .caveat b{color:var(--text)}
 @media(max-width:700px){.imp-grid{grid-template-columns:1fr}.flow-word{font-size:23px}.content{padding:14px 13px 0}}
 #bg-canvas{display:none}
+
+.content{max-width:1180px;padding:34px 24px 0}
+.next{display:flex;align-items:center;gap:26px;margin-top:24px;padding:18px 22px;background:var(--panel2);border-radius:12px}
+.next-t{font-size:40px;font-weight:720;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1}
+.next b{font-size:18px}.next p{margin-top:3px;font-size:15px;color:var(--soft);line-height:1.45}
+.sect{margin:40px 0 0}.sect-h{font-size:23px;color:var(--fg);letter-spacing:-.01em}.sect-sub{font-size:14.5px;max-width:72ch}
+.flow{padding:22px;border-color:var(--line)}.flow::before{display:none}
+.flow-scale{font-size:13.5px}.flow-sig{font-size:14.5px;border-left:0;background:none;padding:4px 0}
+.panel-h,.cal-day-h{font-size:15px;background:none}
+.art-t{font-size:16px}.art-m{font-size:13.5px}.why-line b,.theme-chip b{font-size:13.5px}
+.fchip{font-size:14px;border-radius:8px;padding:8px 13px}.fchip.active{background:var(--panel2);color:var(--fg)}
+.meta-bar{margin-top:28px;font-size:13.5px}.imp-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+@media(max-width:700px){.content{padding:24px 16px 0}.next{flex-direction:column;align-items:flex-start;gap:10px}.filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding-inline:16px}.fchip{flex:none}.flow-sigs{grid-template-columns:1fr}}
 </style>
+<link rel="stylesheet" href="ui.css"/>
 </head>
 <body>
 
-<div class="topbar">
-  <a class="topbar-back" href="index.html">
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
-    DASHBOARD
-  </a>
-  <div class="topbar-title">MONEY FLOW</div>
-  <div class="topbar-spacer"></div>
-  <a class="topbar-back" href="scan.html">SCANNER</a>
-  <span id="live-clock"></span>
-</div>
+<header class="tf-head" id="tf-head"></header>
+<script src="ui.js"></script>
 
-<div class="disclaimer">
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-  <span><strong>Not financial advice.</strong> Headlines are matched to instruments by keyword rules, which cannot read context or negation. Every read here is a prior about a category of news, not a prediction. <a href="disclaimer.html">Full disclaimer</a></span>
-</div>
-
-<div class="content">
-  <div class="meta-bar" id="meta-bar"></div>
+<main class="content">
+  <h1 class="tf-h1">What is moving markets</h1>
+  <div id="next"></div>
   <div id="page"><div class="loading">Loading world news and price flows…</div></div>
-</div>
+  <div class="meta-bar" id="meta-bar"></div>
+</main>
+<footer data-tf-foot></footer>
 
 <script type="module">
 import {
@@ -153,6 +159,7 @@ const state = { data: null, theme: 'ALL' };
 
 function esc(s) {
   return String(s == null ? '' : s)
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n))
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
@@ -250,8 +257,10 @@ function render() {
     (d.stats.noise ? '<span>' + d.stats.noise + ' advice columns filtered out</span>' : '');
 
   document.getElementById('page').innerHTML =
-    flowSection(d) + themeSection(d) + impactSection(d) + calendarSection(d) +
-    headlineSection(d) + caveat(d);
+    flowSection(d) + calendarSection(d) + headlineSection(d) +
+    themeSection(d) + impactSection(d) + caveat(d);
+
+  countdown(d);
 
   document.querySelectorAll('.row').forEach(r => {
     r.addEventListener('click', () => r.classList.toggle('open'));
@@ -261,6 +270,30 @@ function render() {
   });
 }
 
+// The next high-impact release, counting down. Falls back to medium impact when
+// nothing bigger is left this week.
+let nextEv = null;
+function countdown(d) {
+  const ahead = (d.calendar || []).map(e => ({ ...e, t: Date.parse(e.date) }))
+    .filter(e => e.t > Date.now()).sort((a, b) => a.t - b.t);
+  nextEv = ahead.find(e => e.impact === 'High') || ahead.find(e => e.impact === 'Medium') || null;
+  tick();
+}
+function tick() {
+  const el = document.getElementById('next');
+  if (!nextEv) { el.innerHTML = ''; return; }
+  const left = nextEv.t - Date.now();
+  if (left <= 0) { countdown(state.data); return; }
+  const h = Math.floor(left / 3600e3), m = Math.floor(left / 60000) % 60, s = Math.floor(left / 1000) % 60;
+  const two = n => String(n).padStart(2, '0');
+  const syms = (CURRENCY_INSTRUMENTS[nextEv.country] || []).filter(x => INSTRUMENTS[x]).slice(0, 4).map(x => INSTRUMENTS[x].disp);
+  el.innerHTML = '<div class="next"><div class="next-t">' + (h >= 48 ? Math.floor(h / 24) + ' days' : h + ':' + two(m) + ':' + two(s)) + '</div>' +
+    '<div><b>' + esc(nextEv.title) + ' (' + esc(nextEv.country) + ')</b><p>The next ' + (nextEv.impact === 'High' ? 'big' : 'medium-size') + ' release, ' +
+    new Date(nextEv.t).toLocaleString('en-US', { weekday: 'long', hour: 'numeric', minute: '2-digit' }) + ' your time.' +
+    (syms.length ? ' It can move ' + esc(syms.join(', ')) + '.' : '') + '</p></div></div>';
+}
+setInterval(() => { if (state.data && !document.hidden) tick(); }, 1000);
+
 // What capital is actually doing — read from prices, not from headlines.
 function flowSection(d) {
   const f = d.flow;
@@ -268,7 +301,7 @@ function flowSection(d) {
   const pos = ((f.score + 1) / 2) * 100;
 
   return '<div class="sect">' +
-    '<div class="sect-h">WHERE THE MONEY IS GOING</div>' +
+    '<div class="sect-h">Where the money is going</div>' +
     '<div class="sect-sub">Read from live prices, not from the news: the dollar, the 10-year, VIX, the S&amp;P, gold and bitcoin. ' +
     'This is what capital is doing today, whatever it is being told.</div>' +
     '<div class="flow">' +
@@ -277,7 +310,7 @@ function flowSection(d) {
         '<div class="flow-note">' + esc(f.regime.note) + '</div>' +
       '</div>' +
       '<div class="flow-meter"><div class="flow-needle" style="left:' + pos.toFixed(1) + '%"></div></div>' +
-      '<div class="flow-scale"><span>RISK-OFF · MONEY HIDING</span><span>NEUTRAL</span><span>RISK-ON · MONEY WORKING</span></div>' +
+      '<div class="flow-scale"><span>Playing it safe</span><span>Neutral</span><span>Taking risk</span></div>' +
       '<div class="flow-sigs">' +
         f.signals.map(s => '<div class="flow-sig ' + (s.dir > 0 ? 'up' : s.dir < 0 ? 'down' : '') + '">' +
           '<span>' + (s.dir > 0 ? '▲' : s.dir < 0 ? '▼' : '•') + '</span><span>' + esc(s.text) + '</span></div>').join('') +
@@ -289,13 +322,13 @@ function themeSection(d) {
   const max = d.impact.themes[0]?.weight || 1;
   if (!d.impact.themes.length) return '';
   return '<div class="sect">' +
-    '<div class="sect-h">WHAT IS DRIVING IT</div>' +
+    '<div class="sect-h">What is driving it</div>' +
     '<div class="sect-sub">The themes carrying the most weight in the last ' + d.window.hours + ' hours, by how many articles matched and how strongly.</div>' +
     '<div class="themes">' +
       d.impact.themes.map(t => {
         const meta = THEMES[t.theme] || { label: t.theme, icon: '•' };
         return '<div class="theme-chip" title="' + esc(meta.blurb || '') + '">' +
-          '<span>' + meta.icon + '</span><b>' + esc(meta.label) + '</b>' +
+          '<b>' + esc(meta.label) + '</b>' +
           '<span class="theme-bar"><i style="width:' + Math.round(t.weight / max * 100) + '%"></i></span></div>';
       }).join('') +
     '</div></div>';
@@ -327,7 +360,7 @@ function impactSection(d) {
         '<span class="row-key">' + esc(s.key) + '</span>' +
         '<span class="row-name">' + stocks.length + ' stocks tracked</span>' +
         '<span class="tagb ' + (lab.dir > 0 ? 'up' : lab.dir < 0 ? 'down' : 'flat') + '">' + lab.word + '</span>' +
-        '<span class="row-n">' + s.articles + ' art.</span>' +
+        '<span class="row-n">' + s.articles + (s.articles === 1 ? ' story' : ' stories') + '</span>' +
       '</div>' +
       '<div class="row-why">' + reasonsHtml(s.reasons) +
         (stocks.length ? '<div class="tickers">' + stocks.map(t => '<span class="tick">' + esc(t) + '</span>').join('') + '</div>' : '') +
@@ -336,14 +369,14 @@ function impactSection(d) {
   });
 
   return '<div class="sect">' +
-    '<div class="sect-h">WHAT THE NEWS POINTS AT</div>' +
+    '<div class="sect-h">What the news points at</div>' +
     '<div class="sect-sub">Each headline is matched to the instruments and sectors that kind of news usually moves. ' +
     'Tap a row for the reasoning and the stocks involved. A read backed by one article is one keyword match, not a trend — ' +
     'the article count is shown for exactly that reason.</div>' +
     '<div class="imp-grid">' +
-      '<div class="panel"><div class="panel-h">INSTRUMENTS <span>— tradeable on the scanner</span></div>' +
+      '<div class="panel"><div class="panel-h">Markets</div>' +
         (instRows.length ? instRows.join('') : '<div class="loading">Nothing mapped yet.</div>') + '</div>' +
-      '<div class="panel"><div class="panel-h">SECTORS &amp; STOCKS <span>— from your tracked universe</span></div>' +
+      '<div class="panel"><div class="panel-h">Groups and stocks</div>' +
         (sectRows.length ? sectRows.join('') : '<div class="loading">Nothing mapped yet.</div>') + '</div>' +
     '</div></div>';
 }
@@ -351,8 +384,8 @@ function impactSection(d) {
 function reasonsHtml(reasons) {
   return reasons.map(r => {
     const meta = THEMES[r.theme] || { label: r.theme, icon: '' };
-    const arrow = r.dir > 0 ? '▲ tailwind' : r.dir < 0 ? '▼ headwind' : '• relevant, no clear direction';
-    return '<div class="why-line"><b>' + meta.icon + ' ' + esc(meta.label) + ' — ' + arrow + '</b>' + esc(r.why) + '</div>';
+    const arrow = r.dir > 0 ? 'helps' : r.dir < 0 ? 'hurts' : 'no clear direction';
+    return '<div class="why-line"><b>' + esc(meta.label) + ': ' + arrow + '</b>' + esc(r.why) + '</div>';
   }).join('');
 }
 
@@ -361,7 +394,7 @@ function reasonsHtml(reasons) {
 function calendarSection(d) {
   const evs = (d.calendar || []).filter(e => e && e.date && e.impact !== 'Holiday');
   if (!evs.length) {
-    return '<div class="sect"><div class="sect-h">THIS WEEK\'S CALENDAR</div>' +
+    return '<div class="sect"><div class="sect-h">This week\'s calendar</div>' +
       '<div class="sect-sub">Calendar unavailable right now' +
       (d.calendarSource === 'none' ? ' — every source failed this build.' : '.') + '</div></div>';
   }
@@ -386,7 +419,7 @@ function calendarSection(d) {
   });
 
   return '<div class="sect">' +
-    '<div class="sect-h">THIS WEEK\'S CALENDAR</div>' +
+    '<div class="sect-h">This week\'s calendar</div>' +
     '<div class="sect-sub">Scheduled releases that move price, in your time (ET). Tap one for what it is, ' +
     'what it moves, and the headlines already covering it. These are the moments where a clean technical ' +
     'setup gets invalidated by a number, which is why the scanner caps confidence on event days.</div>' +
@@ -413,21 +446,21 @@ function eventHtml(e, d, now) {
       '<span class="cal-cur">' + esc(e.country) + '</span>' +
       '<span class="row-name" style="flex:2">' + esc(e.title) + '</span>' +
       (nums ? '<span class="row-n">' + nums + '</span>' : '') +
-      '<span class="tagb ' + (e.impact === 'High' ? 'down' : 'flat') + '">' + esc(e.impact.toUpperCase()) + '</span>' +
-      (related.length ? '<span class="cal-news">📰 ' + related.length + '</span>' : '') +
-      (soon ? '<span class="cal-soon">SOON</span>' : past ? '<span class="row-n">done</span>' : '') +
+      '<span class="tagb ' + (e.impact === 'High' ? 'down' : 'flat') + '">' + esc(e.impact) + '</span>' +
+      (related.length ? '<span class="cal-news">' + related.length + (related.length === 1 ? ' story' : ' stories') + '</span>' : '') +
+      (soon ? '<span class="cal-soon">Soon</span>' : past ? '<span class="row-n">done</span>' : '') +
     '</div>' +
     '<div class="row-why">' +
-      (info.what ? '<div class="why-line"><b>' + (THEMES[info.theme]?.icon || '') + ' ' +
+      (info.what ? '<div class="why-line"><b>' + 
         esc(THEMES[info.theme]?.label || 'Scheduled release') + '</b>' + esc(info.what) + '</div>' : '') +
-      (syms.length ? '<div style="font-size:11.5px;color:var(--muted);margin:6px 0 4px">Moves:</div>' +
+      (syms.length ? '<div style="font-size:13.5px;color:var(--muted);margin:6px 0 4px">Moves:</div>' +
         '<div class="tickers">' + syms.map(s => '<span class="tick">' + esc(INSTRUMENTS[s].disp) + '</span>').join('') + '</div>' : '') +
       (related.length
-        ? '<div style="font-size:11.5px;color:var(--muted);margin:10px 0 4px">Headlines around it:</div>' +
+        ? '<div style="font-size:13.5px;color:var(--muted);margin:10px 0 4px">Headlines around it:</div>' +
           related.slice(0, 4).map(a => '<div class="cal-art">' +
             (a.link ? '<a href="' + esc(a.link) + '" target="_blank" rel="noopener noreferrer">' + esc(a.title) + '</a>' : esc(a.title)) +
             ' <span class="row-n">' + esc(a.source) + ' · ' + ago(a.ts) + '</span></div>').join('')
-        : '<div style="font-size:11.5px;color:var(--muted);margin-top:8px">No coverage matched to this one yet.</div>') +
+        : '<div style="font-size:13.5px;color:var(--muted);margin-top:8px">No coverage matched to this one yet.</div>') +
     '</div>' +
   '</div>';
 }
@@ -439,11 +472,11 @@ function headlineSection(d) {
     : d.articles.filter(a => a.hits.some(h => h.theme === state.theme));
 
   return '<div class="sect">' +
-    '<div class="sect-h">THE HEADLINES</div>' +
+    '<div class="sect-h">Headlines</div>' +
     '<div class="sect-sub">Only stories the rules could map to a market. Personal-finance and lifestyle columns are filtered out before this point.</div>' +
     '<div class="filters">' +
       themes.map(t => '<button class="fchip' + (state.theme === t ? ' active' : '') + '" data-theme="' + esc(t) + '">' +
-        (t === 'ALL' ? 'ALL' : esc((THEMES[t]?.label || t).toUpperCase())) + '</button>').join('') +
+        (t === 'ALL' ? 'All' : esc(THEMES[t]?.label || t)) + '</button>').join('') +
     '</div>' +
     '<div class="panel">' +
       (shown.length ? shown.map(articleHtml).join('') : '<div class="loading">Nothing in this theme right now.</div>') +
@@ -471,7 +504,7 @@ function articleHtml(a) {
       '<span class="art-src">' + esc(a.source) + '</span>' +
       '<span>' + ago(a.ts) + '</span>' +
       (a.alsoIn?.length ? '<span>also: ' + esc(a.alsoIn.slice(0, 2).join(', ')) + '</span>' : '') +
-      a.hits.map(h => '<span>' + (THEMES[h.theme]?.icon || '') + ' ' + esc(THEMES[h.theme]?.label || h.theme) + '</span>').join('') +
+      a.hits.map(h => '<span>' + esc(THEMES[h.theme]?.label || h.theme) + '</span>').join('') +
     '</div>' +
     (chips.size ? '<div class="art-imp">' + [...chips.entries()].map(([sym, dir]) =>
       '<span class="imp ' + (dir > 0 ? 'up' : dir < 0 ? 'down' : 'flat') + '">' +
@@ -497,16 +530,9 @@ function caveat(d) {
 import { RULES } from './news-rules.js';
 const RULE_BY_ID = Object.fromEntries(RULES.map(r => [r.id, r]));
 
-function updateClock() {
-  document.getElementById('live-clock').textContent =
-    new Date().toLocaleTimeString('en-US', { hour12: false, timeZone: 'America/New_York' }) + ' ET';
-}
-updateClock();
-setInterval(updateClock, 1000);
 load();
 // Rebuild the flow read as prices move, without refetching the news.
 setInterval(load, 120000);
 </script>
-<script src="bg-fx.js"></script>
 </body>
 </html>
