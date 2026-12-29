@@ -150,7 +150,7 @@ async function test() {
 document.querySelectorAll('[data-draw]').forEach(e => { e.innerHTML = window.setupSvg(e.dataset.draw); });
 const setCity = startScene($('u-scene'));
 async function skyline() {
-  try { const d = await get('/api/candles?symbol=BTC-USD&interval=60m'); setCity(d); $('u-cap').textContent = 'This skyline is real: each tower is one hour of Bitcoin.'; } catch { /* the city simply stays dark */ }
+  try { const d = await get('/api/candles?symbol=BTC-USD&interval=60m'); setCity(d); $('u-cap').textContent = 'This skyline is real: each tower is an hour of Bitcoin. Blue rose, pink fell.'; } catch { /* the city simply stays dark */ }
 }
 skyline(); buildWall(); prices(); wall(); stocks(); calendar(); test();
 const live = () => !document.hidden && $('page-home').classList.contains('active');
