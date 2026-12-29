@@ -3,6 +3,7 @@
 import { TFS, aggregate, rateTF, compositeOf, verdictOf } from './engine.js';
 import { STOCKS, scoreStock } from './stocks.js';
 import { candles, sparkline, equity, fmt, pct, dirClass, esc } from './viz.js';
+import { startScene } from './home-scene.js';
 
 const $ = id => document.getElementById(id);
 const get = async url => { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); };
@@ -24,7 +25,7 @@ const MARKETS = [
   ['^GSPC', 'SPX500', 'S&P 500', 'S&P 500', 2],
   ['^NDX', 'NAS100', 'Nasdaq', 'Nasdaq 100', 2],
 ].map(([sym, key, short, name, dec]) => ({ sym, key, short, name, dec }));
-const LABEL = { '1W': 'Week', '1D': 'Day', '4H': '4 hour', '1H': '1 hour', '15M': '15 min', '5M': '5 min', '1M': '1 min' };
+const LABEL = { '1W': 'Week', '1D': 'Day', '4H': '4h', '1H': '1h', '15M': '15m', '5M': '5m', '1M': '1m' };
 
 const found = {}, quotes = {};
 let picked = null, chosen = false;
@@ -44,13 +45,13 @@ const side = r => r.verdict === 'NEUTRAL' ? '' : r.lean > 0 ? 'up' : 'down';
 const words = r => !side(r) ? 'No clear direction' : (r.verdict.includes('STRONG') ? 'Strongly ' : 'Leaning ') + side(r);
 
 function buildWall() {
-  $('fl-cols').innerHTML = MARKETS.map(m => `<button class="fl-m" data-k="${m.key}" aria-pressed="false" aria-label="${esc(m.name)}, checking"><span class="fl-t"><u></u><i></i></span><b>${esc(m.short)}</b><small>…</small></button>`).join('');
+  $('fl-cols').innerHTML = MARKETS.map(m => `<button class="fl-m" data-k="${m.key}" aria-pressed="false" aria-label="${esc(m.name)}, checking"><b>${esc(m.short)}</b><span><i></i></span><small>…</small></button>`).join('');
   $('fl-cols').onclick = e => {
     const b = e.target.closest('.fl-m');
     if (!b || !found[b.dataset.k]) return;
     chosen = true; show(b.dataset.k);
-    const box = $('fl-stage'), top = box.getBoundingClientRect().top;
-    if (top > innerHeight * .55 || top < 0) box.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: innerWidth < 769 ? 'start' : 'end' });
+    const box = $('fl-stage').parentElement;
+    if (box.getBoundingClientRect().bottom < 200) box.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   };
 }
 
@@ -59,8 +60,8 @@ function paint(m) {
   small.textContent = q ? pct(q.changePct) : '–';
   small.className = q ? dirClass(q.changePct) : '';
   if (!r) return;
-  const at = v => 50 + v * 48, s = r.results.filter(x => x.rating).map(x => x.rating.score);
-  for (const [k, v] of [['--a', Math.min(0, r.lean)], ['--b', Math.max(0, r.lean)], ['--lo', Math.min(...s)], ['--hi', Math.max(...s)]]) b.style.setProperty(k, at(v).toFixed(1));
+  b.style.setProperty('--a', (50 + Math.min(0, r.lean) * 50).toFixed(1));
+  b.style.setProperty('--b', (50 + Math.max(0, r.lean) * 50).toFixed(1));
   b.classList.remove('up', 'down');
   if (side(r)) b.classList.add(side(r));
   b.setAttribute('aria-label', `${m.name}: ${words(r).toLowerCase()}${q ? ', ' + pct(q.changePct) + ' today' : ''}`);
@@ -69,21 +70,16 @@ function paint(m) {
 function show(key) {
   picked = key;
   document.querySelectorAll('.fl-m').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === key));
-  const r = found[key], m = r.m, q = quotes[m.sym], s = side(r), seen = r.results.filter(x => x.rating);
-  const agree = seen.filter(x => Math.sign(x.rating.score) === Math.sign(r.lean)).length;
-  const phone = innerWidth < 769;
-  $('fl-stage').innerHTML = `<div class="fl-in"><div>${candles(r.hour, { ...(phone ? { w: 420, h: 280, bars: 36 } : { w: 860, h: 400, bars: 72 }), dec: m.dec, label: `${m.name} ${r.hourly ? 'hourly' : 'daily'} chart` })}
-      <p class="fl-cap">Each candle is one ${r.hourly ? 'hour' : 'day'}.${q ? ` Price now ${fmt(q.price, m.dec)}.` : ''}</p></div>
-    <div><h2>${esc(m.name)}</h2><p class="fl-lean ${s ? 'tf-' + s : ''}">${words(r)}</p>
-      <p class="fl-why">${s ? `${agree} of its ${seen.length} timeframes point ${s}.` : 'Its timeframes disagree, so there is nothing clear to follow.'}</p>
-      <div class="fl-tf">${r.results.map(x => { const v = x.rating?.score ?? 0, d = v > 0 ? 'up' : v < 0 ? 'down' : ''; return `<div class="${d}">${LABEL[x.tf]}<span><i style="width:${(Math.abs(v) * 50).toFixed(1)}%"></i></span><em>${d ? d[0].toUpperCase() + d.slice(1) : x.rating ? 'Flat' : '–'}</em></div>`; }).join('')}</div>
-      <a class="tf-btn" href="./#chart=${m.key}">Open the ${esc(m.short)} chart</a></div></div>`;
-  $('fl-stage').removeAttribute('aria-busy');
+  const r = found[key], m = r.m, q = quotes[m.sym], s = side(r);
+  $('fl-stage').innerHTML = `<div class="u-pick"><b>${esc(m.name)}${q ? ` ${fmt(q.price, m.dec)}` : ''}</b><strong class="${s ? 'tf-' + s : ''}">${words(r)}</strong></div>
+    ${candles(r.hour, { ...(innerWidth < 769 ? { w: 420, h: 270, bars: 36 } : { w: 760, h: 470, bars: 64 }), dec: m.dec, label: `${m.name} ${r.hourly ? 'hourly' : 'daily'} chart` })}
+    <div class="u-tfs">${r.results.map(x => { const v = x.rating?.score ?? 0, d = v > 0 ? 'up' : v < 0 ? 'down' : ''; return `<div class="${d}">${LABEL[x.tf]}<small>${d ? d[0].toUpperCase() + d.slice(1) : x.rating ? 'Flat' : '–'}</small></div>`; }).join('')}</div>`;
+  $('u-open').href = './#chart=' + m.key;
 }
 
 function summary() {
   const all = Object.values(found);
-  if (!all.length) { $('fl-sum').textContent = 'Live prices did not load. Refresh to try again.'; $('fl-stage').innerHTML = '<div class="fl-in"><p class="fl-wait">No live prices right now. Refresh to try again.</p></div>'; return; }
+  if (!all.length) { $('fl-sum').textContent = 'Live prices did not load. Refresh to try again.'; $('fl-stage').innerHTML = '<p class="u-load">No live prices right now. Refresh to try again.</p>'; return; }
   const up = all.filter(r => side(r) === 'up').length, down = all.filter(r => side(r) === 'down').length, calm = all.length - up - down;
   const top = all.reduce((a, b) => Math.abs(b.lean) > Math.abs(a.lean) ? b : a);
   const parts = [[down, 'down'], [up, 'up']].sort((a, b) => b[0] - a[0]).map(([n, w]) => `${n} lean${n === 1 ? 's' : ''} ${w}`);
@@ -95,6 +91,7 @@ async function prices() {
   try {
     Object.assign(quotes, (await get('/api/quotes?symbols=' + encodeURIComponent(MARKETS.map(m => m.sym).join(',')))).quotes);
     MARKETS.forEach(paint);
+    $('u-tick').innerHTML = ['BTCUSD', 'XAUUSD', 'SPX500', 'NAS100', 'EURUSD', 'USDJPY'].map(k => { const m = MARKETS.find(x => x.key === k), q = quotes[m.sym]; return q ? `<a href="./#chart=${k}"><span>${esc(m.name)}</span><b>${fmt(q.price, m.dec)}</b><em class="${dirClass(q.changePct)}">${pct(q.changePct)}</em></a>` : ''; }).join('');
   } catch { /* the lean still shows without today's change */ }
 }
 
@@ -113,10 +110,8 @@ async function stocks() {
   try {
     const { series } = await get('/api/closes?symbols=' + ['SPY', ...STOCKS.map(s => s[0])].join(','));
     const spy = series.SPY, spy3m = (spy.c.at(-1) / spy.c.at(-64) - 1) * 100;
-    const [top, ...rest] = STOCKS.filter(s => series[s[0]] && spy.t - series[s[0]].t < 5 * 86400).map(s => scoreStock(s, series[s[0]], spy3m)).sort((a, b) => b.n - a.n || b.m3 - a.m3).slice(0, 5);
-    const line = (r, o) => sparkline(r.c.slice(-64), { label: r.t + ', last three months', ...o });
-    $('h-stocks').innerHTML = `<div class="fl-st"><a class="fl-lead" href="picks.html"><div><b>${esc(top.name)}</b><em class="${dirClass(top.m3)}">${pct(top.m3)}</em></div><p>${top.t}, last three months. Passes ${top.n} of our 7 trend checks.</p>${line(top, { w: 600, h: 240, area: true })}</a>
-      <div>${rest.map(r => `<a class="h-row" href="picks.html"><div><b>${esc(r.name)}</b><span>${r.t}, ${r.n} of 7 checks</span></div>${line(r)}<em class="${dirClass(r.m3)}">${pct(r.m3)}</em></a>`).join('')}<a class="h-more" href="picks.html">See every stock</a></div></div>`;
+    const rows = STOCKS.filter(s => series[s[0]] && spy.t - series[s[0]].t < 5 * 86400).map(s => scoreStock(s, series[s[0]], spy3m)).sort((a, b) => b.n - a.n || b.m3 - a.m3).slice(0, 5);
+    $('h-stocks').innerHTML = rows.map(r => `<a class="u-row st" href="picks.html"><div><b>${esc(r.name.replace(/,? (Inc\.?|Holdings|Co\.|Corp\.?|Corporation|Ltd\.?)$/, ''))}</b><small>${r.t}, ${r.n}/7 checks</small></div>${sparkline(r.c.slice(-64), { label: r.t + ', last three months' })}<em class="${dirClass(r.m3)}">${(r.m3 >= 0 ? '+' : '−') + Math.abs(r.m3).toFixed(1)}%</em></a>`).join('') + '<p class="u-next"><small>Change over the last three months.</small></p>';
   } catch { $('h-stocks').innerHTML = '<p class="tf-err">Stock prices did not load. Refresh to try again.</p>'; }
 }
 
@@ -128,20 +123,19 @@ function countdown() {
   el.textContent = !min ? 'Out now' : 'In ' + (d ? `${u(d, 'day')} ${u(h, 'hour')}` : h ? `${u(h, 'hour')} ${min % 60} min` : u(min, 'minute'));
 }
 async function calendar() {
-  const more = '<a class="h-more" href="news.html">See the news and full calendar</a>';
   try {
     const { events } = await get('/api/calendar').catch(() => get('data/calendar.json'));
     const next = events.map(e => ({ ...e, t: Date.parse(e.date) })).filter(e => e.t > Date.now() && e.impact !== 'Holiday');
     const rank = { High: 0, Medium: 1 }, by = e => rank[e.impact] ?? 2;
     const [big, ...rest] = next.sort((a, b) => by(a) - by(b) || a.t - b.t).slice(0, 5);
-    if (!big) { $('h-cal').innerHTML = `<h2 class="fl-h2">Nothing big is left on this week’s calendar</h2>${more}`; return; }
-    const when = t => new Date(t).toLocaleString('en-US', { weekday: 'long', hour: 'numeric', minute: '2-digit' });
+    if (!big) { $('h-cal').innerHTML = `<p class="u-load">Nothing big is left on this week’s calendar.</p>`; return; }
+    const when = t => new Date(t).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
     const moves = e => MONEY[e.country] ? 'Can move ' + MONEY[e.country] : esc(e.country);
     nextAt = big.t;
-    $('h-cal').innerHTML = `<div class="fl-big"><div><p>The next news that could move prices</p><h2 class="fl-h2">${esc(big.title)}</h2></div><div><div class="fl-count" id="fl-count"></div><p>${when(big.t)} your time. ${moves(big)}.</p></div></div>
-      <div class="fl-evs">${rest.sort((a, b) => a.t - b.t).map(e => `<div><span>${when(e.t)}</span><b>${esc(e.title)}</b><span>${moves(e)}</span></div>`).join('')}</div>${more}`;
+    $('h-cal').innerHTML = `<div class="u-count u-num" id="fl-count"></div><p class="u-next"><b>${esc(big.title)}</b>, ${when(big.t)} your time. ${moves(big)}.</p>
+      ${rest.sort((a, b) => a.t - b.t).map(e => `<a class="u-row" href="news.html"><div><b>${esc(e.title)}</b><small>${moves(e)}</small></div><em>${when(e.t)}</em></a>`).join('')}`;
     countdown();
-  } catch { $('h-cal').innerHTML = `<h2 class="fl-h2">The calendar did not load</h2>${more}`; }
+  } catch { $('h-cal').innerHTML = `<p class="u-load">The calendar did not load. Refresh to try again.</p>`; }
 }
 
 async function test() {
@@ -149,12 +143,16 @@ async function test() {
     const b = await get('data/backtest.json'), o = b.overall, win = Math.round(o.win * 100), lost = o.avgR < 0;
     $('h-test-head').textContent = lost ? `It won ${win}% of the time and still lost money` : `It won ${win}% of the time and made money`;
     $('h-verdict').textContent = `We replayed the scanner’s trade plan on ${o.n.toLocaleString()} past setups. ` + (lost ? `The losses were bigger than the wins, so it ended ${Math.abs(Math.round(b.curve.at(-1)))}R down (1R is what one trade risks). Use the scanner to see where a market is leaning, not as a signal to copy.` : 'Past results do not promise future ones.');
-    $('h-curve').innerHTML = equity(b.curve, innerWidth < 769 ? { w: 420, h: 240 } : { w: 1232, h: 330 });
+    $('h-curve').innerHTML = equity(b.curve, innerWidth < 769 ? { w: 420, h: 240 } : { w: 700, h: 220 });
   } catch { $('h-verdict').textContent = 'The test results did not load.'; }
 }
 
 document.querySelectorAll('[data-draw]').forEach(e => { e.innerHTML = window.setupSvg(e.dataset.draw); });
-buildWall(); prices(); wall(); stocks(); calendar(); test();
+const setCity = startScene($('u-scene'));
+async function skyline() {
+  try { const d = await get('/api/candles?symbol=BTC-USD&interval=60m'); setCity(d); $('u-cap').textContent = 'This skyline is real: each tower is one hour of Bitcoin.'; } catch { /* the city simply stays dark */ }
+}
+skyline(); buildWall(); prices(); wall(); stocks(); calendar(); test();
 const live = () => !document.hidden && $('page-home').classList.contains('active');
 setInterval(() => { if (live()) prices(); countdown(); }, 60000);
-setInterval(() => { if (live()) wall(); }, 300000);
+setInterval(() => { if (live()) { wall(); skyline(); } }, 300000);

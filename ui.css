@@ -1,14 +1,15 @@
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500..900&display=swap');
 /* Shared look for every page. Loaded last, so it wins over each page's own CSS. */
 :root{
-  --ink:#0a1322;--panel:#101d31;--panel2:#16263e;--line:#263954;
-  --fg:#e9eff9;--soft:#a5b5cd;
-  --blue:#5a97ff;--up:#35c08e;--down:#f4707a;--amber:#e8b04e;
+  --ink:#050a17;--panel:#0b1730;--panel2:#122348;--line:#1e3560;
+  --fg:#eaf4ff;--soft:#a3b9da;
+  --blue:#4da3ff;--cyan:#38e1ff;--up:#2fd6a0;--down:#ff7086;--amber:#ffc35c;
   --sans:'Archivo',system-ui,-apple-system,sans-serif;
   --tabs:0px;--page:1280px;--gut:max(24px,calc((100vw - var(--page))/2 + 24px));
 }
 body.light{
   --ink:#f3f6fb;--panel:#ffffff;--panel2:#e9eff8;--line:#cdd8e8;
-  --fg:#12203a;--soft:#4a5d7d;--blue:#1f5fd6;--up:#0b7f57;--down:#c5303c;--amber:#8f5f00;
+  --fg:#12203a;--soft:#4a5d7d;--blue:#1f5fd6;--cyan:#1f5fd6;--up:#0b7f57;--down:#c5303c;--amber:#8f5f00;
 }
 :root,body.light{
   --bg:var(--ink);--text:var(--fg);--muted:var(--soft);--border:var(--line);
@@ -127,3 +128,11 @@ body.light .tf-btn{color:#fff}
 body:has(#page-chart.active) :is(.tf-bar,.tf-sub){padding-left:24px;padding-right:24px}
 @media(max-width:768px){body:has(#page-chart.active) .tf-bar{padding:0 16px}}
 *{scrollbar-color:var(--line) transparent!important}
+
+/* ── Glow, shared by every page in dark mode ── */
+body:not(.light){background:radial-gradient(60% 520px at 78% 0,rgba(40,110,255,.17),transparent) no-repeat,radial-gradient(50% 480px at 12% 0,rgba(120,80,255,.1),transparent) no-repeat,var(--ink)}
+.tf-logo{font-family:'Orbitron',var(--sans);font-stretch:100%;font-weight:700;letter-spacing:0}
+.tf-h1{font-family:'Orbitron',var(--sans);font-stretch:100%;font-weight:700;letter-spacing:0;font-size:clamp(25px,3.3vw,36px);line-height:1.2}
+:is(body:not(.light),body:has(#page-home.active)) .tf-btn:not(.quiet){background:linear-gradient(100deg,#4d9bff,#38e1ff);color:#03101f;box-shadow:0 0 26px rgba(56,180,255,.38)}
+body:not(.light) .tf-logo{text-shadow:0 0 20px rgba(70,180,255,.6)}
+body:not(.light) .tf-link[aria-current]{border-bottom-color:var(--cyan)}

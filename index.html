@@ -4336,6 +4336,7 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
 </style>
 <link rel="stylesheet" href="ui.css"/>
 <link rel="stylesheet" href="app.css"/>
+<link rel="stylesheet" href="home.css"/>
 </head>
 <body class="tf-app">
 
@@ -5119,49 +5120,37 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
     <!-- ═══ HOME ═══ -->
     <div class="page active" id="page-home">
       <main>
-      <section class="fl-hero">
-        <h1>Which way is the market leaning?</h1>
-        <div class="fl-say">
-          <p id="fl-sum" aria-live="polite">Checking 14 markets on seven timeframes…</p>
-          <div class="fl-act">
+      <section class="u-hero">
+        <canvas id="u-scene" aria-hidden="true"></canvas>
+        <div class="u-copy">
+          <h1>TRADINGFLOW</h1>
+          <p>Live charts, market scanners and news, all in one place.</p>
+          <div class="u-act">
             <button class="tf-btn" id="hero-main-btn" onclick="heroPrimaryClick()">Sign up free</button>
-            <a class="h-more" href="scan.html">Open the scanner</a>
+            <a class="tf-btn quiet" href="scan.html">Open the scanner</a>
           </div>
         </div>
+        <p class="u-cap" id="u-cap"></p>
       </section>
 
-      <section class="fl-wall" aria-label="How 14 markets are leaning right now">
-        <p class="fl-key">Thick bar: the overall lean. Thin line: how far its seven timeframes disagree. Pick a market to see its chart.</p>
-        <span class="fl-end up">Up</span><span class="fl-end down">Down</span>
-        <div class="fl-cols" id="fl-cols"></div>
-      </section>
-      <section class="fl-stage" id="fl-stage" aria-live="polite" aria-busy="true"><div class="fl-in"><p class="fl-wait">Finding the clearest market right now…</p></div></section>
+      <section class="u-tick" id="u-tick" aria-label="Live prices"></section>
 
-      <section class="fl-in fl-stocks">
-        <h2 class="fl-h2">Stocks in the strongest uptrends</h2>
-        <div id="h-stocks"><p class="tf-err">Loading stocks…</p></div>
-      </section>
-
-      <section class="fl-next"><div class="fl-in" id="h-cal"><h2 class="fl-h2">Loading the calendar…</h2></div></section>
-
-      <section class="fl-in fl-test">
-        <div class="fl-test-top">
-          <h2 class="fl-h2" id="h-test-head">We tested the scanner on past trades</h2>
-          <div><p id="h-verdict"></p><a class="h-more" href="strategy.html#results">See the full test</a></div>
+      <section class="u-deck">
+        <h2>The market right now</h2>
+        <p id="fl-sum" aria-live="polite">Checking 14 markets…</p>
+        <div class="u-in u-grid">
+          <article class="u-card w7"><div class="u-top"><h3>Live chart</h3><a id="u-open" href="./#chart">Open the chart</a></div><div id="fl-stage" style="display:contents"><p class="u-load">Finding the clearest market…</p></div></article>
+          <article class="u-card w5"><div class="u-top"><h3>Scanner</h3><a href="scan.html">See details</a></div><div class="u-axis"><span class="tf-down">Down</span><span class="tf-up">Up</span></div><div id="fl-cols"></div></article>
+          <article class="u-card"><div class="u-top"><h3>Next big news</h3><a href="news.html">All news</a></div><div id="h-cal"><p class="u-load">Loading…</p></div></article>
+          <article class="u-card"><div class="u-top"><h3>Strongest stocks</h3><a href="picks.html">All stocks</a></div><div id="h-stocks"><p class="u-load">Loading…</p></div></article>
+          <article class="u-card"><div class="u-top"><h3>Learn</h3><a href="strategy.html">All strategies</a></div><a class="u-learn" href="strategy.html"><span data-draw="trend"></span><b>Buy the dip in a rising market</b></a><a class="u-row" href="strategy.html"><b>How the scanner works</b><small>4 steps</small></a><a class="u-row" href="./#strategies"><b>Strategies you can copy</b><small>With code</small></a><a class="u-row" href="./#bots"><b>Set up a trading bot</b><small>5 guides</small></a></article>
+          <article class="u-card u-true"><div><h3 id="h-test-head">We tested the scanner on past trades</h3><p id="h-verdict"></p><a href="strategy.html#results">See the full test</a></div><div id="h-curve"></div></article>
         </div>
-        <div id="h-curve"></div>
       </section>
 
-      <section class="fl-in fl-learn">
-        <div>
-          <h2 class="fl-h2">Learn to spot a setup</h2>
-          <p>Six chart patterns, drawn out, with written rules for each one.</p>
-          <a class="h-more" href="strategy.html">How the scanner works</a>
-          <a class="h-more" href="./#bots">Set up a trading bot</a>
-        </div>
-        <a class="fl-draw big" href="strategy.html"><span data-draw="trend"></span><b>Buy the dip in a rising market</b></a>
-        <a class="fl-draw" href="strategy.html"><span data-draw="breakout"></span><b>Follow the breakout</b></a>
-        <a class="fl-draw" href="strategy.html"><span data-draw="range"></span><b>Trade floor to ceiling</b></a>
+      <section class="u-end">
+        <h2>Your charts are waiting</h2>
+        <a class="tf-btn" href="./#chart">Open the chart</a>
       </section>
       </main>
       <footer data-tf-foot></footer>
@@ -7699,7 +7688,7 @@ function loadTVWidget(pair, tf){
       theme: theme,
       style: '1',
       locale: 'en',
-      toolbar_bg: theme==='dark' ? '#0a1322' : '#f3f6fb',
+      toolbar_bg: theme==='dark' ? '#050a17' : '#f3f6fb',
       enable_publishing: false,
       hide_top_toolbar: false,
       hide_legend: false,
@@ -11301,6 +11290,7 @@ function toggleTheme(){
   const isLight = document.body.classList.toggle('light');
   _syncThemeIcons(isLight);
   try{ localStorage.setItem('tf_theme', isLight ? 'light' : 'dark'); }catch(_){}
+  if(tvWidget) loadTVWidget(currentPair, currentTF); // the chart only picks its colors when it loads
 }
 function _syncThemeIcons(isLight){
   const ids = [['theme-sun','theme-moon'],['snav-theme-sun','snav-theme-moon']];
