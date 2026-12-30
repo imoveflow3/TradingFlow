@@ -1,6 +1,6 @@
 // The home page flight. One scroll is one day: the sun comes up behind the title,
 // you pass over a range for each market, and after dark the last range turns into
-// the chart it always was. Every ridge is six months of real daily prices.
+// the chart it always was. Each market has its own sky. Every ridge is six months of real daily prices.
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mix = (a, b, k) => a + (b - a) * k;
@@ -11,25 +11,41 @@ const mixc = (a, b, k) => a.map((v, i) => mix(v, b[i], k));
 const hex = s => s.split(' ').map(h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)));
 
 const STOPS = [0, .3, .58, .8, 1];
-const DAWN = hex('26155f 6a2fb0 e0609f ffab8c ffdfae');
-const DUSK = hex('1b0f4d 57239a c03b90 ff6f7d ffa873');
-const NIGHT = hex('0a0619 0d0822 160d38 20124c 2c1763');
-// Far to near, by daylight
-const LAND = hex('ffb0b2 f084ba c45cbe 883eb0 502688 200f48');
-const DARK = [13, 8, 34];
+// One world per stop on the flight. sky: top to horizon. land: far to near.
+const WORLDS = [
+  ['08305f 0f6b96 3dbcbf ffd59a fff0c9', 'a5e6d8 5fc3c8 2f93b3 186a94 0f456f 08294a'],   // opening: lagoon
+  ['3d1238 9c2f4c f0653f ffb04c ffe7a6', 'ffc684 f28d55 cf5848 95354b 5c2042 2c1030'],   // Bitcoin: ember
+  ['0f245c 2a5cbd 5fa5ef bfdcff fff1df', 'b2d3f8 7caae8 4d7bce 3254a5 203877 111f48'],   // Pound: clear blue
+  ['26155f 6a2fb0 e0609f ffab8c ffdfae', 'ffb0b2 f084ba c45cbe 883eb0 502688 200f48'],   // Euro: violet and rose
+  ['0a3634 1c7558 86b957 ffd257 fff3b8', 'dcd873 93bb5c 4c9463 247150 134842 092a28'],   // Gold: emerald and gold
+  ['2a0b3e 78164f d43a55 ff7a4f ffbc70', 'ff9d75 e05c62 aa3661 712558 441748 200b2d'],   // S&P 500: crimson dusk
+].map(w => w.map(hex));
+const NIGHT = hex('030b1c 05142e 0a2342 0e3454 154a66');
+const DARK = [5, 17, 36];
+
+// Mixes two colours without the grey middle you get between opposites
+function blend(a, b, k) {
+  const c = mixc(a, b, k), mid = (c[0] + c[1] + c[2]) / 3, v = 1 + 2.8 * k * (1 - k);
+  return c.map(n => clamp(mid + (n - mid) * v, 0, 255));
+}
+// Which two worlds the camera is between, and how far. A new one rises from the horizon.
+function world(p) {
+  const x = p < .18 ? span(p, .06, .17) : 1 + Math.min(4, camera(p)), i = p < .18 ? 0 : Math.min(4, Math.floor(x)), t = p < .18 ? x : ease(clamp((x - i - .15) / .7));
+  return { i, t, sky: WORLDS[i][0].map((c, k) => blend(c, WORLDS[i + 1][0][k], p < .18 ? x : clamp(t * 1.7 - (4 - k) * .175))) };
+}
 
 function sprite(size, paint) {
   const c = document.createElement('canvas'); c.width = c.height = size; paint(c.getContext('2d'), size); return c;
 }
-const puff = sprite(256, (g, z) => { const f = g.createRadialGradient(z / 2, z / 2, 0, z / 2, z / 2, z / 2); f.addColorStop(0, 'rgba(255,226,238,1)'); f.addColorStop(.5, 'rgba(255,220,238,.38)'); f.addColorStop(1, 'rgba(255,214,236,0)'); g.fillStyle = f; g.fillRect(0, 0, z, z); });
-const sparks = [[255, 214, 246], [205, 214, 255], [255, 232, 206]].map(c => sprite(64, (q) => { const f = q.createRadialGradient(32, 32, 0, 32, 32, 18); f.addColorStop(0, rgba(c, .9)); f.addColorStop(.25, rgba(c, .3)); f.addColorStop(1, rgba(c, 0)); q.fillStyle = f; q.fillRect(0, 0, 64, 64); q.fillStyle = rgba(c, .95); q.beginPath(); q.moveTo(32, 0); q.quadraticCurveTo(32.6, 31.4, 64, 32); q.quadraticCurveTo(32.6, 32.6, 32, 64); q.quadraticCurveTo(31.4, 32.6, 0, 32); q.quadraticCurveTo(31.4, 31.4, 32, 0); q.fill(); }));
+const puff = sprite(256, (g, z) => { const f = g.createRadialGradient(z / 2, z / 2, 0, z / 2, z / 2, z / 2); f.addColorStop(0, 'rgba(255,246,238,1)'); f.addColorStop(.5, 'rgba(255,242,234,.38)'); f.addColorStop(1, 'rgba(255,240,232,0)'); g.fillStyle = f; g.fillRect(0, 0, z, z); });
+const sparks = [[190, 255, 240], [205, 226, 255], [255, 230, 180]].map(c => sprite(64, (q) => { const f = q.createRadialGradient(32, 32, 0, 32, 32, 18); f.addColorStop(0, rgba(c, .9)); f.addColorStop(.25, rgba(c, .3)); f.addColorStop(1, rgba(c, 0)); q.fillStyle = f; q.fillRect(0, 0, 64, 64); q.fillStyle = rgba(c, .95); q.beginPath(); q.moveTo(32, 0); q.quadraticCurveTo(32.6, 31.4, 64, 32); q.quadraticCurveTo(32.6, 32.6, 32, 64); q.quadraticCurveTo(31.4, 32.6, 0, 32); q.quadraticCurveTo(31.4, 31.4, 32, 0); q.fill(); }));
 
+const curtain = [['80,120,255', '60,240,190'], ['170,90,255', '70,220,240']].map(([top, low]) => sprite(256, (g, z) => { const f = g.createLinearGradient(0, 0, 0, z); f.addColorStop(0, `rgba(${top},0)`); f.addColorStop(.45, `rgba(${top},.45)`); f.addColorStop(.78, `rgba(${low},.9)`); f.addColorStop(1, `rgba(${low},0)`); g.fillStyle = f; g.fillRect(0, 0, z, z); }));
 const clouds = Array.from({ length: 16 }, () => ({ x: Math.random(), y: .4 + Math.random() * .25, w: .12 + Math.random() * .22, v: .002 + Math.random() * .004, a: .16 + Math.random() * .22 }));
 const stars = Array.from({ length: 150 }, () => ({ x: Math.random(), y: Math.random() ** 1.4 * .8, r: .5 + Math.random() ** 3 * 1.5, p: Math.random() * 7 }));
 
 function sky(g, W, H, s, p, lean) {
-  const dusk = span(p, .3, .66), night = span(p, .62, .84);
-  const cols = DAWN.map((c, i) => mixc(mixc(c, DUSK[i], dusk), NIGHT[i], night));
+  const night = span(p, .69, .84), base = world(p).sky, cols = base.map((c, i) => mixc(c, NIGHT[i], night));
   let f = g.createLinearGradient(0, 0, 0, H);
   STOPS.forEach((k, i) => f.addColorStop(k * .8, rgba(cols[i]))); f.addColorStop(1, rgba(cols[4]));
   g.fillStyle = f; g.fillRect(0, 0, W, H);
@@ -44,10 +60,10 @@ function sky(g, W, H, s, p, lean) {
   const cx = W / 2 - lean * 16 + up * W * (W > 768 ? .14 : .05), cy = H * (.665 - up * .16 + set * .95), r = Math.min(W * .3, H * .2) * (1 + set * .25);
   if (cy - r < H) {
     f = g.createRadialGradient(cx, cy, r * .4, cx, cy, r * 3.4);
-    f.addColorStop(0, 'rgba(255,240,205,.85)'); f.addColorStop(.35, 'rgba(255,170,170,.36)'); f.addColorStop(1, 'rgba(255,120,190,0)');
+    f.addColorStop(0, 'rgba(255,240,205,.85)'); f.addColorStop(.35, 'rgba(255,214,170,.34)'); f.addColorStop(1, 'rgba(255,200,170,0)');
     g.globalAlpha = 1 - night; g.fillStyle = f; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
     f = g.createLinearGradient(0, cy - r, 0, cy + r);
-    f.addColorStop(0, rgba(mixc([255, 246, 218], [255, 206, 140], set))); f.addColorStop(1, rgba(mixc([255, 154, 168], [255, 84, 130], set)));
+    f.addColorStop(0, rgba(mixc([255, 246, 218], [255, 206, 140], set))); f.addColorStop(1, rgba(mixc(mixc(base[3], [255, 120, 90], .28), [255, 96, 84], set)));
     g.fillStyle = f; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
   }
   for (const c of clouds) {
@@ -55,6 +71,16 @@ function sky(g, W, H, s, p, lean) {
     g.globalAlpha = c.a * (1 - night * .85); g.drawImage(puff, x - w, y - w * .13, w * 2, w * .26);
   }
   g.globalAlpha = 1;
+  // Northern lights for the last stop
+  if (night > .3) {
+    const o = (night - .3) / .7, w = Math.max(3, Math.ceil(W / 220)); g.globalCompositeOperation = 'lighter';
+    for (let c = 0; c < 2; c++) for (let x = 0; x < W; x += w) {
+      const u = x / W * 6.3, wave = Math.sin(u * (.8 + c * .3) + s * .16 + c * 2) * .5 + Math.sin(u * 2.1 - s * .11 + c) * .25, tall = H * (.36 + .12 * Math.sin(u * 3.3 + s * .3 + c * 4));
+      g.globalAlpha = o * (.3 + .2 * Math.sin(u * 1.7 + s * .22 + c * 3)) * (c ? .8 : 1);
+      g.drawImage(curtain[c], x, H * (.34 + c * .08 + wave * .13) - tall * .72, w, tall);
+    }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  }
 }
 
 // Camera position in ranges, slowing down over each one so it can be read
@@ -62,7 +88,7 @@ const camera = p => { const x = clamp((p - .18) / .62) * 5; return x - .11 * Mat
 
 function land(g, W, H, rows, p, lean, rise = 1) {
   if (!rows.length) return;
-  const cam = camera(p), night = span(p, .62, .86), end = span(p, .8, .93), n = rows.length;
+  const cam = camera(p), night = span(p, .69, .86), now = world(p), LAND = WORLDS[now.i][1].map((c, k) => blend(c, WORLDS[now.i + 1][1][k], now.t)), glow = mixc(now.sky[3], [90, 240, 215], night), end = span(p, .8, .93), n = rows.length;
   const phone = W < 769;
   for (let i = 0; i < n; i++) {
     const near = n - 1 - i, d = near + 1 - cam, last = i === 0, v = rows[i].v;
@@ -80,13 +106,13 @@ function land(g, W, H, rows, p, lean, rise = 1) {
     const f = g.createLinearGradient(0, base - tall, 0, base + H * .12);
     f.addColorStop(0, rgba(body, last ? 1 - end : 1)); f.addColorStop(1, rgba(haze, last ? 1 - end * .4 : 1)); g.fillStyle = f; g.fill();
     if (last && end > 0) {
-      const u = g.createLinearGradient(0, base - tall, 0, base); u.addColorStop(0, `rgba(255,140,220,${.34 * end})`); u.addColorStop(1, 'rgba(150,90,255,0)');
+      const u = g.createLinearGradient(0, base - tall, 0, base); u.addColorStop(0, `rgba(80,240,210,${.34 * end})`); u.addColorStop(1, 'rgba(40,130,255,0)');
       g.beginPath(); g.moveTo(X(0), base); v.forEach((q, j) => g.lineTo(X(j), Y(q))); g.lineTo(X(v.length - 1), base); g.fillStyle = u; g.fill();
     }
     g.beginPath(); v.forEach((q, j) => j ? g.lineTo(X(j), Y(q)) : g.moveTo(X(j), Y(q)));
     const front = clamp(1.6 - Math.abs(d - 1) * 2) * clamp(cam * 3); g.lineJoin = 'round';
-    if (front > 0 || (last && end)) { g.strokeStyle = `rgba(255,150,220,${.28 * Math.max(front, last ? end : 0)})`; g.lineWidth = 9; g.stroke(); }
-    g.strokeStyle = `rgba(255,236,246,${mix(.38 + .37 * far, 1, Math.max(front, last ? end : 0))})`; g.lineWidth = 1.4 + 1.2 * Math.max(front, last ? end : 0); g.stroke();
+    if (front > 0 || (last && end)) { g.strokeStyle = rgba(glow, .34 * Math.max(front, last ? end : 0)); g.lineWidth = 9; g.stroke(); }
+    g.strokeStyle = `rgba(255,250,240,${mix(.38 + .37 * far, 1, Math.max(front, last ? end : 0))})`; g.lineWidth = 1.4 + 1.2 * Math.max(front, last ? end : 0); g.stroke();
     if (last && end > .5) {
       const o = (end - .5) * 2, { lo, hi, fmt } = rows[i], hiAt = v.indexOf(1), loAt = v.indexOf(0);
       g.globalAlpha = o; g.fillStyle = '#fff'; g.font = '600 15px Archivo, sans-serif';
@@ -98,7 +124,7 @@ function land(g, W, H, rows, p, lean, rise = 1) {
     if (near > 0 || !last) for (let q = 0; q < 3; q++) { const m = d - .5; if (m < .3) break; const w = W * (.3 + q * .08) / Math.max(m, .5) ** .5, x = W * ((q * .37 + i * .21) % 1) + (W * ((q * .37 + i * .21) % 1) - W / 2) * (1 / m - 1 / (near + .5)), y = H * (.7 + .26 / m); g.globalAlpha = .2 * (1 - night) * clamp((m - .3) * 3); g.drawImage(puff, x - w, y - w * .14, w * 2, w * .28); }
     g.globalAlpha = 1;
   }
-  const f = g.createLinearGradient(0, H * .84, 0, H); f.addColorStop(0, 'rgba(10,6,25,0)'); f.addColorStop(1, 'rgba(10,6,25,.94)'); g.fillStyle = f; g.fillRect(0, H * .84, W, H * .16);
+  const f = g.createLinearGradient(0, H * .84, 0, H); f.addColorStop(0, 'rgba(4,16,31,0)'); f.addColorStop(1, 'rgba(4,16,31,.94)'); g.fillStyle = f; g.fillRect(0, H * .84, W, H * .16);
 }
 
 function fit(cv) {
