@@ -16,6 +16,10 @@
 const RANGE_FOR = {
   '1m': '2d', '5m': '5d', '15m': '1mo', '60m': '3mo', '1d': '1y', '1wk': '5y',
 };
+// ?deep=1 asks for as much history as Yahoo keeps, for the bot backtests.
+const DEEP_FOR = {
+  '1m': '7d', '5m': '60d', '15m': '60d', '60m': '730d', '1d': '10y', '1wk': '10y',
+};
 // Freshness matched to the timeframe: fast TFs cache briefly, slow TFs longer.
 const TTL_FOR = {
   '1m': 25, '5m': 45, '15m': 60, '60m': 120, '1d': 300, '1wk': 600,
@@ -41,7 +45,10 @@ export async function onRequestGet(context) {
   if (!symbol) return json({ error: 'symbol required' }, 400);
   if (!RANGE_FOR[interval]) return json({ error: 'bad interval' }, 400);
 
-  const cacheKey = new Request(url.origin + '/api/candles?symbol=' + encodeURIComponent(symbol) + '&interval=' + interval);
+  const deep = url.searchParams.get('deep') === '1';
+  const range = (deep ? DEEP_FOR : RANGE_FOR)[interval];
+
+  const cacheKey = new Request(url.origin + '/api/candles?symbol=' + encodeURIComponent(symbol) + '&interval=' + interval + (deep ? '&deep=1' : ''));
   const cache = caches.default;
   const hit = await cache.match(cacheKey);
   if (hit) return hit;
@@ -50,7 +57,7 @@ export async function onRequestGet(context) {
   let out = null;
 
   for (const host of ['query1', 'query2']) {
-    const r = await tryYahoo(host, symbol, interval);
+    const r = await tryYahoo(host, symbol, interval, range);
     attempts.push(host + ': ' + r.note);
     if (r.data) { out = r.data; out.source = 'yahoo/' + host; break; }
   }
@@ -74,15 +81,15 @@ export async function onRequestGet(context) {
 
   out.fetchedAt = Date.now();
   const resp = json(out);
-  resp.headers.set('Cache-Control', `public, max-age=${TTL_FOR[interval]}`);
+  resp.headers.set('Cache-Control', `public, max-age=${deep ? Math.max(900, TTL_FOR[interval]) : TTL_FOR[interval]}`);
   context.waitUntil(cache.put(cacheKey, resp.clone()));
   return resp;
 }
 
-async function tryYahoo(host, symbol, interval) {
+async function tryYahoo(host, symbol, interval, range) {
   try {
     const yUrl = 'https://' + host + '.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(symbol)
-      + '?interval=' + interval + '&range=' + RANGE_FOR[interval];
+      + '?interval=' + interval + '&range=' + range;
     const res = await fetch(yUrl, { headers: { 'User-Agent': UA } });
     if (!res.ok) return { note: 'HTTP ' + res.status };
     const data = await res.json();

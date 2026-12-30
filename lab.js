@@ -1,0 +1,304 @@
+// The panel beside the chart: Scan, Bots and Backtest.
+// Scores come from engine.js (same as the scanner page), bots from bots.js.
+import { TFS, aggregate, rateTF, compositeOf, verdictOf, buildPlan } from './engine.js';
+import { BOTS, botById, defaults, signals, run, stats, rollup } from './bots.js';
+import { esc, fmt, pct, dirClass } from './viz.js';
+
+const $ = id => document.getElementById(id), lab = $('lab'), body = $('lab-body'), stage = $('lab-stage');
+const wide = () => innerWidth > 1000;
+const START = 10000;
+
+// ─── MARKETS AND PRICES ──────────────────────────────────────
+// currentPair, currentTF, YAHOO_SYM and updateChartPair belong to the chart page
+const LIST = ['EURUSD', 'GBPUSD', 'USDJPY', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD', 'EURGBP', 'EURJPY', 'GBPJPY', 'XAUUSD', 'BTCUSD', 'SPX500', 'NAS100'];
+const NAMES = { XAUUSD: 'Gold', XAGUSD: 'Silver', BTCUSD: 'Bitcoin', ETHUSD: 'Ethereum', SOLUSD: 'Solana', SPX500: 'S&P 500', NAS100: 'Nasdaq', DJI30: 'Dow Jones' };
+const nm = k => NAMES[k] || (/^[A-Z]{6}$/.test(k) ? k.slice(0, 3) + '/' + k.slice(3) : k);
+const dec = k => /JPY$/.test(k) ? 3 : /^(BTCUSD|NAS100|SPX500|DJI30|ETHUSD|XAUUSD|SOLUSD)$/.test(k) ? 2 : k.length === 6 ? 5 : 2;
+// The scanner page scores the two indexes on the index itself, so this does too
+const scoreSym = k => ({ SPX500: '^GSPC', NAS100: '^NDX' })[k] || YAHOO_SYM[k];
+const TF = { '1M': ['1m', 60, '1 minute'], '5M': ['5m', 300, '5 minute'], '15M': ['15m', 900, '15 minute'], '1H': ['60m', 3600, '1 hour'], '4H': ['60m', 14400, '4 hour'], '1D': ['1d', 86400, 'daily'] };
+const cost0 = k => /^(BTC|ETH|SOL)/.test(k) ? .1 : /^XA/.test(k) ? .02 : k.length < 6 ? .02 : .01;
+
+const cache = new Map();
+function bars(sym, iv, deep) {
+  const key = sym + iv + (deep ? 'd' : ''), hit = cache.get(key);
+  if (hit && Date.now() - hit.at < (deep ? 900e3 : 55e3)) return hit.p;
+  const p = fetch(`/api/candles?symbol=${encodeURIComponent(sym)}&interval=${iv}${deep ? '&deep=1' : ''}`).then(r => { if (!r.ok) throw new Error(sym + ' ' + r.status); return r.json(); });
+  p.catch(() => cache.delete(key)); cache.set(key, { at: Date.now(), p }); return p;
+}
+async function series(k, tf, deep) { const [iv, secs] = TF[tf], d = await bars(YAHOO_SYM[k], iv, deep); return tf === '4H' ? rollup(d, secs) : d; }
+async function pool(items, n, f) { const q = [...items]; await Promise.all(Array.from({ length: n }, async () => { for (let x; (x = q.shift()) !== undefined;) await f(x).catch(() => {}); })); }
+
+// ─── STATE ───────────────────────────────────────────────────
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } };
+let tab = 'scan', botId = 'trend', job = 0, last = null;
+const cfgs = load('tf_lab_cfg', {});
+const cfg = id => { const d = defaults(botById(id)), c = cfgs[id] || {}; return { ...d, ...c, p: { ...d.p, ...c.p } }; };
+const setup = () => ({ risk: 1, ...load('tf_lab_setup', {}) });
+const costOf = k => load('tf_lab_cost', {})[k] ?? cost0(k);
+let practice = load('tf_practice_bots', []);
+
+const money = v => (v < 0 ? '−$' : '$') + Math.abs(Math.round(v)).toLocaleString('en-US');
+const signed = (v, d = 1) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(d);
+const when = (t, tf) => new Date(t * 1000).toLocaleString('en-US', tf === '1D' ? { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' } : { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const year = t => new Date(t * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const load1 = t => `<p class="lb-load"><i></i>${t}</p>`;
+const fail = t => `<p class="lb-load">${t}</p>`;
+
+// ─── OPEN, CLOSE, SWITCH ─────────────────────────────────────
+function open(t) {
+  tab = t; lab.hidden = false; document.body.classList.toggle('lab-on', true); save('tf_lab_open', t);
+  document.querySelectorAll('[data-lab]').forEach(b => { const on = b.dataset.lab === t; b.setAttribute('aria-pressed', on); });
+  if (t !== 'test') showStage(false);
+  $('lab-title').textContent = { scan: 'Scan', bots: 'Bots', test: 'Backtest' }[t];
+  if (!wide()) { scrollTo(0, 0); $('page-chart').scrollTop = 0; }
+  wear(lab, currentPair); body.scrollTop = 0;
+  ({ scan, bots, test })[t]();
+}
+function close() {
+  lab.hidden = true; document.body.classList.remove('lab-on'); save('tf_lab_open', ''); showStage(false); job++;
+  document.querySelectorAll('[data-lab]').forEach(b => b.setAttribute('aria-pressed', false));
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-lab]'); if (!b) return; !lab.hidden && tab === b.dataset.lab && b.closest('.ct') ? close() : open(b.dataset.lab); });
+$('lab-x').onclick = close;
+lab.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+function go(k, tf) {
+  const sel = $('chartPairSelect');
+  if (tf && tf !== currentTF) { currentTF = tf; document.querySelectorAll('.ct-tf').forEach(b => b.classList.toggle('active', b.getAttribute('onclick').includes(`'${tf}'`))); }
+  sel.value = k; updateChartPair();
+}
+// The chart page calls this whenever the market or timeframe changes
+window.labMarket = () => {
+  if (lab.hidden) { const t = load('tf_lab_open', null); if (wide() && t !== '' && $('page-chart').classList.contains('active')) open(['scan', 'bots', 'test'].includes(t) ? t : 'scan'); return; }
+  open(tab);
+};
+
+// ─── SCAN ────────────────────────────────────────────────────
+const LABEL = { '1W': 'Week', '1D': 'Day', '4H': '4h', '1H': '1h', '15M': '15m', '5M': '5m', '1M': '1m' };
+async function score(k) {
+  const raw = {}, sym = scoreSym(k);
+  await Promise.all([...new Set(TFS.map(t => t.id))].map(async id => { try { raw[id] = await bars(sym, id); } catch { /* one missing timeframe is fine */ } }));
+  const results = TFS.map(t => ({ tf: t.disp, weight: t.weight, rating: raw[t.id] ? rateTF(t.agg > 1 ? aggregate(raw[t.id], t.agg) : raw[t.id]) : null })), comp = compositeOf(results);
+  if (!comp) return null;
+  const day = raw['1d'], src = raw['60m'] || day, v = verdictOf(comp.composite);
+  return { k, results, lean: comp.composite, verdict: v, side: v === 'NEUTRAL' ? '' : comp.composite > 0 ? 'up' : 'down', plan: v === 'NEUTRAL' ? null : buildPlan(src, comp.composite), src };
+}
+const words = r => !r.side ? 'No clear direction' : (r.verdict.includes('STRONG') ? 'Strongly ' : 'Leaning ') + r.side;
+const gauge = v => `<span class="lb-lean"><i class="${v > .15 ? 'up' : v < -.15 ? 'down' : ''}" style="left:${50 + Math.min(0, v) * 50}%;width:${Math.max(2, Math.abs(v) * 50)}%"></i></span>`;
+function advice(r) {
+  const p = r.plan, f = v => fmt(v, dec(r.k)), side = p.long ? 'buy' : 'sell';
+  return { structure: `Skip it for now. The 1-hour chart is still moving ${p.long ? 'down' : 'up'}, against this ${side}.`,
+    wall: `Wait. Price is right ${p.long ? 'under a ceiling' : 'above a floor'} at ${f(p.long ? p.st.res : p.st.sup)}, where moves often stall.`,
+    now: `Price is close to its average, so it has not run away yet.`,
+    pullback: `Wait for price to come back to ${f(p.entryZoneLo)} – ${f(p.entryZoneHi)}. It has already moved a lot.`,
+    confirm: `Wait. Price is on the wrong side of its 1-hour average (${f(p.e20)}).` }[p.entryMode];
+}
+async function freshSignals(k, tf) {
+  const d = await series(k, tf), secs = TF[tf][1], n = d.c.length, out = [];
+  // Skip the candle still forming: its signal can vanish before it closes
+  const end = d.t[n - 1] + secs > Date.now() / 1000 ? n - 1 : n;
+  if (Date.now() / 1000 - d.t[n - 1] > secs * 3 + 1800) return out; // market is closed
+  for (const b of BOTS) { if (b.max && secs > b.max) continue; const s = signals(d, b, cfg(b.id)); for (let i = end - 1; i >= Math.max(0, end - 3); i--) if (s[i]) { out.push({ k, b, dir: s[i], ago: end - 1 - i }); break; } }
+  return out;
+}
+async function scan() {
+  const id = ++job, k = currentPair, tf = currentTF, live = () => id === job;
+  body.innerHTML = `<section id="lb-one">${load1('Checking seven timeframes')}</section>
+    <section><h3>Bots with a new signal</h3><p class="lb-sub">Any market, in the last 3 finished ${TF[tf][2]} candles.</p><div id="lb-sig">${load1('Asking every bot')}</div></section>
+    <section><h3>All markets, strongest first</h3><div id="lb-all">${load1('Scoring 14 markets')}</div></section>`;
+  const one = score(k).then(r => {
+    if (!live()) return;
+    if (!r) { $('lb-one').innerHTML = fail(`Prices for ${esc(nm(k))} did not load. Try again in a minute.`); return; }
+    const p = r.plan, f = v => fmt(v, dec(k)), agree = r.results.filter(x => x.rating && Math.sign(x.rating.score) === Math.sign(r.lean)).length, have = r.results.filter(x => x.rating).length;
+    $('lb-one').innerHTML = `<div class="lb-top">${coins(k)}<div><b>${esc(nm(k))}</b><strong class="${r.side ? 'tf-' + r.side : ''}">${words(r)}</strong></div></div>
+      ${gauge(r.lean)}<div class="lb-ends"><span>Down</span><span>${agree} of ${have} timeframes agree</span><span>Up</span></div>
+      <div class="lb-tfs">${r.results.map(x => { const v = x.rating?.score ?? 0, d = v > .25 ? 'up' : v < -.25 ? 'down' : ''; return `<div class="${d}">${LABEL[x.tf]}<small>${d ? (d === 'up' ? 'Up' : 'Down') : x.rating ? 'Flat' : '–'}</small></div>`; }).join('')}</div>
+      ${p ? `<p class="lb-say">${advice(r)}</p><dl class="lb-plan"><div><dt>Price</dt><dd>${f(p.entry)}</dd></div><div><dt>Target</dt><dd class="tf-up">${f(p.tp)}</dd></div><div><dt>Stop</dt><dd class="tf-down">${f(p.sl)}</dd></div></dl>
+        ${parseFloat(p.rr) < 1 ? `<p class="lb-warn">The target is closer than the stop, so this risks more than it can make.</p>` : ''}` : `<p class="lb-say">The timeframes disagree, so there is no plan here. Waiting is a fine choice.</p>`}
+      <p class="lb-note">This score has lost money in past tests. Use it to find charts to study. <a href="strategy.html#results">See the test</a></p>`;
+  });
+  const rows = [], sig = [];
+  const draw = done => {
+    if (!live()) return;
+    rows.sort((a, b) => Math.abs(b.lean) - Math.abs(a.lean));
+    if (rows.length) $('lb-all').innerHTML = rows.map(r => `<button class="lb-row" data-go="${r.k}"${r.k === k ? ' aria-current="true"' : ''} style="--m1:${window.money(r.k)[0]}">${coins(r.k)}<b>${esc(nm(r.k))}</b>${gauge(r.lean)}<em class="${r.side ? 'tf-' + r.side : ''}">${r.side ? (r.verdict.includes('STRONG') ? 'Strong ' : '') + r.side : 'Mixed'}</em></button>`).join('');
+    else if (done) $('lb-all').innerHTML = fail('No live prices right now. Try again in a minute.');
+    sig.sort((a, b) => a.ago - b.ago);
+    if (sig.length) $('lb-sig').innerHTML = sig.slice(0, 10).map(s => `<button class="lb-row sg" data-test="${s.b.id}" data-k="${s.k}" style="--m1:${window.money(s.k)[0]}">${coins(s.k)}<span><b>${esc(nm(s.k))}</b><small>${s.b.name}, ${s.ago ? s.ago + (s.ago > 1 ? ' candles' : ' candle') + ' ago' : 'just now'}</small></span><em class="${s.dir > 0 ? 'tf-up' : 'tf-down'}">${s.dir > 0 ? 'Buy' : 'Sell'}</em></button>`).join('') + `<p class="lb-note">Tap one to see how that bot did on that market before you trust it.</p>`;
+    else if (done) $('lb-sig').innerHTML = fail('No bot has a new signal on this timeframe.');
+  };
+  await one.catch(() => {});
+  await pool(LIST, 4, async m => { if (!live()) return; const [r, s] = await Promise.all([score(m).catch(() => null), freshSignals(m, tf).catch(() => [])]); if (r) rows.push(r); sig.push(...s); draw(false); });
+  draw(true);
+}
+body.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.go) go(d.go);
+  else if (d.test) { botId = d.test; tab = 'test'; if (d.k && (d.k !== currentPair || (d.tf && d.tf !== currentTF))) go(d.k, d.tf); else open('test'); }
+  else if (d.start) startPractice(d.start);
+  else if (d.stop) { if (b.dataset.sure) { practice = practice.filter(x => x.id !== d.stop); save('tf_practice_bots', practice); bots(); } else { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Stop'; } }, 3000); } }
+});
+
+// ─── BOTS ────────────────────────────────────────────────────
+const fits = (b, tf = currentTF) => !b.max || TF[tf][1] <= b.max;
+function startPractice(id) {
+  if (practice.length >= 12) { showToast('You can run 12 practice bots. Stop one first.', 'r'); return; }
+  const c = cfg(id);
+  practice.unshift({ id: Date.now().toString(36), bot: id, cfg: c, k: currentPair, tf: currentTF, cost: costOf(currentPair), risk: setup().risk, at: Date.now() / 1000 | 0, from: Date.now() / 1000 - TF[currentTF][1] | 0, done: [] });
+  save('tf_practice_bots', practice); showToast(`${botById(id).name} is now practicing on ${nm(currentPair)}`, 'g'); open('bots');
+}
+async function catchUp(x) {
+  // Replays every candle since the last look, so nothing is missed while the page was closed
+  let d = await series(x.k, x.tf); if (d.t[60] > x.from) d = await series(x.k, x.tf, true);
+  const r = run(d, botById(x.bot), x.cfg, { cost: x.cost, from: x.from }), cur = practice.find(y => y.id === x.id); if (!cur) return null;
+  if (r.trades.length) { cur.done.push(...r.trades.filter(t => !cur.done.some(o => o.t === t.t)).map(({ t, xt, dir, entry, exit, r, why }) => ({ t, xt, dir, entry, exit, r, why }))); cur.from = r.trades.at(-1).next; save('tf_practice_bots', practice); }
+  return { open: r.open, price: d.c.at(-1) };
+}
+async function bots() {
+  const id = ++job, k = currentPair, tf = currentTF;
+  body.innerHTML = `${practice.length ? `<section><h3>Your practice bots</h3><p class="lb-sub">Pretend money, real prices. They catch up on every trade they missed each time you open this.</p>${practice.map(x => `<article class="lb-run" id="run-${x.id}" style="--m1:${(window.money(x.k) || ['#4fc3ff'])[0]}">${runCard(x)}</article>`).join('')}</section>` : ''}
+    <section><h3>Pick a bot</h3><p class="lb-sub">Each follows one fixed rule. Test it on past prices before you let it practice on ${esc(nm(k))}.</p>
+    ${BOTS.map(b => `<article class="lb-bot"><span class="lb-draw">${setupSvg(b.draw)}</span><div><h4>${b.name}</h4><p>${b.rule(cfg(b.id).p)}</p><div class="lb-acts">${fits(b) ? `<button class="lb-btn go" data-test="${b.id}">Backtest</button><button class="lb-btn" data-start="${b.id}">Practice</button>` : `<small>Needs the 1, 5 or 15 minute chart.</small>`}</div></div></article>`).join('')}</section>`;
+  await pool(practice, 3, async x => { const now = await catchUp(x).catch(() => null), el = $('run-' + x.id); if (id === job && el) el.innerHTML = runCard(practice.find(y => y.id === x.id) || x, now || 'err'); });
+}
+function runCard(x, now) {
+  let bal = START; x.done.forEach(t => { bal *= 1 + x.risk / 100 * t.r; });
+  const o = now && now.open, eq = o ? bal * (1 + x.risk / 100 * o.r) : bal, w = x.done.filter(t => t.r > 0).length, f = v => fmt(v, dec(x.k));
+  return `<div class="lb-top">${coins(x.k)}<div><b>${botById(x.bot).name}</b><small>${esc(nm(x.k))}, ${TF[x.tf][2]}, since ${when(x.at)}</small></div><strong class="${eq > START + .5 ? 'tf-up' : eq < START - .5 ? 'tf-down' : ''}">${money(eq)}</strong></div>
+    <p class="lb-state">${!now ? 'Catching up…' : now === 'err' ? 'Prices did not load. It will catch up next time.' : o ? `In a ${o.dir > 0 ? 'buy' : 'sell'} from ${f(o.entry)}, now ${signed(o.r)}R. Target ${f(o.tp)}, stop ${f(o.sl)}.` : 'Waiting for its next signal.'} ${x.done.length ? `${x.done.length} finished, ${w} won.` : ''}</p>
+    <div class="lb-acts"><button class="lb-btn" data-test="${x.bot}" data-k="${x.k}" data-tf="${x.tf}">Backtest</button><button class="lb-btn" data-stop="${x.id}">Stop</button></div>`;
+}
+
+// ─── BACKTEST ────────────────────────────────────────────────
+const GRADE = {
+  few: ['Not enough trades to judge', s => `Only ${s.n} trade${s.n === 1 ? '' : 's'}. Under 30 is mostly luck. Try a shorter timeframe.`, ''],
+  lost: ['This lost money', () => 'Do not trade it like this. Change the settings, or try another bot or market.', 'down'],
+  faded: ['It stopped working', () => 'It made money at first, then lost in the most recent 30% of the test. That is a common sign of luck.', 'down'],
+  maybe: ['Made money, but it could be luck', () => 'The profit is small next to how much the results swing. Let it practice before you trust it.', 'amber'],
+  held: ['Held up so far', () => 'It made money early and recently, by more than luck usually explains. Past results still do not promise anything, so practice first.', 'up'],
+};
+function test() {
+  const b = botById(botId), c = cfg(botId), st = setup(), k = currentPair;
+  const num = (key, label, v, lo, hi, step, unit = '') => `<label>${label}<span><input type="number" inputmode="decimal" data-set="${key}" value="${v}" min="${lo}" max="${hi}" step="${step}">${unit}</span></label>`;
+  body.innerHTML = `<section class="lb-pick"><label class="lb-sel">Bot<select id="lb-bot">${BOTS.map(x => `<option value="${x.id}"${x.id === botId ? ' selected' : ''}${fits(x) ? '' : ' disabled'}>${x.name}</option>`).join('')}</select></label>
+      <p class="lb-sub" id="lb-rule">${b.rule(c.p)}</p>
+      <details${load('tf_lab_more', false) ? ' open' : ''}><summary>Change the settings</summary><div class="lb-set">
+        ${b.p.map(([key, label, , lo, hi, step]) => num('p.' + key, label, c.p[key], lo, hi, step || 1)).join('')}
+        ${num('stop', 'Stop size', c.stop, .3, 10, .1, '× ATR')}${num('target', 'Target', c.target, .3, 20, .1, '× the risk')}
+        ${num('cost', 'Cost per trade', costOf(k), 0, 2, .005, '%')}${num('risk', 'Risk per trade', st.risk, .1, 10, .1, '%')}
+        <label>Trades<span><select data-set="side"><option value="both">Buys and sells</option><option value="buy"${c.side === 'buy' ? ' selected' : ''}>Buys only</option><option value="sell"${c.side === 'sell' ? ' selected' : ''}>Sells only</option></select></span></label>
+        <label class="lb-chk"><input type="checkbox" data-set="trend"${c.trend ? ' checked' : ''}> Only trade with the 200-candle trend</label></div>
+        <p class="lb-note">ATR is how far this market usually moves in one candle. The cost is our estimate of spread and fees, so set it to what your broker charges.</p><button class="lb-btn" id="lb-reset">Reset settings</button></details></section>
+    <div id="lb-out">${load1('Loading past prices')}</div>`;
+  $('lb-bot').onchange = e => { botId = e.target.value; test(); };
+  body.querySelector('details').ontoggle = e => save('tf_lab_more', e.target.open);
+  $('lb-reset').onclick = () => { delete cfgs[botId]; save('tf_lab_cfg', cfgs); const m = load('tf_lab_cost', {}); delete m[k]; save('tf_lab_cost', m); save('tf_lab_setup', {}); test(); };
+  body.querySelectorAll('[data-set]').forEach(el => { el.onchange = () => {
+    const key = el.dataset.set, n = cfg(botId); let v = el.type === 'checkbox' ? el.checked : el.tagName === 'SELECT' ? el.value : +el.value;
+    if (el.type === 'number') { if (el.value === '' || !isFinite(v)) v = +el.defaultValue; v = Math.min(+el.max, Math.max(+el.min, v)); if (key.startsWith('p.') && +el.step === 1) v = Math.round(v); el.value = v; }
+    if (key === 'cost') save('tf_lab_cost', { ...load('tf_lab_cost', {}), [k]: v });
+    else if (key === 'risk') save('tf_lab_setup', { ...setup(), risk: v });
+    else { if (key.startsWith('p.')) n.p[key.slice(2)] = v; else n[key] = v; cfgs[botId] = n; save('tf_lab_cfg', cfgs); $('lb-rule').textContent = b.rule(n.p); }
+    result();
+  }; });
+  result();
+}
+function curveSvg(s) {
+  const w = 340, h = 120, v = s.curve, hi = Math.max(...v), lo = Math.min(...v), sp = hi - lo || 1, X = i => (i / (v.length - 1 || 1) * w).toFixed(1), Y = q => (6 + (hi - q) / sp * (h - 12)).toFixed(1), split = X(s.n - s.nLate);
+  return `<svg class="lb-curve ${s.bal >= START ? 'tf-up' : 'tf-down'}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Account balance from ${money(START)} to ${money(s.bal)}"><rect x="${split}" y="0" width="${(w - split).toFixed(1)}" height="${h}"/><line x1="0" x2="${w}" y1="${Y(START)}" y2="${Y(START)}"/><polyline points="${v.map((q, i) => X(i) + ',' + Y(q)).join(' ')}"/></svg>`;
+}
+async function result() {
+  const id = ++job, k = currentPair, tf = currentTF, b = botById(botId), c = cfg(botId), risk = setup().risk, out = $('lb-out'); stopPlay();
+  if (!fits(b)) { showStage(false); out.innerHTML = fail(`${b.name} needs the 1, 5 or 15 minute chart. Switch above the chart.`); return; }
+  let d; try { d = await series(k, tf, true); } catch { if (id === job) { showStage(false); out.innerHTML = fail(`Past prices for ${esc(nm(k))} did not load. Try again in a minute.`); } return; }
+  if (id !== job) return;
+  const r = run(d, b, c, { cost: costOf(k) }), s = stats(r.trades, d, { start: START, risk }), [title, why, tone] = GRADE[s.grade];
+  last = { d, r, s, k, tf, b };
+  const cell = (l, v, cls = '') => `<div><dt>${l}</dt><dd class="${cls}">${v}</dd></div>`;
+  out.innerHTML = `<section class="lb-res"><p class="lb-sub">${esc(nm(k))}, ${TF[tf][2]} candles, ${year(d.t[0])} to ${year(d.t.at(-1))}</p>
+      <div class="lb-verdict ${tone}"><b>${title}</b><p>${why(s)}</p></div>
+      ${s.n ? `<div class="lb-bal"><strong class="${s.bal >= START ? 'tf-up' : 'tf-down'}">${money(s.bal)}</strong><span>from ${money(START)} pretend money, risking ${risk}% a trade</span></div>${curveSvg(s)}<div class="lb-ends"><span>Start</span><span>Shaded: most recent 30%</span></div>
+      <dl class="lb-stats">${cell('Trades', s.n)}${cell('Won', Math.round(s.win * 100) + '%')}${cell('Average trade', signed(s.avg, 2) + 'R', s.avg > 0 ? 'tf-up' : 'tf-down')}${cell('Average win', signed(s.avgWin, 2) + 'R')}${cell('Average loss', signed(s.avgLoss, 2) + 'R')}${cell('Worst drop', '−' + s.dd.toFixed(0) + '%')}${cell('Losses in a row', s.streak)}${cell('Recent 30%', signed(s.late) + 'R', s.late > 0 ? 'tf-up' : 'tf-down')}${cell('Just holding', signed(s.hold, 0) + '%')}</dl>
+      <p class="lb-note">1R is the amount one trade risks. Trades open on the next candle after a signal, costs are taken out, and if a candle touches both the stop and the target we count the loss.</p>` : ''}
+      <div class="lb-acts">${s.n ? '<button class="lb-btn go" id="lb-play">Watch it trade</button>' : ''}<button class="lb-btn" data-start="${b.id}">Practice live</button></div></section>
+    <section><h3>Compare</h3><div class="lb-acts"><button class="lb-btn" id="lb-vs">All bots on ${esc(nm(k))}</button><button class="lb-btn" id="lb-mk">${b.name} on 14 markets</button></div><div id="lb-cmp"></div></section>
+    ${s.n ? `<section><h3>Last ${Math.min(30, s.n)} trades</h3>${r.trades.slice(-30).reverse().map(t => `<button class="lb-row tr" data-at="${t.i}"><b class="${t.dir > 0 ? 'tf-up' : 'tf-down'}">${t.dir > 0 ? 'Buy' : 'Sell'}</b><span>${when(t.t, tf)}<small>${fmt(t.entry, dec(k))} to ${fmt(t.exit, dec(k))}, ${{ target: 'hit target', stop: 'hit stop', signal: 'signal flipped' }[t.why]}</small></span><em class="${t.r > 0 ? 'tf-up' : 'tf-down'}">${signed(t.r)}R</em></button>`).join('')}</section>` : ''}`;
+  drawStage();
+  if ($('lb-play')) $('lb-play').onclick = play;
+  $('lb-vs').onclick = () => compare('bots'); $('lb-mk').onclick = () => compare('markets');
+  out.querySelectorAll('[data-at]').forEach(x => { x.onclick = () => { stopPlay(); drawStage(+x.dataset.at); if (!wide()) body.scrollTo({ top: 0 }); }; });
+}
+async function compare(kind) {
+  const el = $('lb-cmp'), k = currentPair, tf = currentTF, id = job, rows = [], risk = setup().risk; el.innerHTML = load1(kind === 'bots' ? 'Testing every bot' : 'Testing 14 markets');
+  const one = async (key, b) => { const d = await series(key, tf, true); await new Promise(r => setTimeout(r)); rows.push({ key, b, s: stats(run(d, b, cfg(b.id), { cost: costOf(key) }).trades, d, { start: START, risk }) }); };
+  if (kind === 'bots') await pool(BOTS.filter(b => fits(b)), 1, b => one(k, b)); else await pool(LIST, 3, m => id === job ? one(m, botById(botId)) : Promise.resolve());
+  if (id !== job || !el.isConnected) return;
+  if (!rows.length) { el.innerHTML = fail('Prices did not load. Try again in a minute.'); return; }
+  rows.sort((a, b) => b.s.ret - a.s.ret); const won = rows.filter(r => r.s.ret > 0).length, held = rows.filter(r => r.s.grade === 'held').length;
+  el.innerHTML = `<p class="lb-sub">${won} of ${rows.length} made money. ${held ? held + ' held up in both parts of the test.' : 'None clearly beat luck.'} The more you compare, the more likely the top one just got lucky.</p>` + rows.map(r => `<button class="lb-row cm" data-test="${r.b.id}" data-k="${r.key}" style="--m1:${window.money(r.key)?.[0] || '#4fc3ff'}">${kind === 'bots' ? '' : coins(r.key)}<span><b>${kind === 'bots' ? r.b.name : esc(nm(r.key))}</b><small>${r.s.n} trades, ${Math.round(r.s.win * 100)}% won. ${GRADE[r.s.grade][0]}</small></span><em class="${r.s.ret > 0 ? 'tf-up' : 'tf-down'}">${signed(r.s.ret, 0)}%</em></button>`).join('');
+}
+
+// ─── THE TRADES, DRAWN ON REAL CANDLES ───────────────────────
+let chart = null, candle = null, lines = [], timer = null;
+const css = v => getComputedStyle(document.body).getPropertyValue(v).trim();
+const shift = t => t - new Date().getTimezoneOffset() * 60;
+function showStage(on) { stopPlay(); stage.hidden = !on; document.body.classList.toggle('lab-stage-on', on); }
+function drawStage(at) {
+  if (!last || !last.r.trades.length || !window.LightweightCharts) { showStage(false); return; }
+  (wide() ? $('markup-chart-wrap') : $('lab-slot')).append(stage); showStage(true);
+  const { d, r, k, tf, b } = last, up = css('--up'), down = css('--down');
+  if (chart) { chart.remove(); chart = null; }
+  chart = LightweightCharts.createChart($('lab-chart'), { autoSize: true, layout: { background: { color: 'transparent' }, textColor: css('--soft'), fontFamily: 'Archivo, sans-serif' }, grid: { vertLines: { visible: false }, horzLines: { color: css('--line') + '55' } }, timeScale: { timeVisible: tf !== '1D', borderColor: css('--line'), rightOffset: 4 }, rightPriceScale: { borderColor: css('--line') }, crosshair: { mode: 0 } });
+  candle = chart.addCandlestickSeries({ upColor: up, downColor: down, wickUpColor: up, wickDownColor: down, borderVisible: false, priceFormat: { type: 'price', precision: dec(k), minMove: 10 ** -dec(k) } });
+  candle.setData(d.t.map((_, i) => bar(i))); candle.setMarkers(marks(r.trades)); lines = [];
+  const n = wide() ? 130 : 60, mid = at ?? r.trades.at(-1).i, to = Math.min(d.c.length + 4, mid + Math.round(n * .6));
+  chart.timeScale().setVisibleLogicalRange({ from: to - n, to });
+  if (at != null) levels(r.trades.find(t => t.i === at));
+  $('lab-cap').textContent = `${b.name} on ${nm(k)}: past trades`; $('lab-now').textContent = ''; $('lab-again').textContent = 'Watch it trade';
+}
+const bar = i => { const d = last.d; return { time: tfTime(i), open: d.o[i], high: d.h[i], low: d.l[i], close: d.c[i] }; };
+const tfTime = i => last.tf === '1D' ? last.d.t[i] : shift(last.d.t[i]);
+function marks(trades, upTo = Infinity) {
+  const up = css('--up'), down = css('--down'), out = [];
+  for (const t of trades) {
+    if (t.i > upTo) break;
+    out.push({ time: tfTime(t.i), position: t.dir > 0 ? 'belowBar' : 'aboveBar', shape: t.dir > 0 ? 'arrowUp' : 'arrowDown', color: css('--blue'), text: t.dir > 0 ? 'Buy' : 'Sell' });
+    if (t.xi <= upTo) out.push({ time: tfTime(t.xi), position: t.dir > 0 ? 'aboveBar' : 'belowBar', shape: 'circle', color: t.r > 0 ? up : down, text: signed(t.r) + 'R' });
+  }
+  return out.sort((a, b) => a.time - b.time);
+}
+function levels(t) { lines.forEach(l => candle.removePriceLine(l)); lines = t ? [[t.tp, '--up', 'Target'], [t.entry, '--blue', 'Entry'], [t.sl, '--down', 'Stop']].map(([price, c, title]) => candle.createPriceLine({ price, color: css(c), lineWidth: 1, lineStyle: 2, title })) : []; }
+function stopPlay() { if (timer) { clearInterval(timer); timer = null; const b = $('lab-again'); if (b) b.textContent = 'Watch it trade'; if ($('lb-play')) $('lb-play').textContent = 'Watch it trade'; } }
+// Plays the last 20 trades one candle at a time
+function play() {
+  if (timer) { stopPlay(); return; }
+  drawStage(); if (stage.hidden) return; if (!wide()) body.scrollTo({ top: 0 });
+  const { d, r } = last, set = r.trades.slice(-20), risk = setup().risk; let i = Math.max(1, set[0].i - 40), bal = START, seen = 0;
+  const first = Math.max(0, i - 200); candle.setData(Array.from({ length: i - first }, (_, j) => bar(first + j))); candle.setMarkers([]);
+  chart.timeScale().setVisibleLogicalRange({ from: i - first - (wide() ? 100 : 50), to: i - first + 6 });
+  $('lab-again').textContent = 'Stop'; if ($('lb-play')) $('lb-play').textContent = 'Stop';
+  const end = Math.min(d.c.length, set.at(-1).xi + 6), gap = Math.max(18, Math.min(90, 32000 / (end - i)));
+  timer = setInterval(() => {
+    if (document.hidden) return;
+    // Hurry through quiet stretches where the bot is waiting
+    const hold = set.find(t => t.i <= i && t.xi >= i), jump = hold ? 1 : 3;
+    for (let q = 0; q < jump && i < end; q++, i++) {
+      candle.update(bar(i));
+      const t = set.find(t => t.i === i); if (t) { levels(t); candle.setMarkers(marks(set, i)); q = jump; }
+      const x = set.filter(t => t.xi === i); if (x.length) { x.forEach(t => { bal *= 1 + risk / 100 * t.r; seen++; }); candle.setMarkers(marks(set, i)); if (!set.find(t => t.i <= i && t.xi > i)) levels(null); $('lab-now').innerHTML = `<b class="${bal >= START ? 'tf-up' : 'tf-down'}">${money(bal)}</b> after ${seen} of ${set.length} trades`; }
+    }
+    if (i >= end) stopPlay();
+  }, gap);
+}
+$('lab-again').onclick = play;
+$('lab-live').onclick = () => showStage(false);
+
+// Keep running practice bots fresh while the page is open
+setInterval(() => { if (!document.hidden && !lab.hidden && tab === 'bots' && $('page-chart').classList.contains('active')) practice.forEach(async x => { const now = await catchUp(x).catch(() => null), el = $('run-' + x.id); if (el && now && !el.querySelector('[data-sure]')) el.innerHTML = runCard(practice.find(y => y.id === x.id) || x, now); }); }, 60000);
+// On phones the panel starts right under the timeframe buttons, wherever they end up
+const tfs = document.querySelector('.ct-tfs');
+new ResizeObserver(() => { const b = tfs.getBoundingClientRect().bottom; if (b > 60) lab.style.setProperty('--lab-top', Math.round(b + 6) + 'px'); }).observe(document.querySelector('.ct'));
+let wasWide = wide();
+addEventListener('resize', () => { if (wide() !== wasWide) { wasWide = wide(); if (!stage.hidden) drawStage(); } });
+if ($('page-chart').classList.contains('active')) window.labMarket();

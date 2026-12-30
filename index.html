@@ -4336,6 +4336,7 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
 </style>
 <link rel="stylesheet" href="ui.css"/>
 <link rel="stylesheet" href="app.css"/>
+<link rel="stylesheet" href="lab.css"/>
 <link rel="stylesheet" href="home.css"/>
 </head>
 <body class="tf-app">
@@ -5221,11 +5222,12 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
           <button class="ct-tf" onclick="setTF(this,'1D')">1D</button>
         </div>
         <div class="ct-end">
-          <button class="ct-go" onclick="runAIScan()"><span id="aiScanBtnText">Read this chart</span></button>
+          <div class="ct-lab" role="group" aria-label="Trading tools"><button data-lab="scan" aria-pressed="false">Scan</button><button data-lab="bots" aria-pressed="false">Bots</button><button data-lab="test" aria-pressed="false">Backtest</button></div>
           <details class="ct-tools">
             <summary>Tools</summary>
             <div class="ct-menu">
-              <button id="testerBtn" onclick="openTesterPanel()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Test a strategy with practice money</button>
+              <button onclick="runAIScan();this.closest('details').open=false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l5-6 4 4 9-10"/></svg><span id="aiScanBtnText">Read this chart</span></button>
+              <button id="testerBtn" hidden onclick="openTesterPanel()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Test a strategy with practice money</button>
               <button id="notifyBtn" onclick="openNotifyPanel()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.700 21a2 2 0 01-3.400 0"/></svg>Alerts<span id="notify-on-dot" style="display:none"></span></button>
               <button id="markSetupBtn" onclick="openMarkSetup()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Save this chart with a note</button>
               <button id="soundBtn" onclick="toggleSound()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4zM15.500 8.500a5 5 0 010 7"/></svg>Sound: <span id="sound-label">On</span></button>
@@ -5252,6 +5254,18 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
 
       <!-- AI chart view -->
       <div id="ai-chart-view" style="flex:1;display:flex;flex-direction:column;min-height:0;position:relative">
+      <!-- Scan, Bots and Backtest: see lab.js -->
+      <aside id="lab" aria-label="Scan, bots and backtest" hidden>
+        <button id="lab-x" aria-label="Close panel">×</button>
+        <b id="lab-title"></b>
+        <div id="lab-tabs" class="ct-lab"><button data-lab="scan">Scan</button><button data-lab="bots">Bots</button><button data-lab="test">Backtest</button></div>
+        <div id="lab-slot"></div>
+        <div id="lab-body" tabindex="-1"></div>
+      </aside>
+      <div id="lab-stage" hidden>
+        <div class="lab-bar"><b id="lab-cap"></b><span id="lab-now" aria-live="polite"></span><div><button class="lb-btn go" id="lab-again">Watch it trade</button><button class="lb-btn" id="lab-live">Live chart</button></div></div>
+        <div id="lab-chart"></div>
+      </div>
 
       <!-- ══════════════════════════════════════
            PROP FIRM DEMO ACCOUNT BAR
@@ -8695,6 +8709,7 @@ function chartUnavailable(){ showToast('Live prices did not load. Try again in a
 
 async function loadChart(){
   document.getElementById('ct-coin').innerHTML = coins(currentPair); wear(document.getElementById('page-chart'), currentPair);
+  if(window.labMarket) labMarket();
   stopLive();
   clearInterval(_chartFeedInt); clearInterval(_chartQuoteInt);
   clearTimeout(_reconnectTimer);
@@ -10884,7 +10899,7 @@ async function runAIScan(){
     analysis = analyzeChart(candles);
     if(!analysis){ overlay.style.display='none'; if(btn) btn.textContent='Read this chart'; return; }
     for(let i=0;i<steps.length;i++){
-      await new Promise(r=>setTimeout(r,500));
+      await new Promise(r=>setTimeout(r,60));
       if(statusText) statusText.textContent=steps[i].label.toUpperCase()+'...';
       bar.style.width=steps[i].pct+'%';
       stepsList.children[i].style.color='var(--neon)';
@@ -15734,5 +15749,6 @@ document.addEventListener('click', e=>{
 bsgInit();
 </script>
 <script type="module" src="home.js"></script>
+<script type="module" src="lab.js"></script>
 </body>
 </html>
