@@ -100,9 +100,14 @@ async function tryYahoo(host, symbol, interval, range) {
     const out = { symbol: r.meta?.symbol, price: r.meta?.regularMarketPrice, t: [], o: [], h: [], l: [], c: [] };
     const ts = r.timestamp || [];
     for (let i = 0; i < ts.length; i++) {
-      if (q.close[i] == null || q.open[i] == null) continue;
-      out.t.push(ts[i]); out.o.push(q.open[i]); out.h.push(q.high[i]);
-      out.l.push(q.low[i]); out.c.push(q.close[i]);
+      const c = q.close[i];
+      if (!(c > 0) || q.open[i] == null) continue;
+      // Yahoo sometimes sends the newest candle with a zero open, high and low.
+      // Taken at face value that is a crash to nothing, so fall back to the close.
+      const o = q.open[i] > 0 ? q.open[i] : c;
+      out.t.push(ts[i]); out.o.push(o); out.c.push(c);
+      out.h.push(Math.max(q.high[i] > 0 ? q.high[i] : c, o, c));
+      out.l.push(Math.min(q.low[i] > 0 ? q.low[i] : c, o, c));
     }
     if (out.c.length < 10) return { note: 'thin (' + out.c.length + ' bars)' };
     return { data: out, note: 'ok' };

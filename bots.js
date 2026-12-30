@@ -7,6 +7,7 @@
 //   • A signal is read on a finished candle. The trade opens at the NEXT candle's open.
 //   • If one candle touches both the stop and the target, the stop is counted.
 //   • If price gaps past the stop, the exit is the worse opening price.
+//   • A trailing stop only moves after a candle closes, so it never uses a price early.
 //   • The cost (spread and fees) comes off every trade.
 import { rateTF } from './engine.js';
 
@@ -98,7 +99,22 @@ export const BOTS = [
     sig: (d, p) => { let was = 0; return d.c.map((_, i) => { if (i < 130) return 0; const a = i - 129, b = i + 1, r = rateTF({ h: d.h.slice(a, b), l: d.l.slice(a, b), c: d.c.slice(a, b) }), v = r ? r.score : 0, now = v >= p.edge ? 1 : v <= -p.edge ? -1 : 0, s = now && now !== was ? now : 0; was = now; return s; }); } },
 ];
 export const botById = id => BOTS.find(b => b.id === id);
-export const defaults = bot => ({ p: Object.fromEntries(bot.p.map(x => [x[0], x[2]])), stop: bot.stop, target: bot.target, trend: false, side: 'both' });
+// ─── UPGRADED VERSIONS ───────────────────────────────────────
+// Same entry method, better exits and filters, for daily candles on four markets.
+// Each is the top scorer of about 500 versions on prices BEFORE 2019, then checked
+// once on 2019 to 2026 (tools/tune-bots.mjs). seen: that later check. rnd: the
+// average for random entries with the same exits, i.e. what the rising market gave away.
+export const UP_MARKETS = ['XAUUSD', 'BTCUSD', 'SPX500', 'NAS100'];
+export const UPGRADES = {
+  trend: { cfg: { p: { fast: 9, slow: 21 }, trend: true, side: 'both', stop: 4, target: 0, trail: true, hold: 0 }, seen: { n: 103, avg: .40, good: 7, years: 8, rnd: .29 } },
+  retest: { cfg: { p: { swing: 3, wait: 20 }, trend: false, side: 'buy', stop: 1.5, target: 4, trail: false, hold: 0 }, seen: { n: 145, avg: .64, good: 7, years: 8, rnd: .47 } },
+  momentum: { cfg: { p: { fast: 24, slow: 52, smooth: 18 }, trend: true, side: 'both', stop: 2.5, target: 4, trail: false, hold: 0 }, seen: { n: 88, avg: .73, good: 7, years: 8, rnd: .52 } },
+  score: { cfg: { p: { edge: .9 }, trend: false, side: 'buy', stop: 4, target: 0, trail: false, hold: 10 }, seen: { n: 186, avg: .13, good: 7, years: 8, rnd: .09 } },
+};
+// Tried the same way, but the best version did no better than random entries later on
+export const NO_UPGRADE = ['breakout', 'bounce', 'bands'];
+export const upgraded = (bot, k, tf) => tf === '1D' && UP_MARKETS.includes(k) ? UPGRADES[bot.id] : undefined;
+export const defaults = (bot, k, tf) => { const u = upgraded(bot, k, tf); return u ? { ...u.cfg, p: { ...u.cfg.p } } : { p: Object.fromEntries(bot.p.map(x => [x[0], x[2]])), stop: bot.stop, target: bot.target, trail: false, hold: 0, trend: false, side: 'both' }; };
 
 /** The bot's signals after the shared filters: trend only, buys only, sells only. */
 export function signals(d, bot, cfg) {
@@ -109,8 +125,8 @@ export function signals(d, bot, cfg) {
 }
 
 /** Trade every signal. cost is a percent of price per round trip. from: ignore signals before this time. */
-export function run(d, bot, cfg, { cost = 0, from = 0 } = {}) {
-  const s = signals(d, bot, cfg), a = atrA(d), trades = []; let pos = null;
+export function run(d, bot, cfg, { cost = 0, from = 0, sig: ready, atr } = {}) {
+  const s = ready || signals(d, bot, cfg), a = atr || atrA(d), trades = []; let pos = null;
   const close = (i, price, why, next) => {
     const r = (pos.dir * (price - pos.entry) - pos.entry * cost / 100) / pos.dist;
     trades.push({ ...pos, exit: price, xi: i, xt: d.t[i], why, r, next }); pos = null;
@@ -118,14 +134,16 @@ export function run(d, bot, cfg, { cost = 0, from = 0 } = {}) {
   for (let i = 1; i < d.c.length; i++) {
     const sig = d.t[i - 1] >= from ? s[i - 1] : 0;
     if (pos && sig === -pos.dir) close(i, d.o[i], 'signal', d.t[i - 1]);
+    if (pos && cfg.hold && i - pos.i >= cfg.hold) close(i, d.o[i], 'time', d.t[i - 1]);
     if (!pos && sig && a[i - 1] > 0) {
       const entry = d.o[i], dist = a[i - 1] * cfg.stop;
-      pos = { dir: sig, i, t: d.t[i], entry, dist, sl: entry - sig * dist, tp: entry + sig * dist * cfg.target };
+      pos = { dir: sig, i, t: d.t[i], entry, dist, sl: entry - sig * dist, tp: cfg.target ? entry + sig * dist * cfg.target : null };
     }
     if (!pos) continue;
     const L = pos.dir > 0;
     if (L ? d.l[i] <= pos.sl : d.h[i] >= pos.sl) close(i, L ? Math.min(pos.sl, d.o[i]) : Math.max(pos.sl, d.o[i]), 'stop', d.t[i]);
-    else if (L ? d.h[i] >= pos.tp : d.l[i] <= pos.tp) close(i, pos.tp, 'target', d.t[i]);
+    else if (pos.tp != null && (L ? d.h[i] >= pos.tp : d.l[i] <= pos.tp)) close(i, pos.tp, 'target', d.t[i]);
+    else if (cfg.trail) pos.sl = L ? Math.max(pos.sl, d.c[i] - pos.dist) : Math.min(pos.sl, d.c[i] + pos.dist);
   }
   if (pos) pos.r = (pos.dir * (d.c.at(-1) - pos.entry) - pos.entry * cost / 100) / pos.dist;
   return { trades, open: pos };

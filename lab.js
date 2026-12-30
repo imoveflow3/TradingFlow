@@ -1,7 +1,7 @@
 // The panel beside the chart: Scan, Bots and Backtest.
 // Scores come from engine.js (same as the scanner page), bots from bots.js.
 import { TFS, aggregate, rateTF, compositeOf, verdictOf, buildPlan } from './engine.js';
-import { BOTS, botById, defaults, signals, run, stats, rollup } from './bots.js';
+import { BOTS, botById, defaults, upgraded, UPGRADES, UP_MARKETS, NO_UPGRADE, signals, run, stats, rollup } from './bots.js';
 import { esc, fmt, pct, dirClass } from './viz.js';
 
 const $ = id => document.getElementById(id), lab = $('lab'), body = $('lab-body'), stage = $('lab-stage');
@@ -34,7 +34,9 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } };
 let tab = 'scan', botId = 'trend', job = 0, last = null;
 const cfgs = load('tf_lab_cfg', {});
-const cfg = id => { const d = defaults(botById(id)), c = cfgs[id] || {}; return { ...d, ...c, p: { ...d.p, ...c.p } }; };
+// The upgraded daily version keeps its own saved settings
+const slot = (id, k = currentPair, tf = currentTF) => id + (upgraded(botById(id), k, tf) ? ':up' : '');
+const cfg = (id, k = currentPair, tf = currentTF) => { const d = defaults(botById(id), k, tf), c = cfgs[slot(id, k, tf)] || {}; return { ...d, ...c, p: { ...d.p, ...c.p } }; };
 const setup = () => ({ risk: 1, ...load('tf_lab_setup', {}) });
 const costOf = k => load('tf_lab_cost', {})[k] ?? cost0(k);
 let practice = load('tf_practice_bots', []);
@@ -95,11 +97,11 @@ function advice(r) {
     confirm: `Wait. Price is on the wrong side of its 1-hour average (${f(p.e20)}).` }[p.entryMode];
 }
 async function freshSignals(k, tf) {
-  const d = await series(k, tf), secs = TF[tf][1], n = d.c.length, out = [];
+  const d = await series(k, tf, tf === '1D'), secs = TF[tf][1], n = d.c.length, out = [];
   // Skip the candle still forming: its signal can vanish before it closes
   const end = d.t[n - 1] + secs > Date.now() / 1000 ? n - 1 : n;
   if (Date.now() / 1000 - d.t[n - 1] > secs * 3 + 1800) return out; // market is closed
-  for (const b of BOTS) { if (b.max && secs > b.max) continue; const s = signals(d, b, cfg(b.id)); for (let i = end - 1; i >= Math.max(0, end - 3); i--) if (s[i]) { out.push({ k, b, dir: s[i], ago: end - 1 - i }); break; } }
+  for (const b of BOTS) { if (b.max && secs > b.max) continue; const s = signals(d, b, cfg(b.id, k, tf)); for (let i = end - 1; i >= Math.max(0, end - 3); i--) if (s[i]) { out.push({ k, b, dir: s[i], ago: end - 1 - i }); break; } }
   return out;
 }
 async function scan() {
@@ -150,7 +152,8 @@ function startPractice(id) {
 }
 async function catchUp(x) {
   // Replays every candle since the last look, so nothing is missed while the page was closed
-  let d = await series(x.k, x.tf); if (d.t[60] > x.from) d = await series(x.k, x.tf, true);
+  // Daily bots and the 200-candle trend need a long run-up to match the backtest
+  let d = await series(x.k, x.tf, x.tf === '1D' || x.cfg.trend); if (d.t[60] > x.from) d = await series(x.k, x.tf, true);
   const r = run(d, botById(x.bot), x.cfg, { cost: x.cost, from: x.from }), cur = practice.find(y => y.id === x.id); if (!cur) return null;
   if (r.trades.length) { cur.done.push(...r.trades.filter(t => !cur.done.some(o => o.t === t.t)).map(({ t, xt, dir, entry, exit, r, why }) => ({ t, xt, dir, entry, exit, r, why }))); cur.from = r.trades.at(-1).next; save('tf_practice_bots', practice); }
   return { open: r.open, price: d.c.at(-1) };
@@ -159,20 +162,20 @@ async function bots() {
   const id = ++job, k = currentPair, tf = currentTF;
   body.innerHTML = `${practice.length ? `<section><h3>Your practice bots</h3><p class="lb-sub">Pretend money, real prices. They catch up on every trade they missed each time you open this.</p>${practice.map(x => `<article class="lb-run" id="run-${x.id}" style="--m1:${(window.money(x.k) || ['#4fc3ff'])[0]}">${runCard(x)}</article>`).join('')}</section>` : ''}
     <section><h3>Pick a bot</h3><p class="lb-sub">Each follows one fixed rule. Test it on past prices before you let it practice on ${esc(nm(k))}.</p>
-    ${BOTS.map(b => `<article class="lb-bot"><span class="lb-draw">${setupSvg(b.draw)}</span><div><h4>${b.name}</h4><p>${b.rule(cfg(b.id).p)}</p><div class="lb-acts">${fits(b) ? `<button class="lb-btn go" data-test="${b.id}">Backtest</button><button class="lb-btn" data-start="${b.id}">Practice</button>` : `<small>Needs the 1, 5 or 15 minute chart.</small>`}</div></div></article>`).join('')}</section>`;
+    ${BOTS.map(b => `<article class="lb-bot"><span class="lb-draw">${setupSvg(b.draw)}</span><div><h4>${b.name}${UPGRADES[b.id] ? '<span class="lb-up">Upgraded</span>' : ''}</h4><p>${b.rule(cfg(b.id).p)}</p><div class="lb-acts">${fits(b) ? `<button class="lb-btn go" data-test="${b.id}">Backtest</button><button class="lb-btn" data-start="${b.id}">Practice</button>` : `<small>Needs the 1, 5 or 15 minute chart.</small>`}</div></div></article>`).join('')}</section>`;
   await pool(practice, 3, async x => { const now = await catchUp(x).catch(() => null), el = $('run-' + x.id); if (id === job && el) el.innerHTML = runCard(practice.find(y => y.id === x.id) || x, now || 'err'); });
 }
 function runCard(x, now) {
   let bal = START; x.done.forEach(t => { bal *= 1 + x.risk / 100 * t.r; });
   const o = now && now.open, eq = o ? bal * (1 + x.risk / 100 * o.r) : bal, w = x.done.filter(t => t.r > 0).length, f = v => fmt(v, dec(x.k));
   return `<div class="lb-top">${coins(x.k)}<div><b>${botById(x.bot).name}</b><small>${esc(nm(x.k))}, ${TF[x.tf][2]}, since ${when(x.at)}</small></div><strong class="${eq > START + .5 ? 'tf-up' : eq < START - .5 ? 'tf-down' : ''}">${money(eq)}</strong></div>
-    <p class="lb-state">${!now ? 'Catching up…' : now === 'err' ? 'Prices did not load. It will catch up next time.' : o ? `In a ${o.dir > 0 ? 'buy' : 'sell'} from ${f(o.entry)}, now ${signed(o.r)}R. Target ${f(o.tp)}, stop ${f(o.sl)}.` : 'Waiting for its next signal.'} ${x.done.length ? `${x.done.length} finished, ${w} won.` : ''}</p>
+    <p class="lb-state">${!now ? 'Catching up…' : now === 'err' ? 'Prices did not load. It will catch up next time.' : o ? `In a ${o.dir > 0 ? 'buy' : 'sell'} from ${f(o.entry)}, now ${signed(o.r)}R. ${o.tp == null ? '' : `Target ${f(o.tp)}. `}Stop ${f(o.sl)}.` : 'Waiting for its next signal.'} ${x.done.length ? `${x.done.length} finished, ${w} won.` : ''}</p>
     <div class="lb-acts"><button class="lb-btn" data-test="${x.bot}" data-k="${x.k}" data-tf="${x.tf}">Backtest</button><button class="lb-btn" data-stop="${x.id}">Stop</button></div>`;
 }
 
 // ─── BACKTEST ────────────────────────────────────────────────
 const GRADE = {
-  few: ['Not enough trades to judge', s => `Only ${s.n} trade${s.n === 1 ? '' : 's'}. Under 30 is mostly luck. Try a shorter timeframe.`, ''],
+  few: ['Not enough trades to judge', s => `Only ${s.n} trade${s.n === 1 ? '' : 's'}. Under 30 is mostly luck.`, ''],
   lost: ['This lost money', () => 'Do not trade it like this. Change the settings, or try another bot or market.', 'down'],
   faded: ['It stopped working', () => 'It made money at first, then lost in the most recent 30% of the test. That is a common sign of luck.', 'down'],
   maybe: ['Made money, but it could be luck', () => 'The profit is small next to how much the results swing. Let it practice before you trust it.', 'amber'],
@@ -182,27 +185,35 @@ function test() {
   const b = botById(botId), c = cfg(botId), st = setup(), k = currentPair;
   const num = (key, label, v, lo, hi, step, unit = '') => `<label>${label}<span><input type="number" inputmode="decimal" data-set="${key}" value="${v}" min="${lo}" max="${hi}" step="${step}">${unit}</span></label>`;
   body.innerHTML = `<section class="lb-pick"><label class="lb-sel">Bot<select id="lb-bot">${BOTS.map(x => `<option value="${x.id}"${x.id === botId ? ' selected' : ''}${fits(x) ? '' : ' disabled'}>${x.name}</option>`).join('')}</select></label>
-      <p class="lb-sub" id="lb-rule">${b.rule(c.p)}</p>
+      <p class="lb-sub" id="lb-rule">${b.rule(c.p)}</p>${upNote(b)}
       <details${load('tf_lab_more', false) ? ' open' : ''}><summary>Change the settings</summary><div class="lb-set">
         ${b.p.map(([key, label, , lo, hi, step]) => num('p.' + key, label, c.p[key], lo, hi, step || 1)).join('')}
-        ${num('stop', 'Stop size', c.stop, .3, 10, .1, '× ATR')}${num('target', 'Target', c.target, .3, 20, .1, '× the risk')}
+        ${num('stop', 'Stop size', c.stop, .3, 10, .1, '× ATR')}${num('target', 'Target (0 is none)', c.target, 0, 20, .1, '× the risk')}${num('hold', 'Close after (0 is never)', c.hold, 0, 500, 1, 'candles')}
         ${num('cost', 'Cost per trade', costOf(k), 0, 2, .005, '%')}${num('risk', 'Risk per trade', st.risk, .1, 10, .1, '%')}
         <label>Trades<span><select data-set="side"><option value="both">Buys and sells</option><option value="buy"${c.side === 'buy' ? ' selected' : ''}>Buys only</option><option value="sell"${c.side === 'sell' ? ' selected' : ''}>Sells only</option></select></span></label>
+        <label class="lb-chk"><input type="checkbox" data-set="trail"${c.trail ? ' checked' : ''}> Move the stop along behind price</label>
         <label class="lb-chk"><input type="checkbox" data-set="trend"${c.trend ? ' checked' : ''}> Only trade with the 200-candle trend</label></div>
         <p class="lb-note">ATR is how far this market usually moves in one candle. The cost is our estimate of spread and fees, so set it to what your broker charges.</p><button class="lb-btn" id="lb-reset">Reset settings</button></details></section>
     <div id="lb-out">${load1('Loading past prices')}</div>`;
   $('lb-bot').onchange = e => { botId = e.target.value; test(); };
   body.querySelector('details').ontoggle = e => save('tf_lab_more', e.target.open);
-  $('lb-reset').onclick = () => { delete cfgs[botId]; save('tf_lab_cfg', cfgs); const m = load('tf_lab_cost', {}); delete m[k]; save('tf_lab_cost', m); save('tf_lab_setup', {}); test(); };
+  $('lb-reset').onclick = () => { delete cfgs[slot(botId)]; save('tf_lab_cfg', cfgs); const m = load('tf_lab_cost', {}); delete m[k]; save('tf_lab_cost', m); save('tf_lab_setup', {}); test(); };
   body.querySelectorAll('[data-set]').forEach(el => { el.onchange = () => {
     const key = el.dataset.set, n = cfg(botId); let v = el.type === 'checkbox' ? el.checked : el.tagName === 'SELECT' ? el.value : +el.value;
-    if (el.type === 'number') { if (el.value === '' || !isFinite(v)) v = +el.defaultValue; v = Math.min(+el.max, Math.max(+el.min, v)); if (key.startsWith('p.') && +el.step === 1) v = Math.round(v); el.value = v; }
+    if (el.type === 'number') { if (el.value === '' || !isFinite(v)) v = +el.defaultValue; v = Math.min(+el.max, Math.max(+el.min, v)); if (+el.step === 1) v = Math.round(v); el.value = v; }
     if (key === 'cost') save('tf_lab_cost', { ...load('tf_lab_cost', {}), [k]: v });
     else if (key === 'risk') save('tf_lab_setup', { ...setup(), risk: v });
-    else { if (key.startsWith('p.')) n.p[key.slice(2)] = v; else n[key] = v; cfgs[botId] = n; save('tf_lab_cfg', cfgs); $('lb-rule').textContent = b.rule(n.p); }
+    else { if (key.startsWith('p.')) n.p[key.slice(2)] = v; else n[key] = v; cfgs[slot(botId)] = n; save('tf_lab_cfg', cfgs); $('lb-rule').textContent = b.rule(n.p); }
     result();
   }; });
   result();
+}
+function upNote(b) {
+  const u = upgraded(b, currentPair, currentTF);
+  if (u) { const s = u.seen; return `<div class="lb-upbox"><b>Upgraded version</b><p>${u.cfg.side === 'buy' ? 'It only takes buys. ' : ''}We tuned it on prices before 2019, then checked it on 2019 to 2026, which it had never seen. On gold, Bitcoin, S&P 500 and Nasdaq together it made ${signed(s.avg, 2)}R a trade over ${s.n} trades, and ${s.good} of ${s.years} years made money.</p><p>Random entries with the same exits made ${signed(s.rnd, 2)}R, so most of that came from these markets rising. If they stop rising, expect it to struggle. Overnight fees are not included.</p></div>`; }
+  if (UPGRADES[b.id]) return `<div class="lb-upbox"><b>There is an upgraded version</b><p>It only held up on daily candles, on these four markets. Everywhere else this is the basic rule.</p><div class="lb-acts">${UP_MARKETS.map(k => `<button class="lb-btn" data-test="${b.id}" data-k="${k}" data-tf="1D">${esc(nm(k))}</button>`).join('')}</div></div>`;
+  if (NO_UPGRADE.includes(b.id)) return `<div class="lb-upbox"><p>We tried hundreds of versions of this one. On years it had not seen, the best did no better than random entries, so it stays basic. Use it to learn, not to trade.</p></div>`;
+  return `<div class="lb-upbox"><p>This one only has about 60 days of prices to test on. That is too little to tune it honestly.</p></div>`;
 }
 function curveSvg(s) {
   const w = 340, h = 120, v = s.curve, hi = Math.max(...v), lo = Math.min(...v), sp = hi - lo || 1, X = i => (i / (v.length - 1 || 1) * w).toFixed(1), Y = q => (6 + (hi - q) / sp * (h - 12)).toFixed(1), split = X(s.n - s.nLate);
@@ -223,7 +234,7 @@ async function result() {
       <p class="lb-note">1R is the amount one trade risks. Trades open on the next candle after a signal, costs are taken out, and if a candle touches both the stop and the target we count the loss.</p>` : ''}
       <div class="lb-acts">${s.n ? '<button class="lb-btn go" id="lb-play">Watch it trade</button>' : ''}<button class="lb-btn" data-start="${b.id}">Practice live</button></div></section>
     <section><h3>Compare</h3><div class="lb-acts"><button class="lb-btn" id="lb-vs">All bots on ${esc(nm(k))}</button><button class="lb-btn" id="lb-mk">${b.name} on 14 markets</button></div><div id="lb-cmp"></div></section>
-    ${s.n ? `<section><h3>Last ${Math.min(30, s.n)} trades</h3>${r.trades.slice(-30).reverse().map(t => `<button class="lb-row tr" data-at="${t.i}"><b class="${t.dir > 0 ? 'tf-up' : 'tf-down'}">${t.dir > 0 ? 'Buy' : 'Sell'}</b><span>${when(t.t, tf)}<small>${fmt(t.entry, dec(k))} to ${fmt(t.exit, dec(k))}, ${{ target: 'hit target', stop: 'hit stop', signal: 'signal flipped' }[t.why]}</small></span><em class="${t.r > 0 ? 'tf-up' : 'tf-down'}">${signed(t.r)}R</em></button>`).join('')}</section>` : ''}`;
+    ${s.n ? `<section><h3>Last ${Math.min(30, s.n)} trades</h3>${r.trades.slice(-30).reverse().map(t => `<button class="lb-row tr" data-at="${t.i}"><b class="${t.dir > 0 ? 'tf-up' : 'tf-down'}">${t.dir > 0 ? 'Buy' : 'Sell'}</b><span>${when(t.t, tf)}<small>${fmt(t.entry, dec(k))} to ${fmt(t.exit, dec(k))}, ${t.why === 'stop' && t.r > 0 ? 'trailing stop' : { target: 'hit target', stop: 'hit stop', signal: 'signal flipped', time: 'time was up' }[t.why]}</small></span><em class="${t.r > 0 ? 'tf-up' : 'tf-down'}">${signed(t.r)}R</em></button>`).join('')}</section>` : ''}`;
   drawStage();
   if ($('lb-play')) $('lb-play').onclick = play;
   $('lb-vs').onclick = () => compare('bots'); $('lb-mk').onclick = () => compare('markets');
@@ -231,7 +242,7 @@ async function result() {
 }
 async function compare(kind) {
   const el = $('lb-cmp'), k = currentPair, tf = currentTF, id = job, rows = [], risk = setup().risk; el.innerHTML = load1(kind === 'bots' ? 'Testing every bot' : 'Testing 14 markets');
-  const one = async (key, b) => { const d = await series(key, tf, true); await new Promise(r => setTimeout(r)); rows.push({ key, b, s: stats(run(d, b, cfg(b.id), { cost: costOf(key) }).trades, d, { start: START, risk }) }); };
+  const one = async (key, b) => { const d = await series(key, tf, true); await new Promise(r => setTimeout(r)); rows.push({ key, b, s: stats(run(d, b, cfg(b.id, key, tf), { cost: costOf(key) }).trades, d, { start: START, risk }) }); };
   if (kind === 'bots') await pool(BOTS.filter(b => fits(b)), 1, b => one(k, b)); else await pool(LIST, 3, m => id === job ? one(m, botById(botId)) : Promise.resolve());
   if (id !== job || !el.isConnected) return;
   if (!rows.length) { el.innerHTML = fail('Prices did not load. Try again in a minute.'); return; }
@@ -268,7 +279,7 @@ function marks(trades, upTo = Infinity) {
   }
   return out.sort((a, b) => a.time - b.time);
 }
-function levels(t) { lines.forEach(l => candle.removePriceLine(l)); lines = t ? [[t.tp, '--up', 'Target'], [t.entry, '--blue', 'Entry'], [t.sl, '--down', 'Stop']].map(([price, c, title]) => candle.createPriceLine({ price, color: css(c), lineWidth: 1, lineStyle: 2, title })) : []; }
+function levels(t) { lines.forEach(l => candle.removePriceLine(l)); lines = t ? [[t.tp, '--up', 'Target'], [t.entry, '--blue', 'Entry'], [t.entry - t.dir * t.dist, '--down', 'Stop']].filter(x => x[0] != null).map(([price, c, title]) => candle.createPriceLine({ price, color: css(c), lineWidth: 1, lineStyle: 2, title })) : []; }
 function stopPlay() { if (timer) { clearInterval(timer); timer = null; const b = $('lab-again'); if (b) b.textContent = 'Watch it trade'; if ($('lb-play')) $('lb-play').textContent = 'Watch it trade'; } }
 // Plays the last 20 trades one candle at a time
 function play() {

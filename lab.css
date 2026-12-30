@@ -99,3 +99,7 @@ body.light .lb-btn.go{color:#fff}
   #lab-live{display:none}
   .ct .ct-lab{flex:1}.ct .ct-lab button{flex:1;min-height:40px;padding:0 6px}
 }
+/* Upgraded bots */
+.lb-up{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:6px;background:color-mix(in srgb,var(--up) 18%,transparent);color:var(--up);font-size:13px;font-weight:650;vertical-align:1px}
+.lb-upbox{margin:4px 0 10px;padding:12px 14px;border-radius:11px;background:var(--panel2);font-size:14.5px;line-height:1.5}
+.lb-upbox b{font-size:16px}.lb-upbox p+p,.lb-upbox b+p{margin-top:5px}
