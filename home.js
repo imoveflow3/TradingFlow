@@ -91,6 +91,7 @@ async function prices() {
   try {
     Object.assign(quotes, (await get('/api/quotes?symbols=' + encodeURIComponent(MARKETS.map(m => m.sym).join(',')))).quotes);
     MARKETS.forEach(paint);
+    rangeLabels();
     $('u-tick').innerHTML = ['BTCUSD', 'XAUUSD', 'SPX500', 'NAS100', 'EURUSD', 'USDJPY'].map(k => { const m = MARKETS.find(x => x.key === k), q = quotes[m.sym]; return q ? `<a href="./#chart=${k}"><span>${esc(m.name)}</span><b>${fmt(q.price, m.dec)}</b><em class="${dirClass(q.changePct)}">${pct(q.changePct)}</em></a>` : ''; }).join('');
   } catch { /* the lean still shows without today's change */ }
 }
@@ -148,11 +149,34 @@ async function test() {
 }
 
 document.querySelectorAll('[data-draw]').forEach(e => { e.innerHTML = window.setupSvg(e.dataset.draw); });
-const setCity = startScene($('u-scene'));
-async function skyline() {
-  try { const d = await get('/api/candles?symbol=BTC-USD&interval=60m'); setCity(d); $('u-cap').textContent = 'This skyline is real: each tower is an hour of Bitcoin. Blue rose, pink fell.'; } catch { /* the city simply stays dark */ }
+
+// The mountains, far to near: six months of daily closes for six markets
+const RANGES = ['NAS100', 'SPX500', 'XAUUSD', 'EURUSD', 'GBPUSD', 'BTCUSD'].map(k => MARKETS.find(m => m.key === k));
+const plain = { EURUSD: 'Euro', GBPUSD: 'Pound' };
+$('s-mks').innerHTML = [...RANGES].reverse().map(m => `<div class="s-mk" data-k="${m.key}"><h2>${esc(plain[m.key] || m.short)}</h2><p></p></div>`).join('');
+const setRanges = startScene($('s-track'), $('u-dawn'));
+function rangeLabels() {
+  for (const m of RANGES) {
+    const q = quotes[m.sym], el = document.querySelector(`.s-mk[data-k="${m.key}"] p`);
+    if (q) el.innerHTML = `<b>${fmt(q.price, m.dec)}</b><em class="${dirClass(q.changePct)}">${pct(q.changePct)} today</em>`;
+  }
+  const q = quotes['^NDX'];
+  if (q) $('s-fin').textContent = `This is the Nasdaq over the last six months, now at ${fmt(q.price, 2)}.`;
 }
-skyline(); buildWall(); prices(); wall(); stocks(); calendar(); test();
+async function ranges() {
+  const from = Date.now() / 1000 - 183 * 86400;
+  const rows = await Promise.all(RANGES.map(async m => {
+    try {
+      const d = await get(`/api/candles?symbol=${encodeURIComponent(m.sym)}&interval=1d`), c = d.c.filter((v, i) => v && d.t[i] > from), lo = Math.min(...c), hi = Math.max(...c);
+      return c.length > 20 ? { v: c.map(v => (v - lo) / (hi - lo || 1)), lo, hi, fmt: v => fmt(v, m.dec) } : null;
+    } catch { return null; }
+  }));
+  // The flight names each range, so it only runs when all six are real
+  if (rows.every(Boolean)) { setRanges(rows); $('s-cap').textContent = 'Every mountain is a real price chart from the last six months.'; }
+  else { $('s-track').classList.add('flat'); $('u-dawn').hidden = true; }
+}
+$('s-skip').onclick = () => $('u-deck').scrollIntoView({ behavior: 'auto', block: 'start' });
+ranges(); buildWall(); prices(); wall(); stocks(); calendar(); test();
 const live = () => !document.hidden && $('page-home').classList.contains('active');
 setInterval(() => { if (live()) prices(); countdown(); }, 60000);
-setInterval(() => { if (live()) { wall(); skyline(); } }, 300000);
+setInterval(() => { if (live()) wall(); }, 300000);
