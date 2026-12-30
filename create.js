@@ -18,7 +18,7 @@ let S = load(), busy = '';
 const keep = () => { try { localStorage.setItem('tf_create', JSON.stringify(S)); } catch { /* full or private window */ } };
 
 /** Load a saved bot for editing, or start clean. */
-export function edit(rec) { S = rec ? { ...blank(), id: rec.id, text: rec.text || '', pics: rec.pics || [], spec: clean(rec.spec) } : blank(); busy = ''; keep(); }
+export function edit(rec) { S = rec ? { ...blank(), id: rec.id, link: { from: rec.from, shared: rec.shared }, text: rec.text || '', pics: rec.pics || [], spec: clean(rec.spec) } : blank(); busy = ''; keep(); }
 
 function shrink(file, size, q) {
   return new Promise((ok, no) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => { const k = Math.min(1, size / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', q)); }; im.onerror = () => { URL.revokeObjectURL(u); no(); }; im.src = u; });
@@ -99,7 +99,7 @@ export function mount(el, ctx) {
   }; });
   el.querySelectorAll('[data-del]').forEach(b => { b.onclick = () => set(s => { const [l, i] = b.dataset.del.split('.'); s[l].splice(+i, 1); }); });
   el.querySelectorAll('[data-add]').forEach(b => { b.onchange = () => b.value && set(s => s[b.dataset.add].push({ t: b.value })); });
-  const store = () => { S.id = S.id || 'my-' + Date.now().toString(36); keep(); ctx.save({ id: S.id, spec: S.spec, text: S.text, pics: S.pics }); return S.id; };
+  const store = () => { S.id = S.id || 'my-' + Date.now().toString(36); keep(); ctx.save({ ...S.link, id: S.id, spec: S.spec, text: S.text, pics: S.pics }); return S.id; };
   $('#cr-test').onclick = () => ctx.test(store()); $('#cr-prac').onclick = () => ctx.practice(store());
   $('#cr-new').onclick = () => { edit(null); redraw(); el.scrollTop = 0; };
   count();

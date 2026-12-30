@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<title>Community bots | TradingFlow</title>
+<meta name="description" content="Find trading bots other people made, see how each one did on real past prices, and share your own. Pretend money only."/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet"/>
+<style>*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}</style>
+<link rel="stylesheet" href="lab.css"/>
+<link rel="stylesheet" href="community.css"/>
+<link rel="stylesheet" href="ui.css"/>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+</head>
+<body>
+<header class="tf-head" id="tf-head"><div id="tf-head-end"><a class="tf-btn small" id="cm-join" href="./?next=community" hidden>Sign up</a></div></header>
+<script src="ui.js"></script>
+
+<main>
+  <section class="cm-hero" id="cm-hero">
+    <canvas id="cm-glit" aria-hidden="true"></canvas>
+    <h1 class="tf-h1">Find a bot that trades like you</h1>
+    <p>Bots people made and shared. Each one is tested on real past prices, right here, before you try it.</p>
+    <form class="cm-search" id="cm-search" role="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5L16 16"/></svg>
+      <input type="search" id="cm-q" maxlength="60" aria-label="Search bots" placeholder="Search bots, creators or RSI" autocomplete="off" enterkeyhint="search"/>
+    </form>
+  </section>
+
+  <div class="tf-wrap cm-wrap">
+    <div class="cm-bar">
+      <div class="cm-tabs" role="tablist" aria-label="Which bots">
+        <button role="tab" id="t-all" aria-controls="cm-body" data-view="all">Explore</button>
+        <button role="tab" id="t-mine" aria-controls="cm-body" data-view="mine">Your bots</button>
+      </div>
+      <button class="tf-btn small" id="cm-share">Share a bot</button>
+    </div>
+    <p class="cm-off" id="cm-off" hidden></p>
+    <div id="cm-body" role="tabpanel"></div>
+    <section class="cm-help">
+      <h2 class="tf-h2">How it works</h2>
+      <div>
+        <p><b>Try before you trust.</b> “Use this bot” opens it on your chart, where you can backtest it or let it practice with pretend money.</p>
+        <p><b>Results are worked out live.</b> Nobody can type in their own win rate. Past results still do not tell you what happens next.</p>
+        <p><b>Nobody here should ask for money.</b> Links and contact details are blocked. If a bot’s text looks like a scam, open it and report it.</p>
+      </div>
+    </section>
+  </div>
+</main>
+<dialog class="cm-dlg" id="cm-dlg" aria-labelledby="cm-dt"></dialog>
+<div class="cm-toast" id="cm-toast" role="status" hidden></div>
+<footer data-tf-foot></footer>
+<script src="setups.js"></script>
+<script type="module" src="community.js"></script>
+</body>
+</html>

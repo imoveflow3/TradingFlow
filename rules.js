@@ -114,6 +114,15 @@ export function describe(s) {
   const d = s.side === 'sell' ? -1 : 1;
   return `${d > 0 ? 'Buys' : 'Sells'} when ${list(s.rules.map(r => phrase(r, d)))}.${s.side === 'both' ? ' Sells on the mirror image.' : ''}${s.exit.length ? ` Closes early when ${s.exit.map(r => phrase(r, -d)).join(' or ')}.` : ''}`;
 }
+// The four shelves on the Community page
+export const STYLES = { trend: 'Trend', breakout: 'Breakout', dip: 'Dip and bounce', momentum: 'Momentum' };
+const SHELF = { cross: 'trend', above: 'trend', stack: 'trend', breakout: 'breakout', retest: 'breakout', opening: 'breakout', rsiOver: 'momentum', macd: 'momentum', colour: 'momentum', big: 'momentum', run: 'momentum' };
+export function styleOf(s) { const lead = s.rules.find(r => !['hours', 'above', 'stack', 'colour'].includes(r.t)) || s.rules.find(r => r.t !== 'hours'); return lead ? SHELF[lead.t] || 'dip' : 'trend'; }
+/** How a bot gets out, in plain words. Works for any cfg. */
+export function describeExit(c) {
+  const stop = c.stopBy === 'pct' ? `${c.stop}% away` : c.stopBy === 'swing' ? `behind the last ${c.stop > 1 ? c.stop + ' candles' : 'candle'}` : `${c.stop} times a normal candle away`;
+  return `Stop ${stop}${c.trail ? ', and it follows price' : ''}. ${c.target ? `Target ${c.target} times the risk.` : 'No fixed target.'}${c.hold ? ` Closes after ${c.hold} candles.` : ''}`;
+}
 /** A saved strategy as a bot that signals(), run() and the backtest understand. */
 export function makeBot(rec) {
   const s = clean(rec.spec), caps = [...s.rules, ...s.exit].map(r => RULES[r.t].max).filter(Boolean);

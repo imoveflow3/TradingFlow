@@ -45,15 +45,15 @@
   var NAV = [
     { id: 'home',    href: './',            label: 'Home',    icon: I('<path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-7H9v7H4a1 1 0 01-1-1z"/>') },
     { id: 'chart',   href: './#chart',      label: 'Chart',   icon: I('<path d="M7 4v3M7 15v4M17 5v4M17 16v3"/><rect x="4.5" y="7" width="5" height="8" rx="1"/><rect x="14.5" y="9" width="5" height="7" rx="1"/>') },
-    { id: 'scanner', href: 'scan.html',     label: 'Scanner', icon: I('<circle cx="11" cy="11" r="7"/><path d="M20.5 20.5L16 16"/>') },
+    { id: 'community', href: 'community.html', label: 'Community', icon: I('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6M16 4.800a3.500 3.500 0 010 6.400M18 14.600c2.200.8 3.500 2.700 3.500 5.400"/>') },
     { id: 'news',    href: 'news.html',     label: 'News',    icon: I('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h5"/>') },
     { id: 'learn',   href: 'strategy.html', label: 'Learn',   icon: I('<path d="M12 6.5C10 5 7 4.500 3 5v13c4-.5 7 0 9 1.500 2-1.500 5-2 9-1.500V5c-4-.5-7 0-9 1.500zM12 6.500v13"/>') }
   ];
   var SUB = {
-    scanner: [['scan', 'scan.html', 'Currencies and futures'], ['picks', 'picks.html', 'Stocks']],
+    news: [['news', 'news.html', 'News and calendar'], ['picks', 'picks.html', 'Strongest stocks']],
     learn: [['strategy', 'strategy.html', 'How it works'], ['strategies', './#strategies', 'Strategies'], ['bots', './#bots', 'Bot guide']]
   };
-  var GROUP = { scan: 'scanner', picks: 'scanner', strategy: 'learn', strategies: 'learn', bots: 'learn', news: 'news', home: 'home', chart: 'chart' };
+  var GROUP = { community: 'community', picks: 'news', strategy: 'learn', strategies: 'learn', bots: 'learn', news: 'news', home: 'home', chart: 'chart' };
 
   var file = (location.pathname.split('/').pop() || 'index').replace(/\.html$/, '');
   var isApp = file === 'index';

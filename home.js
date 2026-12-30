@@ -144,7 +144,7 @@ async function test() {
   try {
     const b = await get('data/backtest.json'), o = b.overall, win = Math.round(o.win * 100), lost = o.avgR < 0;
     $('h-test-head').textContent = lost ? `It won ${win}% of the time and still lost money` : `It won ${win}% of the time and made money`;
-    $('h-verdict').textContent = `We replayed the scanner’s trade plan on ${o.n.toLocaleString()} past setups. ` + (lost ? `The losses were bigger than the wins, so it ended ${Math.abs(Math.round(b.curve.at(-1)))}R down (1R is what one trade risks). Use the scanner to see where a market is leaning, not as a signal to copy.` : 'Past results do not promise future ones.');
+    $('h-verdict').textContent = `We replayed the score’s trade plan on ${o.n.toLocaleString()} past setups. ` + (lost ? `The losses were bigger than the wins, so it ended ${Math.abs(Math.round(b.curve.at(-1)))}R down (1R is what one trade risks). Use the scanner to see where a market is leaning, not as a signal to copy.` : 'Past results do not promise future ones.');
     $('h-curve').innerHTML = equity(b.curve, innerWidth < 769 ? { w: 420, h: 240 } : { w: 700, h: 220 });
   } catch { $('h-verdict').textContent = 'The test results did not load.'; }
 }

@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join, extname, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PORT = +(process.argv[2] || 8789);
@@ -19,6 +20,13 @@ globalThis.caches = { default: {
   },
   async put(req, res) { store.set(req.url, { at: Date.now(), res }); },
 } };
+
+// A stand-in for Cloudflare D1, empty every time this starts
+const sql = new DatabaseSync(':memory:');
+sql.exec(await readFile(join(ROOT, 'tools/community.sql'), 'utf8'));
+const stmt = (text, args = []) => ({ bind: (...a) => stmt(text, a), all: async () => ({ results: sql.prepare(text).all(...args) }),
+  first: async () => sql.prepare(text).get(...args) ?? null, run: async () => ({ meta: { changes: Number(sql.prepare(text).run(...args).changes) } }) });
+const DB = { prepare: t => stmt(t), batch: async list => { const out = []; for (const s of list) out.push(await s.run()); return out; } };
 
 async function file(path) {
   let p = normalize(decodeURIComponent(path)).replace(/^(\.\.[/\\])+/, '');
@@ -35,7 +43,9 @@ createServer(async (req, res) => {
     const api = /^\/api\/([a-z]+)$/.exec(url.pathname);
     if (api) {
       const mod = await import(join(ROOT, 'functions/api', api[1] + '.js'));
-      r = await mod.onRequestGet({ request: new Request(url), env: { ASSETS: { fetch: q => file(new URL(q.url || q).pathname) } },
+      const body = []; for await (const c of req) body.push(c);
+      const f = req.method === 'POST' ? mod.onRequestPost : mod.onRequestGet;
+      r = await f({ request: new Request(url, { method: req.method, headers: req.headers, body: req.method === 'POST' ? Buffer.concat(body) : undefined }), env: { DB, ASSETS: { fetch: q => file(new URL(q.url || q).pathname) } },
         waitUntil: p => Promise.resolve(p).catch(() => {}) });
     } else r = await file(url.pathname);
   } catch (e) {

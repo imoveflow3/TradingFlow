@@ -112,7 +112,7 @@ function buildMessage(fired) {
     ' (' + MARKET + ', ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC)';
   const body = fired.map(lineFor).join('\n\n');
   const foot = 'Algorithmic technical signals, not financial advice. Verify on your own charts before risking money. ' +
-    'https://tradingflow.pages.dev/scan.html';
+    'https://tradingflow.pages.dev/#chart';
   return head + '\n\n' + body + '\n\n' + foot;
 }
 

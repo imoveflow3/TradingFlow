@@ -63,15 +63,16 @@ async function read(ai, text, pics) {
 // ─── WHO IS ASKING ───────────────────────────────────────────
 const b64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 const part = s => JSON.parse(new TextDecoder().decode(b64(s)));
-/** Checks a Firebase sign-in token properly: signature, project, and expiry. */
-export async function signedIn(header, getKeys = googleKeys) {
+export const signedIn = async (header, getKeys) => (await whoIs(header, getKeys))?.sub ?? null;
+/** Checks a Firebase sign-in token properly: signature, project, and expiry. Gives back what it says. */
+export async function whoIs(header, getKeys = googleKeys) {
   try {
     const [h, p, s] = (header || '').replace(/^Bearer /, '').split('.'); if (!s) return null;
     const head = part(h), c = part(p), now = Date.now() / 1000;
     if (head.alg !== 'RS256' || c.aud !== PROJECT || c.iss !== 'https://securetoken.google.com/' + PROJECT || !(c.exp > now) || !(c.iat <= now + 60) || typeof c.sub !== 'string' || !c.sub) return null;
     const jwk = (await getKeys()).find(k => k.kid === head.kid); if (!jwk) return null;
     const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
-    return await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64(s), new TextEncoder().encode(h + '.' + p)) ? c.sub : null;
+    return await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64(s), new TextEncoder().encode(h + '.' + p)) ? c : null;
   } catch { return null; }
 }
 async function googleKeys() {

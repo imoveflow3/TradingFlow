@@ -1,6 +1,6 @@
 // TradingFlow scoring engine — the single copy of the math.
 //
-// Imported by scan.html (browser), tools/alert-scan.mjs (the scheduled alert
+// Imported by home.js and lab.js (browser), tools/alert-scan.mjs (the scheduled alert
 // job) and tools/backtest.mjs (Node). Keeping one copy is the point: a backtest
 // that replays different code than the live scanner proves nothing.
 //

@@ -1,35 +1,21 @@
 // The panel beside the chart: Scan, Bots and Backtest.
-// Scores come from engine.js (same as the scanner page), bots from bots.js.
+// Scores come from engine.js (same as the home page), bots from bots.js.
 import { TFS, aggregate, rateTF, compositeOf, verdictOf, buildPlan } from './engine.js';
-import { BOTS, botById, defaults, upgraded, UPGRADES, UP_MARKETS, NO_UPGRADE, signals, run, stats, rollup } from './bots.js';
+import { BOTS, botById, defaults, upgraded, UPGRADES, UP_MARKETS, NO_UPGRADE, signals, run, stats } from './bots.js';
 import { makeBot } from './rules.js';
 import { mount as mountCreate, edit as editBot } from './create.js';
+import { START, LIST, nm, TF, cost0, bars, series, pool, money, signed, year, GRADE, curveSvg } from './botkit.js';
 import { esc, fmt, pct, dirClass } from './viz.js';
 
 const $ = id => document.getElementById(id), lab = $('lab'), body = $('lab-body'), stage = $('lab-stage');
 const wide = () => innerWidth > 1000;
-const START = 10000;
 
 // ─── MARKETS AND PRICES ──────────────────────────────────────
 // currentPair, currentTF, YAHOO_SYM and updateChartPair belong to the chart page
-const LIST = ['EURUSD', 'GBPUSD', 'USDJPY', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD', 'EURGBP', 'EURJPY', 'GBPJPY', 'XAUUSD', 'BTCUSD', 'SPX500', 'NAS100'];
-const NAMES = { XAUUSD: 'Gold', XAGUSD: 'Silver', BTCUSD: 'Bitcoin', ETHUSD: 'Ethereum', SOLUSD: 'Solana', SPX500: 'S&P 500', NAS100: 'Nasdaq', DJI30: 'Dow Jones' };
-const nm = k => NAMES[k] || (/^[A-Z]{6}$/.test(k) ? k.slice(0, 3) + '/' + k.slice(3) : k);
 const dec = k => /JPY$/.test(k) ? 3 : /^(BTCUSD|NAS100|SPX500|DJI30|ETHUSD|XAUUSD|SOLUSD)$/.test(k) ? 2 : k.length === 6 ? 5 : 2;
-// The scanner page scores the two indexes on the index itself, so this does too
+// The home page scores the two indexes on the index itself, so this does too
 const scoreSym = k => ({ SPX500: '^GSPC', NAS100: '^NDX' })[k] || YAHOO_SYM[k];
-const TF = { '1M': ['1m', 60, '1 minute'], '5M': ['5m', 300, '5 minute'], '15M': ['15m', 900, '15 minute'], '1H': ['60m', 3600, '1 hour'], '4H': ['60m', 14400, '4 hour'], '1D': ['1d', 86400, 'daily'] };
-const cost0 = k => /^(BTC|ETH|SOL)/.test(k) ? .1 : /^XA/.test(k) ? .02 : k.length < 6 ? .02 : .01;
 
-const cache = new Map();
-function bars(sym, iv, deep) {
-  const key = sym + iv + (deep ? 'd' : ''), hit = cache.get(key);
-  if (hit && Date.now() - hit.at < (deep ? 900e3 : 55e3)) return hit.p;
-  const p = fetch(`/api/candles?symbol=${encodeURIComponent(sym)}&interval=${iv}${deep ? '&deep=1' : ''}`).then(r => { if (!r.ok) throw new Error(sym + ' ' + r.status); return r.json(); });
-  p.catch(() => cache.delete(key)); cache.set(key, { at: Date.now(), p }); return p;
-}
-async function series(k, tf, deep) { const [iv, secs] = TF[tf], d = await bars(YAHOO_SYM[k], iv, deep); return tf === '4H' ? rollup(d, secs) : d; }
-async function pool(items, n, f) { const q = [...items]; await Promise.all(Array.from({ length: n }, async () => { for (let x; (x = q.shift()) !== undefined;) await f(x).catch(() => {}); })); }
 
 // ─── STATE ───────────────────────────────────────────────────
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -53,10 +39,7 @@ const setup = () => ({ risk: 1, ...load('tf_lab_setup', {}) });
 const costOf = k => load('tf_lab_cost', {})[k] ?? cost0(k);
 let practice = load('tf_practice_bots', []);
 
-const money = v => (v < 0 ? '−$' : '$') + Math.abs(Math.round(v)).toLocaleString('en-US');
-const signed = (v, d = 1) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(d);
 const when = (t, tf) => new Date(t * 1000).toLocaleString('en-US', tf === '1D' ? { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' } : { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-const year = t => new Date(t * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 const load1 = t => `<p class="lb-load"><i></i>${t}</p>`;
 const fail = t => `<p class="lb-load">${t}</p>`;
 
@@ -82,8 +65,16 @@ function go(k, tf) {
   if (tf && tf !== currentTF) { currentTF = tf; document.querySelectorAll('.ct-tf').forEach(b => b.classList.toggle('active', b.getAttribute('onclick').includes(`'${tf}'`))); }
   sel.value = k; updateChartPair();
 }
+// Community sends people here with a bot already picked
+function handoff() {
+  const g = load('tf_lab_go', null); if (!g || !$('page-chart').classList.contains('active')) return false;
+  localStorage.removeItem('tf_lab_go'); mine = load('tf_my_bots', []); made = mine.map(makeBot);
+  if (g.bot) botId = g.bot; if (g.tab === 'make') editBot(g.edit ? mine.find(m => m.id === g.edit) : null);
+  tab = g.tab; lab.hidden = false; if (g.k) go(g.k, g.tf); else open(tab); return true;
+}
 // The chart page calls this whenever the market or timeframe changes
 window.labMarket = () => {
+  if (handoff()) return;
   if (lab.hidden) { const t = load('tf_lab_open', null); if (wide() && t !== '' && $('page-chart').classList.contains('active')) open(['scan', 'bots', 'make', 'test'].includes(t) ? t : 'scan'); return; }
   open(tab);
 };
@@ -158,12 +149,17 @@ body.addEventListener('click', e => {
 
 // ─── BOTS ────────────────────────────────────────────────────
 const fits = (b, tf = currentTF) => !b.max || TF[tf][1] <= b.max;
+// Community counts how many people use each bot: one per account, never your own
+async function countUse(b) {
+  const id = b.mine ? b.mine.from : b.id, user = typeof _fbAuth !== 'undefined' && _fbAuth.currentUser; if (!id || !user) return;
+  try { await fetch('/api/community', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await user.getIdToken() }, body: JSON.stringify({ do: 'use', id }) }); } catch { /* the count can wait */ }
+}
 function startPractice(id) {
   if (practice.length >= 12) { showToast('You can run 12 practice bots. Stop one first.', 'r'); return; }
   const c = cfg(id);
   if (!fits(botOf(id))) { showToast(`${botOf(id).name} needs a shorter timeframe.`, 'r'); return; }
   practice.unshift({ id: Date.now().toString(36), bot: id, mine: botOf(id).mine && { id, spec: botOf(id).mine.spec }, cfg: c, k: currentPair, tf: currentTF, cost: costOf(currentPair), risk: setup().risk, at: Date.now() / 1000 | 0, from: Date.now() / 1000 - TF[currentTF][1] | 0, done: [] });
-  save('tf_practice_bots', practice); showToast(`${botOf(id).name} is now practicing on ${nm(currentPair)}`, 'g'); open('bots');
+  countUse(botOf(id)); save('tf_practice_bots', practice); showToast(`${botOf(id).name} is now practicing on ${nm(currentPair)}`, 'g'); open('bots');
 }
 async function catchUp(x) {
   // Replays every candle since the last look, so nothing is missed while the page was closed
@@ -176,7 +172,7 @@ async function catchUp(x) {
 async function bots() {
   const id = ++job, k = currentPair, tf = currentTF;
   body.innerHTML = `${practice.length ? `<section><h3>Your practice bots</h3><p class="lb-sub">Pretend money, real prices. They catch up on every trade they missed each time you open this.</p>${practice.map(x => `<article class="lb-run" id="run-${x.id}" style="--m1:${(window.money(x.k) || ['#4fc3ff'])[0]}">${runCard(x)}</article>`).join('')}</section>` : ''}
-    <section><h3>Your own bots</h3>${made.length ? made.map(b => `<article class="lb-bot"><span class="lb-draw">${b.mine.pics?.[0] ? `<img src="${esc(b.mine.pics[0])}" alt="">` : setupSvg(b.draw)}</span><div><h4>${esc(b.name)}</h4><p>${esc(b.rule())}</p><div class="lb-acts">${fits(b) ? `<button class="lb-btn go" data-test="${b.id}">Backtest</button><button class="lb-btn" data-start="${b.id}">Practice</button>` : '<small>Needs a shorter timeframe.</small>'}<button class="lb-btn" data-edit="${b.id}">Edit</button><button class="lb-btn" data-drop="${b.id}">Delete</button></div></div></article>`).join('') : '<p class="lb-sub">Describe how you trade or show it a picture, and it becomes a bot you can test.</p>'}<div class="lb-acts"><button class="lb-btn${made.length ? '' : ' go'}" data-edit="">Make your own bot</button></div></section>
+    <section><h3>Your own bots</h3>${made.length ? made.map(b => `<article class="lb-bot"><span class="lb-draw">${b.mine.pics?.[0] ? `<img src="${esc(b.mine.pics[0])}" alt="">` : setupSvg(b.draw)}</span><div><h4>${esc(b.name)}</h4><p>${esc(b.rule())}</p><div class="lb-acts">${fits(b) ? `<button class="lb-btn go" data-test="${b.id}">Backtest</button><button class="lb-btn" data-start="${b.id}">Practice</button>` : '<small>Needs a shorter timeframe.</small>'}<button class="lb-btn" data-edit="${b.id}">Edit</button>${b.mine.from ? '' : `<a class="lb-btn" href="community.html#share=${b.id}">Share</a>`}<button class="lb-btn" data-drop="${b.id}">Delete</button></div></div></article>`).join('') : '<p class="lb-sub">Describe how you trade or show it a picture, and it becomes a bot you can test.</p>'}<div class="lb-acts"><button class="lb-btn${made.length ? '' : ' go'}" data-edit="">Make your own bot</button><a class="lb-btn" href="community.html">Find bots people shared</a></div></section>
     <section><h3>Pick a bot</h3><p class="lb-sub">Each follows one fixed rule. Test it on past prices before you let it practice on ${esc(nm(k))}.</p>
     ${BOTS.map(b => `<article class="lb-bot"><span class="lb-draw">${setupSvg(b.draw)}</span><div><h4>${b.name}${UPGRADES[b.id] ? '<span class="lb-up">Upgraded</span>' : ''}</h4><p>${b.rule(cfg(b.id).p)}</p><div class="lb-acts">${fits(b) ? `<button class="lb-btn go" data-test="${b.id}">Backtest</button><button class="lb-btn" data-start="${b.id}">Practice</button>` : `<small>Needs the 1, 5 or 15 minute chart.</small>`}</div></div></article>`).join('')}</section>`;
   await pool(practice, 3, async x => { const now = await catchUp(x).catch(() => null), el = $('run-' + x.id); if (id === job && el) el.innerHTML = runCard(practice.find(y => y.id === x.id) || x, now || 'err'); });
@@ -199,13 +195,6 @@ async function make() {
 }
 
 // ─── BACKTEST ────────────────────────────────────────────────
-const GRADE = {
-  few: ['Not enough trades to judge', s => `Only ${s.n} trade${s.n === 1 ? '' : 's'}. Under 30 is mostly luck.`, ''],
-  lost: ['This lost money', () => 'Do not trade it like this. Change the settings, or try another bot or market.', 'down'],
-  faded: ['It stopped working', () => 'It made money at first, then lost in the most recent 30% of the test. That is a common sign of luck.', 'down'],
-  maybe: ['Made money, but it could be luck', () => 'The profit is small next to how much the results swing. Let it practice before you trust it.', 'amber'],
-  held: ['Held up so far', () => 'It made money early and recently, by more than luck usually explains. Past results still do not promise anything, so practice first.', 'up'],
-};
 function test() {
   const b = botOf(botId), c = cfg(botId), st = setup(), k = currentPair;
   const num = (key, label, v, lo, hi, step, unit = '') => `<label>${label}<span><input type="number" inputmode="decimal" data-set="${key}" value="${v}" min="${lo}" max="${hi}" step="${step}">${unit}</span></label>`;
@@ -213,7 +202,7 @@ function test() {
       <p class="lb-sub" id="lb-rule">${esc(b.rule(c.p))}</p>${upNote(b)}
       <details${load('tf_lab_more', false) ? ' open' : ''}><summary>Change the settings</summary><div class="lb-set">
         ${b.mine ? '' : b.p.map(([key, label, , lo, hi, step]) => num('p.' + key, label, c.p[key], lo, hi, step || 1)).join('')}
-        ${b.mine ? '' : num('stop', 'Stop size', c.stop, .3, 10, .1, '× ATR')} + num('target', 'Target (0 is none)', c.target, 0, 20, .1, '× the risk') + num('hold', 'Close after (0 is never)', c.hold, 0, 500, 1, 'candles')}
+        ${b.mine ? '' : num('stop', 'Stop size', c.stop, .3, 10, .1, '× ATR') + num('target', 'Target (0 is none)', c.target, 0, 20, .1, '× the risk') + num('hold', 'Close after (0 is never)', c.hold, 0, 500, 1, 'candles')}
         ${num('cost', 'Cost per trade', costOf(k), 0, 2, .005, '%')}${num('risk', 'Risk per trade', st.risk, .1, 10, .1, '%')}
         ${b.mine ? '' : `<label>Trades<span><select data-set="side"><option value="both">Buys and sells</option><option value="buy"${c.side === 'buy' ? ' selected' : ''}>Buys only</option><option value="sell"${c.side === 'sell' ? ' selected' : ''}>Sells only</option></select></span></label>
         <label class="lb-chk"><input type="checkbox" data-set="trail"${c.trail ? ' checked' : ''}> Move the stop along behind price</label>
@@ -240,10 +229,6 @@ function upNote(b) {
   if (UPGRADES[b.id]) return `<div class="lb-upbox"><b>There is an upgraded version</b><p>It only held up on daily candles, on these four markets. Everywhere else this is the basic rule.</p><div class="lb-acts">${UP_MARKETS.map(k => `<button class="lb-btn" data-test="${b.id}" data-k="${k}" data-tf="1D">${esc(nm(k))}</button>`).join('')}</div></div>`;
   if (NO_UPGRADE.includes(b.id)) return `<div class="lb-upbox"><p>We tried hundreds of versions of this one. On years it had not seen, the best did no better than random entries, so it stays basic. Use it to learn, not to trade.</p></div>`;
   return `<div class="lb-upbox"><p>This one only has about 60 days of prices to test on. That is too little to tune it honestly.</p></div>`;
-}
-function curveSvg(s) {
-  const w = 340, h = 120, v = s.curve, hi = Math.max(...v), lo = Math.min(...v), sp = hi - lo || 1, X = i => (i / (v.length - 1 || 1) * w).toFixed(1), Y = q => (6 + (hi - q) / sp * (h - 12)).toFixed(1), split = X(s.n - s.nLate);
-  return `<svg class="lb-curve ${s.bal >= START ? 'tf-up' : 'tf-down'}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Account balance from ${money(START)} to ${money(s.bal)}"><rect x="${split}" y="0" width="${(w - split).toFixed(1)}" height="${h}"/><line x1="0" x2="${w}" y1="${Y(START)}" y2="${Y(START)}"/><polyline points="${v.map((q, i) => X(i) + ',' + Y(q)).join(' ')}"/></svg>`;
 }
 async function result() {
   const id = ++job, k = currentPair, tf = currentTF, b = botOf(botId), c = cfg(botId), risk = setup().risk, out = $('lb-out'); stopPlay();

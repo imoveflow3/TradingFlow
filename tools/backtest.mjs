@@ -6,7 +6,7 @@
 //   node tools/backtest.mjs --pairs EURUSD=X,GC=F
 //   node tools/backtest.mjs --json out.json
 //
-// It imports engine.js — the same file scan.html runs — so the numbers describe
+// It imports engine.js — the same file the live site runs — so the numbers describe
 // the live scanner, not a re-implementation of it.
 //
 // WHAT IT DOES NOT DO (read this before trusting a win rate):
