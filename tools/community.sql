@@ -16,6 +16,6 @@ INSERT OR IGNORE INTO bots (id, uid, nick, name, about, words, style, k, tf, cre
  ('breakout','site','TradingFlow','Breakout','','breakout high low range','breakout','XAUUSD','1D',1798588800,1798588800),
  ('bounce','site','TradingFlow','Snap Back','','rsi oversold overbought bounce','dip','SPX500','1D',1798588800,1798588800),
  ('bands','site','TradingFlow','Rubber Band','','bollinger bands reversal','dip','EURUSD','1D',1798588800,1798588800),
- ('momentum','site','TradingFlow','Momentum','','macd momentum','momentum','NAS100','1D',1798588800,1798588800),
+ ('momentum','site','TradingFlow','Momentum Shift','','macd momentum','momentum','NAS100','1D',1798588800,1798588800),
  ('open','site','TradingFlow','Opening Bell','','opening range new york open orb','breakout','NAS100','15M',1798588800,1798588800),
  ('score','site','TradingFlow','Scanner Bot','','scanner score trend','trend','BTCUSD','1D',1798588800,1798588800);
