@@ -45,7 +45,7 @@ const side = r => r.verdict === 'NEUTRAL' ? '' : r.lean > 0 ? 'up' : 'down';
 const words = r => !side(r) ? 'No clear direction' : (r.verdict.includes('STRONG') ? 'Strongly ' : 'Leaning ') + side(r);
 
 function buildWall() {
-  $('fl-cols').innerHTML = MARKETS.map(m => `<button class="fl-m" data-k="${m.key}" aria-pressed="false" aria-label="${esc(m.name)}, checking"><b>${esc(m.short)}</b><span><i></i></span><small>…</small></button>`).join('');
+  $('fl-cols').innerHTML = MARKETS.map(m => `<button class="fl-m" data-k="${m.key}" aria-pressed="false" aria-label="${esc(m.name)}, checking" style="--m1:${money(m.key)[0]}">${coins(m.key)}<b>${esc(m.short)}</b><span><i></i></span><small>…</small></button>`).join('');
   $('fl-cols').onclick = e => {
     const b = e.target.closest('.fl-m');
     if (!b || !found[b.dataset.k]) return;
@@ -71,7 +71,8 @@ function show(key) {
   picked = key;
   document.querySelectorAll('.fl-m').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === key));
   const r = found[key], m = r.m, q = quotes[m.sym], s = side(r);
-  $('fl-stage').innerHTML = `<div class="u-pick"><b>${esc(m.name)}${q ? ` ${fmt(q.price, m.dec)}` : ''}</b><strong class="${s ? 'tf-' + s : ''}">${words(r)}</strong></div>
+  wear($('u-deck'), m.key);
+  $('fl-stage').innerHTML = `<div class="u-pick"><b>${coins(m.key)}${esc(m.name)}${q ? ` ${fmt(q.price, m.dec)}` : ''}</b><strong class="${s ? 'tf-' + s : ''}">${words(r)}</strong></div>
     ${candles(r.hour, { ...(innerWidth < 769 ? { w: 420, h: 270, bars: 36 } : { w: 760, h: 470, bars: 64 }), dec: m.dec, label: `${m.name} ${r.hourly ? 'hourly' : 'daily'} chart` })}
     <div class="u-tfs">${r.results.map(x => { const v = x.rating?.score ?? 0, d = v > 0 ? 'up' : v < 0 ? 'down' : ''; return `<div class="${d}">${LABEL[x.tf]}<small>${d ? d[0].toUpperCase() + d.slice(1) : x.rating ? 'Flat' : '–'}</small></div>`; }).join('')}</div>`;
   $('u-open').href = './#chart=' + m.key;
@@ -92,7 +93,7 @@ async function prices() {
     Object.assign(quotes, (await get('/api/quotes?symbols=' + encodeURIComponent(MARKETS.map(m => m.sym).join(',')))).quotes);
     MARKETS.forEach(paint);
     rangeLabels();
-    $('u-tick').innerHTML = ['BTCUSD', 'XAUUSD', 'SPX500', 'NAS100', 'EURUSD', 'USDJPY'].map(k => { const m = MARKETS.find(x => x.key === k), q = quotes[m.sym]; return q ? `<a href="./#chart=${k}"><span>${esc(m.name)}</span><b>${fmt(q.price, m.dec)}</b><em class="${dirClass(q.changePct)}">${pct(q.changePct)}</em></a>` : ''; }).join('');
+    $('u-tick').innerHTML = ['BTCUSD', 'XAUUSD', 'SPX500', 'NAS100', 'EURUSD', 'USDJPY'].map(k => { const m = MARKETS.find(x => x.key === k), q = quotes[m.sym]; return q ? `<a href="./#chart=${k}" style="--m1:${money(k)[0]}"><span>${coins(k)}${esc(m.name)}</span><b>${fmt(q.price, m.dec)}</b><em class="${dirClass(q.changePct)}">${pct(q.changePct)}</em></a>` : ''; }).join('');
   } catch { /* the lean still shows without today's change */ }
 }
 
@@ -153,7 +154,7 @@ document.querySelectorAll('[data-draw]').forEach(e => { e.innerHTML = window.set
 // The mountains, far to near: six months of daily closes for six markets
 const RANGES = ['NAS100', 'SPX500', 'XAUUSD', 'EURUSD', 'GBPUSD', 'BTCUSD'].map(k => MARKETS.find(m => m.key === k));
 const plain = { EURUSD: 'Euro', GBPUSD: 'Pound' };
-$('s-mks').innerHTML = [...RANGES].reverse().map(m => `<div class="s-mk" data-k="${m.key}"><h2>${esc(plain[m.key] || m.short)}</h2><p></p></div>`).join('');
+$('s-mks').innerHTML = [...RANGES].reverse().map(m => `<div class="s-mk" data-k="${m.key}" style="--m1:${money(m.key)[0]}"><h2>${esc(plain[m.key] || m.short)}</h2><p></p></div>`).join('');
 const setRanges = startScene($('s-track'), $('u-dawn'));
 function rangeLabels() {
   for (const m of RANGES) {

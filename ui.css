@@ -135,3 +135,13 @@ body:not(.light){background:radial-gradient(60% 520px at 78% 0,rgba(255,196,110,
 :is(body:not(.light),body:has(#page-home.active)) .tf-btn:not(.quiet){background:linear-gradient(100deg,#5fe8f5,#9df2c4 45%,#ffdf8f);color:#04182a;box-shadow:0 0 30px rgba(80,225,220,.38)}
 body:not(.light) .tf-logo{text-shadow:0 0 20px rgba(80,220,230,.6)}
 body:not(.light) .tf-link[aria-current]{border-bottom-color:var(--cyan)}
+
+/* ── Money colors: see coins() and wear() in ui.js ── */
+@property --m1{syntax:'<color>';inherits:true;initial-value:#5ff0e0}
+@property --m2{syntax:'<color>';inherits:true;initial-value:#4fc3ff}
+.coins{display:inline-flex;flex:none;vertical-align:middle}
+.coins i{display:grid;place-items:center;width:var(--coin,24px);height:var(--coin,24px);border-radius:50%;background:var(--c);color:var(--t);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.34),0 0 0 2px var(--panel);font:800 calc(var(--coin,24px)*.58)/1 var(--sans);font-style:normal}
+.coins i::before{content:attr(data-s)}
+.coins .l2{font-size:calc(var(--coin,24px)*.42)}.coins .l3{font-size:calc(var(--coin,24px)*.34)}
+.coins i+i{margin-left:calc(var(--coin,24px)*-.3)}
+.coins i:first-child{z-index:1}

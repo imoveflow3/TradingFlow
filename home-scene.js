@@ -14,12 +14,14 @@ const STOPS = [0, .3, .58, .8, 1];
 // One world per stop on the flight. sky: top to horizon. land: far to near.
 const WORLDS = [
   ['08305f 0f6b96 3dbcbf ffd59a fff0c9', 'a5e6d8 5fc3c8 2f93b3 186a94 0f456f 08294a'],   // opening: lagoon
-  ['3d1238 9c2f4c f0653f ffb04c ffe7a6', 'ffc684 f28d55 cf5848 95354b 5c2042 2c1030'],   // Bitcoin: ember
-  ['0f245c 2a5cbd 5fa5ef bfdcff fff1df', 'b2d3f8 7caae8 4d7bce 3254a5 203877 111f48'],   // Pound: clear blue
-  ['26155f 6a2fb0 e0609f ffab8c ffdfae', 'ffb0b2 f084ba c45cbe 883eb0 502688 200f48'],   // Euro: violet and rose
-  ['0a3634 1c7558 86b957 ffd257 fff3b8', 'dcd873 93bb5c 4c9463 247150 134842 092a28'],   // Gold: emerald and gold
-  ['2a0b3e 78164f d43a55 ff7a4f ffbc70', 'ff9d75 e05c62 aa3661 712558 441748 200b2d'],   // S&P 500: crimson dusk
+  ['451703 a8440a f0820f ffb545 ffe9b8', 'ffc27a f79a3c d8701c a14a10 662c0a 331404'],   // Bitcoin: its orange
+  ['1f0c4d 4f22a0 8e55e6 cfa4ff f4e4ff', 'd2b0fb ae80ee 8453d2 5d34a6 3c1f74 1e0e40'],   // Pound: the purple twenty
+  ['04164f 0c37ad 2f6bf5 86b0ff ffe27a', '9dbffa 6695f2 3a6bdc 2049ae 12307c 081a48'],   // Euro: flag blue and gold
+  ['4a2c03 98650a dfa31f ffd651 fff4c0', 'ffe28a edc04a c8942a 94681a 5f410f 302006'],   // Gold: bullion
+  ['0b2d1c 23633c 639f58 aed48e f1f6cf', 'bfdca0 90bd78 619a58 3d7543 234f30 10291a'],   // S&P 500: dollar-bill green
 ].map(w => w.map(hex));
+// What the sun turns into over each world: symbol, light edge, dark edge, ink
+const COINS = [null, ['₿', 'ffc46b', 'f7820a', '7a3500'], ['£', 'dcbcff', '8a45ea', '340c78'], ['€', '4f86ff', '1546c8', 'ffdf4a'], ['Au', 'fff0a8', 'eeb01c', '7a5000'], ['$', 'd9ecb4', '6fa84f', '123c1c']].map(c => c && [c[0], ...c.slice(1).map(h => hex(h)[0])]);
 const NIGHT = hex('030b1c 05142e 0a2342 0e3454 154a66');
 const DARK = [5, 17, 36];
 
@@ -38,12 +40,16 @@ function sprite(size, paint) {
   const c = document.createElement('canvas'); c.width = c.height = size; paint(c.getContext('2d'), size); return c;
 }
 const puff = sprite(256, (g, z) => { const f = g.createRadialGradient(z / 2, z / 2, 0, z / 2, z / 2, z / 2); f.addColorStop(0, 'rgba(255,246,238,1)'); f.addColorStop(.5, 'rgba(255,242,234,.38)'); f.addColorStop(1, 'rgba(255,240,232,0)'); g.fillStyle = f; g.fillRect(0, 0, z, z); });
-const sparks = [[190, 255, 240], [205, 226, 255], [255, 230, 180]].map(c => sprite(64, (q) => { const f = q.createRadialGradient(32, 32, 0, 32, 32, 18); f.addColorStop(0, rgba(c, .9)); f.addColorStop(.25, rgba(c, .3)); f.addColorStop(1, rgba(c, 0)); q.fillStyle = f; q.fillRect(0, 0, 64, 64); q.fillStyle = rgba(c, .95); q.beginPath(); q.moveTo(32, 0); q.quadraticCurveTo(32.6, 31.4, 64, 32); q.quadraticCurveTo(32.6, 32.6, 32, 64); q.quadraticCurveTo(31.4, 32.6, 0, 32); q.quadraticCurveTo(31.4, 31.4, 32, 0); q.fill(); }));
+// Glitter takes the color of the market you are over
+const SPARKS = [[[190, 255, 240], [205, 226, 255], [255, 230, 180]], ...COINS.slice(1).map(c => [c[1], mixc(c[2], [255, 255, 255], .35), [255, 244, 214]])].map(set => set.map(c => sprite(64, (q) => { const f = q.createRadialGradient(32, 32, 0, 32, 32, 18); f.addColorStop(0, rgba(c, .9)); f.addColorStop(.25, rgba(c, .3)); f.addColorStop(1, rgba(c, 0)); q.fillStyle = f; q.fillRect(0, 0, 64, 64); q.fillStyle = rgba(c, .95); q.beginPath(); q.moveTo(32, 0); q.quadraticCurveTo(32.6, 31.4, 64, 32); q.quadraticCurveTo(32.6, 32.6, 32, 64); q.quadraticCurveTo(31.4, 32.6, 0, 32); q.quadraticCurveTo(31.4, 31.4, 32, 0); q.fill(); })));
 
 const curtain = [['80,120,255', '60,240,190'], ['170,90,255', '70,220,240']].map(([top, low]) => sprite(256, (g, z) => { const f = g.createLinearGradient(0, 0, 0, z); f.addColorStop(0, `rgba(${top},0)`); f.addColorStop(.45, `rgba(${top},.45)`); f.addColorStop(.78, `rgba(${low},.9)`); f.addColorStop(1, `rgba(${low},0)`); g.fillStyle = f; g.fillRect(0, 0, z, z); }));
 const clouds = Array.from({ length: 16 }, () => ({ x: Math.random(), y: .4 + Math.random() * .25, w: .12 + Math.random() * .22, v: .002 + Math.random() * .004, a: .16 + Math.random() * .22 }));
 const stars = Array.from({ length: 150 }, () => ({ x: Math.random(), y: Math.random() ** 1.4 * .8, r: .5 + Math.random() ** 3 * 1.5, p: Math.random() * 7 }));
 
+function star(g, x, y, r) {
+  g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, k = i % 2 ? r * .42 : r; g.lineTo(x + Math.sin(a) * k, y - Math.cos(a) * k); } g.fill();
+}
 function sky(g, W, H, s, p, lean) {
   const night = span(p, .69, .84), base = world(p).sky, cols = base.map((c, i) => mixc(c, NIGHT[i], night));
   let f = g.createLinearGradient(0, 0, 0, H);
@@ -56,15 +62,28 @@ function sky(g, W, H, s, p, lean) {
     g.globalAlpha = 1;
   }
   // Up to mid morning, then all the way down
-  const up = span(p, .04, .34), set = span(p, .42, .8);
-  const cx = W / 2 - lean * 16 + up * W * (W > 768 ? .14 : .05), cy = H * (.665 - up * .16 + set * .95), r = Math.min(W * .3, H * .2) * (1 + set * .25);
+  const up = span(p, .04, .17), set = span(p, .69, .82), wide = W > 768;
+  const cx = W / 2 - lean * 16 + up * W * (wide ? .2 : 0), cy = H * (.665 - up * (wide ? .335 : .235) + set * .95), r = Math.min(W * .3, H * .2) * (1 + up * (wide ? .12 : -.08));
+  // It flips like a coin on the way from one market to the next
+  const now = world(p), turn = now.i + now.t, coin = COINS[Math.round(turn)], face = Math.max(.03, Math.abs(Math.cos(turn * Math.PI)));
   if (cy - r < H) {
     f = g.createRadialGradient(cx, cy, r * .4, cx, cy, r * 3.4);
     f.addColorStop(0, 'rgba(255,240,205,.85)'); f.addColorStop(.35, 'rgba(255,214,170,.34)'); f.addColorStop(1, 'rgba(255,200,170,0)');
     g.globalAlpha = 1 - night; g.fillStyle = f; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
-    f = g.createLinearGradient(0, cy - r, 0, cy + r);
-    f.addColorStop(0, rgba(mixc([255, 246, 218], [255, 206, 140], set))); f.addColorStop(1, rgba(mixc(mixc(base[3], [255, 120, 90], .28), [255, 96, 84], set)));
-    g.fillStyle = f; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+    if (coin) { f = g.createLinearGradient(-r, -r, r, r); f.addColorStop(0, rgba(coin[1])); f.addColorStop(1, rgba(coin[2])); }
+    else { f = g.createLinearGradient(0, -r, 0, r); f.addColorStop(0, rgba([255, 246, 218])); f.addColorStop(1, rgba(mixc(base[3], [255, 120, 90], .28))); }
+    g.save(); g.translate(cx, cy); g.scale(face, 1);
+    g.fillStyle = f; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill();
+    if (coin) {
+      g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = r * .035; g.beginPath(); g.arc(0, 0, r * .97, 0, 7); g.stroke();
+      g.fillStyle = g.strokeStyle = rgba(coin[3], .95); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      if (coin[0] === '€') for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; star(g, Math.sin(a) * r * .8, -Math.cos(a) * r * .8, r * .085); }
+      else { g.lineWidth = r * .02; g.beginPath(); g.arc(0, 0, r * .84, 0, 7); g.stroke(); }
+      g.font = `800 ${r * (coin[0].length > 1 ? .86 : 1.12)}px Archivo, system-ui, sans-serif`;
+      const m = g.measureText(coin[0]); g.fillText(coin[0], 0, (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+      g.textBaseline = 'alphabetic';
+    }
+    g.restore();
   }
   for (const c of clouds) {
     const w = c.w * W + 60, x = ((c.x + c.v * s) % 1.4 - .2) * W, y = (c.y - .5) * H * (1 + p * .8) + H * (.5 - p * .06);
@@ -139,7 +158,7 @@ function glitter(hero, cv) {
   const add = (e, n) => { const b = cv.getBoundingClientRect(), t = performance.now() / 1000; for (let i = 0; i < n && burst.length < 160; i++) { const a = Math.random() * 6.3, v = 10 + Math.random() * 50; burst.push({ x: e.clientX - b.left, y: e.clientY - b.top, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 12, z: 4 + Math.random() ** 2 * 14, c: i % 3, t, life: .7 + Math.random() * .9 }); } };
   if (!still) { hero.addEventListener('pointermove', e => add(e, 2), { passive: true }); hero.addEventListener('pointerdown', e => add(e, 26), { passive: true }); }
   return (s, p) => {
-    const [g, W, H] = fit(cv); g.clearRect(0, 0, W, H); g.globalCompositeOperation = 'lighter';
+    const [g, W, H] = fit(cv), at = world(p), sparks = SPARKS[p > .74 ? 0 : Math.round(at.i + at.t)]; g.clearRect(0, 0, W, H); g.globalCompositeOperation = 'lighter';
     for (const q of air) { const a = Math.max(0, Math.sin(s * q.v + q.p)) ** 3; if (a < .02 || q.y > .9 || (p > .8 && q.y > .06) || (q.y > .06 && q.y < .5 && (W < 769 || (p < .15 ? Math.abs(q.x - .5) < .28 : q.x < .5)))) continue; g.globalAlpha = a * .9; g.drawImage(sparks[q.c], q.x * W - q.z / 2, q.y * H - q.z / 2, q.z, q.z); }
     const now = performance.now() / 1000;
     for (let i = burst.length; i--;) { const q = burst[i], d = now - q.t, k = d / q.life; if (k >= 1) { burst.splice(i, 1); continue; } const z = q.z * (1 - k * .5); g.globalAlpha = Math.max(0, (1 - k) * (.55 + .45 * Math.sin(d * 22 + q.z))); g.drawImage(sparks[q.c], q.x + q.vx * d - z / 2, q.y + q.vy * d + 34 * d * d - z / 2, z, z); }

@@ -68,6 +68,7 @@ body{padding-bottom:40px}
 .row:last-child{border-bottom:none}
 .row:hover{background:rgba(255,255,255,0.03)}
 .row-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tick .coins{--coin:16px}.row-top .coins{--coin:26px;min-width:46px}
 .row-key{font-family:var(--sans);font-size:14px;font-weight:600;min-width:78px}
 .row-name{font-size:13.5px;color:var(--muted);flex:1;min-width:90px}
 .tagb{font-family:var(--sans);font-size:12.5px;font-weight:700;letter-spacing:.01em;padding:3px 8px;border-radius:999px;white-space:nowrap}
@@ -342,7 +343,7 @@ function impactSection(d) {
     const q = d.quotes?.[i.key];
     return '<div class="row">' +
       '<div class="row-top">' +
-        '<span class="row-key">' + esc(meta.disp) + '</span>' +
+        (coins(meta.disp) || '<span class="coins"></span>') + '<span class="row-key">' + esc(meta.disp) + '</span>' +
         '<span class="row-name">' + esc(meta.name) +
           (q ? ' · ' + (q.changePct >= 0 ? '+' : '') + q.changePct.toFixed(2) + '% today' : '') + '</span>' +
         '<span class="tagb ' + (lab.dir > 0 ? 'up' : lab.dir < 0 ? 'down' : 'flat') + '">' + lab.word + '</span>' +
@@ -454,7 +455,7 @@ function eventHtml(e, d, now) {
       (info.what ? '<div class="why-line"><b>' + 
         esc(THEMES[info.theme]?.label || 'Scheduled release') + '</b>' + esc(info.what) + '</div>' : '') +
       (syms.length ? '<div style="font-size:13.5px;color:var(--muted);margin:6px 0 4px">Moves:</div>' +
-        '<div class="tickers">' + syms.map(s => '<span class="tick">' + esc(INSTRUMENTS[s].disp) + '</span>').join('') + '</div>' : '') +
+        '<div class="tickers">' + syms.map(s => '<span class="tick">' + coins(INSTRUMENTS[s].disp) + ' ' + esc(INSTRUMENTS[s].disp) + '</span>').join('') + '</div>' : '') +
       (related.length
         ? '<div style="font-size:13.5px;color:var(--muted);margin:10px 0 4px">Headlines around it:</div>' +
           related.slice(0, 4).map(a => '<div class="cal-art">' +

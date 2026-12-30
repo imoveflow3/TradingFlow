@@ -1,6 +1,42 @@
 /* The site header, phone tab bar and footer, written once for every page.
    Put <header class="tf-head" id="tf-head"></header> first in the page and load
    this right after it, without defer, so the menu is there on first paint. */
+/* Each market wears the color of its money: euro-flag blue, the purple twenty
+   pound note, dollar-bill green. coins('EUR/USD') draws them, money('EUR/USD')
+   gives the two colors. The symbol sits in data-s so it never becomes page text. */
+(function () {
+  var M = {
+    USD: ['$', '#85bb65', '#0c2412'], EUR: ['€', '#2f6bff', '#ffe04a'], GBP: ['£', '#9b5cf2', '#ffffff'], JPY: ['¥', '#ff9dbd', '#4a0f26'],
+    CHF: ['Fr', '#e23b34', '#ffffff'], CAD: ['C$', '#f26a3d', '#2b0a00'], AUD: ['A$', '#f5c400', '#00502b'], NZD: ['NZ', '#dce5ec', '#10161c'],
+    BTC: ['₿', '#f7931a', '#2e1500'], ETH: ['Ξ', '#8f9bff', '#0e1240'], SOL: ['S', '#b574ff', '#1d0540'],
+    XAU: ['Au', '#ffcf40', '#3d2800'], XAG: ['Ag', '#c3ced8', '#1a232b'],
+    SPX: ['500', '#85bb65', '#0c2412'], NDX: ['100', '#1fc8d8', '#002a30'], DJI: ['30', '#6c9cf5', '#04163c'], RTY: ['2K', '#a9b7c9', '#111b28'],
+    CL: ['Oil', '#a97b4f', '#1d0f02'], NG: ['Gas', '#62c0ff', '#03243c']
+  };
+  var ALIAS = { NAS100: 'NDX', NQ: 'NDX', SPX500: 'SPX', ES: 'SPX', GSPC: 'SPX', DJI30: 'DJI', YM: 'DJI', GC: 'XAU', GOLD: 'XAU', SILVER: 'XAG', OIL: 'CL', NATGAS: 'NG', SI: 'XAG', DXY: 'USD', '6E': 'EUR', '6B': 'GBP', '6J': 'JPY', '6A': 'AUD', '6C': 'CAD' };
+  function codes(d) {
+    d = String(d).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (ALIAS[d] || M[d]) return [ALIAS[d] || d];
+    var a = d.slice(0, 3), b = d.slice(3);
+    if (!M[a] || !M[b]) return [];
+    // Everything here is priced in dollars, so only real currency pairs show two coins
+    return /^(XAU|XAG|BTC|ETH|SOL)$/.test(a) ? [a] : [a, b];
+  }
+  window.money = function (d) {
+    var c = codes(d); if (!c.length) return null;
+    // The dollar is in most pairs, so the other side gives the pair its color
+    if (c[0] === 'USD' && c[1]) c = [c[1], c[0]];
+    return [M[c[0]][1], M[c[1] || c[0]][1]];
+  };
+  window.coins = function (d) {
+    var c = codes(d);
+    return c.length ? '<span class="coins" aria-hidden="true">' + c.map(function (k) { var m = M[k]; return '<i class="l' + m[0].length + '" data-s="' + m[0] + '" style="--c:' + m[1] + ';--t:' + m[2] + '"></i>'; }).join('') + '</span>' : '';
+  };
+  window.wear = function (el, d) {
+    var m = window.money(d); if (!el) return;
+    if (m) { el.style.setProperty('--m1', m[0]); el.style.setProperty('--m2', m[1]); } else { el.style.removeProperty('--m1'); el.style.removeProperty('--m2'); }
+  };
+})();
 (function () {
   'use strict';
   var I = function (d) {

@@ -5172,6 +5172,7 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
       <!-- ── ABOVE FOLD: fills full viewport height ── -->
       <div id="chart-above-fold">
       <div class="ct">
+        <span id="ct-coin"></span>
         <select class="ct-pair" aria-label="Market" id="chartPairSelect" onchange="updateChartPair()">
             <optgroup label="Currencies">
               <option value="EURUSD">EUR/USD</option>
@@ -8693,6 +8694,7 @@ let _chartFeedInt = null, _chartQuoteInt = null, _chartDay = null;
 function chartUnavailable(){ showToast('Live prices did not load. Try again in a minute.','r'); }
 
 async function loadChart(){
+  document.getElementById('ct-coin').innerHTML = coins(currentPair); wear(document.getElementById('page-chart'), currentPair);
   stopLive();
   clearInterval(_chartFeedInt); clearInterval(_chartQuoteInt);
   clearTimeout(_reconnectTimer);
