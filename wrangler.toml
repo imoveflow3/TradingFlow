@@ -5,3 +5,9 @@ compatibility_date = "2026-10-01"
 
 [ai]
 binding = "AI"
+
+# Community: shared bots, uses, likes and reports. Tables are in tools/community.sql.
+[[d1_databases]]
+binding = "DB"
+database_name = "tradingflow"
+database_id = "178b5a32-815c-4da5-81b8-4ce98957cdcd"
