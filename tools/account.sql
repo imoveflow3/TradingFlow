@@ -12,3 +12,5 @@ CREATE TABLE IF NOT EXISTS alerts (uid TEXT NOT NULL, id TEXT NOT NULL, title TE
 CREATE TABLE IF NOT EXISTS outbox (endpoint TEXT NOT NULL, id TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (endpoint, id));
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
 INSERT OR IGNORE INTO meta (k, v) VALUES ('tick', '0');
+-- Who pays, kept in step with Stripe (functions/lib/pay.js also makes this the first time it is needed)
+CREATE TABLE IF NOT EXISTS members (uid TEXT PRIMARY KEY, customer TEXT NOT NULL, sub TEXT NOT NULL, status TEXT NOT NULL, until INTEGER NOT NULL, ending INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL);

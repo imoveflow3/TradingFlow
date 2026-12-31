@@ -11,3 +11,8 @@ binding = "AI"
 binding = "DB"
 database_name = "tradingflow"
 database_id = "178b5a32-815c-4da5-81b8-4ce98957cdcd"
+
+# The paywall. "on" only takes effect once STRIPE_SECRET_KEY, STRIPE_PRICE_ID and
+# STRIPE_WEBHOOK_SECRET are saved as secrets in Cloudflare. Never put those in this file.
+[vars]
+PAYWALL = "off"

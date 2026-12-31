@@ -5115,6 +5115,7 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
           <article class="u-card"><div class="u-top"><h3>Next big news</h3><a href="news.html">All news</a></div><div id="h-cal"><p class="u-load">Loading…</p></div></article>
           <article class="u-card"><div class="u-top"><h3>Strongest stocks</h3><a href="picks.html">All stocks</a></div><div id="h-stocks"><p class="u-load">Loading…</p></div></article>
           <article class="u-card"><div class="u-top"><h3>Learn</h3><a href="strategy.html">All strategies</a></div><a class="u-learn" href="strategy.html"><span data-draw="trend"></span><b>Buy the dip in a rising market</b></a><a class="u-row" href="strategy.html"><b>How the market score works</b><small>4 steps</small></a><a class="u-row" href="./#strategies"><b>Strategies you can copy</b><small>With code</small></a><a class="u-row" href="./#bots"><b>Set up a trading bot</b><small>5 guides</small></a></article>
+          <article class="u-card u-join" id="u-join" hidden><div><h3>Members get the rest</h3><p>All 14 market scores, every bot and backtest, the news calendar, stock rankings and the community.</p></div><a class="tf-btn" href="join.html">See what you get for $9 a month</a></article>
           <article class="u-card u-true"><div><h3 id="h-test-head">We tested our market score on past trades</h3><p id="h-verdict"></p><a href="strategy.html#results">See the full test</a></div><div id="h-curve"></div></article>
         </div>
       </section>
@@ -6755,13 +6756,15 @@ function activePage(){
 }
 const PAGE_KEY = {'page-home':'home','page-chart':'chart','page-firms':'strategies','page-agent':'bots'};
 // Community sends people here to sign up, then gets them back
-let _backTo = new URLSearchParams(location.search).get('next') === 'community' ? 'community.html' : '';
+let _backTo = { community: 'community.html', join: 'join.html' }[new URLSearchParams(location.search).get('next')] || '';
 function goPage(id){
   if(_backTo && _authUser){ location.href = _backTo; return; }
   if(id === 'page-news'){ location.href = 'news.html'; return; }
   if(id === 'page-strategy'){ location.href = 'strategy.html'; return; }
   const el = document.getElementById(id);
   if(!el) return;
+  // Once the paywall is on, everything but home is for members
+  if(id !== 'page-home' && tfPay.on && !tfPay.in()){ tfPay.join(PAGE_KEY[id] || 'chart'); return; }
   // Everything but home needs an account
   if(id !== 'page-home' && !_authUser){
     _wantPage = id;
@@ -14569,21 +14572,40 @@ _fbAuth.onAuthStateChanged(async function(user){
   }
 });
 
-function _onLoggedIn(){
+async function _onLoggedIn(){
   authHideWall(true);
+  await tfPay.ready;
+  if(tfPay.on && !tfPay.in() && !_backTo){
+    const m = await tfPay.pass(_authUser);
+    // The page was filled in as a visitor, so load it again as a member
+    if(m.member && tfPay.in() && !_wantPage){ location.reload(); return; }
+  }
   const btn = document.getElementById('hero-main-btn');
   if(btn){ btn.textContent = 'Open the chart'; btn.onclick = function(){ goPage('page-chart'); }; }
   document.getElementById('auth-topbar-slot').style.display = 'flex';
   document.getElementById('head-signup').hidden = true;
+  _payHero();
   if(_backTo) goPage('page-home'); else if(_wantPage) goPage(_wantPage);
 }
 
-function _onLoggedOut(){
+// Visitors who have not joined see the price instead of a free sign-up
+function _payHero(){
+  if(!tfPay.on || tfPay.in()) return;
+  const btn = document.getElementById('hero-main-btn');
+  if(btn){ btn.textContent = 'Join for $9 a month'; btn.onclick = function(){ tfPay.join(); }; }
+  document.getElementById('head-signup').textContent = 'Sign in';
+}
+tfPay.ready.then(_payHero);
+
+async function _onLoggedOut(){
+  await tfPay.ready;
+  if(tfPay.in()){ await tfPay.post(null, { do: 'out' }); if(tfPay.on){ location.reload(); return; } }
   const btn = document.getElementById('hero-main-btn');
   if(btn){ btn.textContent = 'Sign up free'; btn.onclick = heroPrimaryClick; }
   document.getElementById('auth-topbar-slot').style.display = 'none';
   document.getElementById('head-signup').hidden = false;
-  if(_wantPage || _backTo) authShowWall('signup');
+  _payHero();
+  if(_backTo) authShowWall('signup'); else if(_wantPage){ if(tfPay.on) tfPay.join(PAGE_KEY[_wantPage] || 'chart'); else authShowWall('signup'); }
 }
 
 // ── Admin owner ──
@@ -15269,10 +15291,13 @@ async function pfChangePassword(){
 async function pfDeleteAccount(){
   const confirmed = confirm('⚠️ Are you sure you want to permanently delete your account? This cannot be undone.');
   if(!confirmed) return;
-  const confirmed2 = confirm('Last chance — ALL your data will be deleted forever. Delete now?');
+  const confirmed2 = confirm('Last chance — ALL your data will be deleted forever.' + (tfPay.on ? ' If you have a membership, it ends now and you will not be charged again.' : '') + ' Delete now?');
   if(!confirmed2) return;
   try{
-    // Shared bots, likes and counts go first, while the sign-in still works
+    // Stop the membership before anything else, so a deleted account can never be charged
+    const plan = await tfPay.post(_authUser, { do:'close' });
+    if(!plan.ok && plan.error !== 'off') throw new Error('Your membership could not be cancelled, so nothing was deleted. Try again in a minute.');
+    // Shared bots, likes and counts go next, while the sign-in still works
     const gone = await fetch('/api/community', { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + await _authUser.getIdToken() }, body:JSON.stringify({ do:'wipe' }) });
     if(!gone.ok && gone.status !== 503) throw new Error('Your shared bots could not be removed. Try again in a minute.');
     // Delete Firestore doc

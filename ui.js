@@ -133,6 +133,23 @@
     });
   });
 
+  // ── Members. The real lock is on the server (functions/api/_middleware.js); this only sends people to the right page.
+  var mem = function (k, v) { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch (e) {} };
+  var kept = (mem('tf_pay') || '').split(',');
+  var P = window.tfPay = {
+    on: kept[0] === '1',
+    in: function () { return /(^|; )tf_in=1/.test(document.cookie); },
+    join: function (to) { location.href = 'join.html' + (to ? '?to=' + to : ''); },
+    post: function (user, body) {
+      return Promise.resolve(user ? user.getIdToken() : '').then(function (t) {
+        return fetch('/api/pay', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify(body) });
+      }).then(function (x) { return x.json(); }).catch(function () { return { error: 'net' }; });
+    },
+    pass: function (user, session) { return P.post(user, session ? { do: 'pass', session: session } : { do: 'pass' }); }
+  };
+  P.ready = Date.now() - kept[1] < 6e5 ? Promise.resolve() : fetch('/api/pay').then(function (x) { return x.json(); }).then(function (x) { P.on = !!x.on; mem('tf_pay', (P.on ? 1 : 0) + ',' + Date.now()); }).catch(function () {});
+  if (['community', 'news', 'picks', 'strategy', 'guide'].indexOf(file) >= 0) P.ready.then(function () { if (P.on && !P.in()) location.replace('join.html?to=' + file); });
+
   // The phone's status bar takes the color of the header, in light and dark
   var tint = function () { var m = document.querySelector('meta[name=theme-color]'), c = getComputedStyle(head).backgroundColor; if (m && c && c.indexOf('rgba(0, 0, 0, 0)') < 0) m.content = c; };
   document.addEventListener('DOMContentLoaded', function () { tint(); new MutationObserver(tint).observe(document.body, { attributes: true, attributeFilter: ['class'] }); });

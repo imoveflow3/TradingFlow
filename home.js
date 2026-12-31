@@ -27,10 +27,12 @@ const MARKETS = [
 const LABEL = { '1W': 'Week', '1D': 'Day', '4H': '4h', '1H': '1h', '15M': '15m', '5M': '5m', '1M': '1m' };
 
 const found = {}, quotes = {};
-let picked = null, chosen = false;
+let picked = null, chosen = false, teaser = false;
 
 const STALE = 6 * 60e3, byKey = Object.fromEntries(MARKETS.map(m => [m.key, m]));
 const take = r => { const m = byKey[r?.k]; if (!m) return; found[m.key] = { ...r, m }; paint(m); };
+// Visitors get Bitcoin in full and only the names of the rest. The server decides that, not this page.
+function tease() { teaser = true; document.body.classList.add('tease'); $('u-join').hidden = false; $('fl-cols').append(...[...$('fl-cols').children].sort((a, b) => (b.dataset.k === 'BTCUSD') - (a.dataset.k === 'BTCUSD'))); }
 const one = m => get('/api/board?k=' + m.key).then(take);
 
 const side = r => r.verdict === 'NEUTRAL' ? '' : r.lean > 0 ? 'up' : 'down';
@@ -40,6 +42,7 @@ function buildWall() {
   $('fl-cols').innerHTML = MARKETS.map(m => `<button class="fl-m" data-k="${m.key}" aria-pressed="false" aria-label="${esc(m.name)}, checking" style="--m1:${money(m.key)[0]}">${coins(m.key)}<b>${esc(m.short)}</b><span><i></i></span><small>…</small></button>`).join('');
   $('fl-cols').onclick = e => {
     const b = e.target.closest('.fl-m');
+    if (b && found[b.dataset.k]?.locked) { tfPay.join('chart'); return; }
     if (!b || !found[b.dataset.k]) return;
     chosen = true; show(b.dataset.k);
     const box = $('fl-stage').parentElement;
@@ -49,6 +52,7 @@ function buildWall() {
 
 function paint(m) {
   const b = document.querySelector(`.fl-m[data-k="${m.key}"]`), r = found[m.key], q = quotes[m.sym], small = b.querySelector('small');
+  if (r?.locked) { b.classList.add('lock'); small.textContent = 'Locked'; small.className = ''; b.setAttribute('aria-label', m.name + ', members only'); return; }
   small.textContent = q ? pct(q.changePct) : '–';
   small.className = q ? dirClass(q.changePct) : '';
   if (!r) return;
@@ -71,7 +75,8 @@ function show(key) {
 }
 
 function summary() {
-  const all = Object.values(found);
+  const all = Object.values(found).filter(r => !r.locked);
+  if (teaser && all.length) { $('fl-sum').textContent = 'Bitcoin is open to everyone. Members see all 14 markets.'; show('BTCUSD'); return; }
   if (!all.length) { $('fl-sum').textContent = 'Live prices did not load. Refresh to try again.'; $('fl-stage').innerHTML = '<p class="u-load">No live prices right now. Refresh to try again.</p>'; return; }
   const up = all.filter(r => side(r) === 'up').length, down = all.filter(r => side(r) === 'down').length, calm = all.length - up - down;
   const top = all.reduce((a, b) => Math.abs(b.lean) > Math.abs(a.lean) ? b : a);
@@ -82,8 +87,10 @@ function summary() {
 
 async function prices() {
   try {
+    const first = !Object.keys(quotes).length;
     Object.assign(quotes, (await get('/api/quotes?symbols=' + encodeURIComponent(MARKETS.map(m => m.sym).join(',')))).quotes);
     MARKETS.forEach(paint);
+    if (first && picked) show(picked); // the chart can arrive before its price
     rangeLabels();
     $('u-tick').innerHTML = ['BTCUSD', 'XAUUSD', 'SPX500', 'NAS100', 'EURUSD', 'USDJPY'].map(k => { const m = MARKETS.find(x => x.key === k), q = quotes[m.sym]; return q ? `<a href="./#chart=${k}" style="--m1:${money(k)[0]}"><span>${coins(k)}${esc(m.name)}</span><b>${fmt(q.price, m.dec)}</b><em class="${dirClass(q.changePct)}">${pct(q.changePct)}</em></a>` : ''; }).join('');
   } catch { /* the lean still shows without today's change */ }
@@ -91,10 +98,11 @@ async function prices() {
 
 // One request brings every market. Only the ones that have aged are asked for again.
 async function wall() {
-  const { rows } = await get('/api/board').catch(() => ({ rows: [] }));
+  const { rows, teaser: part } = await get('/api/board').catch(() => ({ rows: [] }));
+  if (part && !teaser) tease();
   rows.forEach(take);
   if (rows.length) { summary(); ranges(); }
-  const old = MARKETS.filter(m => !(Date.now() - found[m.key]?.at < STALE)), was = Object.keys(found).length;
+  const old = MARKETS.filter(m => !found[m.key]?.locked && !(Date.now() - found[m.key]?.at < STALE)), was = Object.keys(found).length;
   await Promise.all(Array.from({ length: 4 }, async () => { for (let m; (m = old.shift());) await one(m).catch(() => {}); }));
   if (!rows.length || Object.keys(found).length > was) ranges();
   summary();
@@ -106,7 +114,7 @@ async function stocks() {
     const spy = series.SPY, spy3m = (spy.c.at(-1) / spy.c.at(-64) - 1) * 100;
     const rows = STOCKS.filter(s => series[s[0]] && spy.t - series[s[0]].t < 5 * 86400).map(s => scoreStock(s, series[s[0]], spy3m)).sort((a, b) => b.n - a.n || b.m3 - a.m3).slice(0, 5);
     $('h-stocks').innerHTML = rows.map(r => `<a class="u-row st" href="picks.html"><div><b>${esc(r.name.replace(/,? (Inc\.?|Holdings|Co\.|Corp\.?|Corporation|Ltd\.?)$/, ''))}</b><small>${r.t}, ${r.n}/7 checks</small></div>${sparkline(r.c.slice(-64), { label: r.t + ', last three months' })}<em class="${dirClass(r.m3)}">${(r.m3 >= 0 ? '+' : '−') + Math.abs(r.m3).toFixed(1)}%</em></a>`).join('') + '<p class="u-next"><small>Change over the last three months.</small></p>';
-  } catch { $('h-stocks').innerHTML = '<p class="tf-err">Stock prices did not load. Refresh to try again.</p>'; }
+  } catch (e) { if (/ 402$/.test(e.message)) return; $('h-stocks').innerHTML = '<p class="tf-err">Stock prices did not load. Refresh to try again.</p>'; }
 }
 
 const MONEY = { USD: 'the US dollar', EUR: 'the euro', GBP: 'the pound', JPY: 'the yen', CHF: 'the Swiss franc', CAD: 'the Canadian dollar', AUD: 'the Australian dollar', NZD: 'the New Zealand dollar', CNY: 'the Chinese yuan' };
@@ -129,7 +137,7 @@ async function calendar() {
     $('h-cal').innerHTML = `<div class="u-count u-num" id="fl-count"></div><p class="u-next"><b>${esc(big.title)}</b>, ${when(big.t)} your time. ${moves(big)}.</p>
       ${rest.sort((a, b) => a.t - b.t).map(e => `<a class="u-row" href="news.html"><div><b>${esc(e.title)}</b><small>${moves(e)}</small></div><em>${when(e.t)}</em></a>`).join('')}`;
     countdown();
-  } catch { $('h-cal').innerHTML = `<p class="u-load">The calendar did not load. Refresh to try again.</p>`; }
+  } catch (e) { if (/ 402$/.test(e.message)) return; $('h-cal').innerHTML = `<p class="u-load">The calendar did not load. Refresh to try again.</p>`; }
 }
 
 async function test() {

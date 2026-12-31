@@ -145,3 +145,10 @@ body:has(#page-home.active) .tf-head .tf-icon-btn{display:none}
 .td-dots i{width:20px;height:7px;border-radius:4px;background:rgba(170,220,240,.28)}
 .td-dots i.on{background:var(--cyan)}
 @media(max-width:768px){.u-today{grid-template-columns:1fr;margin-bottom:48px;padding:22px 20px}.td-act{justify-content:flex-start}}
+/* Visitors who have not joined: the cards behind the paywall are gone, not blurred */
+.tease .u-grid .u-card:has(#h-cal),.tease .u-grid .u-card:has(#h-stocks),.tease .u-grid .u-card:has(.u-learn),.tease .u-true a,.tease .u-axis,.tease .u-today{display:none!important}
+.fl-m.lock{color:var(--soft)}.fl-m.lock .coins{opacity:.55}.fl-m.lock span:not(.coins) i{display:none}
+.u-join{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;gap:24px}.u-join[hidden]{display:none}
+.u-join h3{font-size:clamp(20px,2.2vw,28px);font-weight:700}.u-join p{margin-top:8px;font-size:16px;line-height:1.5;color:#cfe3f0;max-width:56ch}
+.u-join .tf-btn{flex:none;min-height:52px}
+@media(max-width:768px){.u-join{flex-direction:column;align-items:stretch}.u-join .tf-btn{white-space:normal;text-align:center}}

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<title>Join TradingFlow</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml"/>
+<link rel="apple-touch-icon" href="icons/apple-180.png"/>
+<link rel="manifest" href="manifest.webmanifest"/>
+<meta name="theme-color" content="#04101f"/>
+<meta name="robots" content="noindex"/>
+<meta name="description" content="Charts, trading bots, backtests and market news for $9 a month."/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet"/>
+<style>*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}</style>
+<link rel="stylesheet" href="ui.css"/>
+<style>
+.jn{display:grid;grid-template-columns:minmax(0,6fr) minmax(320px,5fr);gap:32px 64px;align-items:start;padding-bottom:70px}
+.jn h1{font-size:clamp(30px,4.4vw,52px)}
+.jn-l>p{margin-top:16px;font-size:18px;line-height:1.55;color:var(--soft);max-width:46ch}
+.jn ul{margin-top:30px;list-style:none;display:grid;gap:18px}
+.jn li b{display:block;font-size:18px;font-weight:700}.jn li{font-size:16px;line-height:1.5;color:var(--soft)}.jn li b{color:var(--fg)}
+.jn-c{padding:28px;border:1px solid var(--line);border-radius:18px;background:var(--panel)}
+.jn-p{font-size:62px;font-weight:760;letter-spacing:-.03em;line-height:1}.jn-p small{font-size:19px;font-weight:550;letter-spacing:0;color:var(--soft)}
+.jn-c>p{margin-top:12px;font-size:16px;line-height:1.5;color:var(--soft)}
+.jn-c .tf-btn{width:100%;min-height:54px;margin-top:20px;font-size:18px;justify-content:center}
+.jn-c .tf-btn[disabled]{opacity:.6;cursor:default}
+.jn-c a.sub{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:8px;color:var(--fg);font-size:15px;text-underline-offset:4px}
+.jn-true{margin-top:34px;padding:18px 20px;border-radius:12px;background:var(--panel2);font-size:16px;line-height:1.55;max-width:58ch}
+#jn-msg{min-height:1.5em;font-size:15px}
+@media(max-width:860px){.jn{grid-template-columns:minmax(0,1fr);gap:0}.jn-l{display:contents}.jn-c{order:1;margin-top:22px;padding:22px}.jn ul{order:2}.jn-l>.jn-true{order:3;margin-top:28px}.jn-p{font-size:52px}}
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+</head>
+<body>
+<header class="tf-head" id="tf-head"></header>
+<script src="ui.js"></script>
+<main class="tf-wrap jn">
+  <div class="jn-l">
+    <h1 class="tf-h1" id="jn-h">Get the whole trading desk</h1>
+    <p>Read a market, test an idea and practice it before you risk real money.</p>
+    <ul>
+      <li><b>14 markets, scored live</b>See which way each one leans on seven timeframes.</li>
+      <li><b>Bots you can test</b>Run one on years of past prices, then watch it practice with pretend money.</li>
+      <li><b>Your own bot, from plain words</b>Describe how you trade or upload a chart picture.</li>
+      <li><b>Community bots</b>Use what other people made and share yours.</li>
+      <li><b>News, big events and stocks</b>See what could move your market and when.</li>
+      <li><b>Phone alerts</b>Hear when your practice bot trades.</li>
+    </ul>
+    <p class="jn-true">TradingFlow does not promise profits. In our own tests the market score and most of the bots lost money. It is a place to learn and test, not a signal to copy.</p>
+  </div>
+  <aside class="jn-c">
+    <div class="jn-p">$9 <small>a month</small></div>
+    <p id="jn-t">It renews every month until you cancel. Cancel any time and keep access until the month you paid for ends.</p>
+    <button class="tf-btn" id="jn-go" disabled>Loading</button>
+    <p id="jn-msg" role="status"></p>
+    <a class="sub" id="jn-sub" href="./" >Back to home</a>
+    <p style="font-size:14px">Stripe handles the payment. TradingFlow never sees your card number.</p>
+  </aside>
+</main>
+<footer data-tf-foot></footer>
+<script type="module">
+firebase.initializeApp({ apiKey: 'AIzaSyCtbtIlVVR0gX-KORkdiR6xo4ea4ucVbw0', authDomain: 'tradingflow-ad756.firebaseapp.com', projectId: 'tradingflow-ad756', appId: '1:198560326062:web:2fc6fa027140fc7451683f' });
+const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), go = $('jn-go'), msg = t => { $('jn-msg').textContent = t; };
+const TO = { chart: './#chart', strategies: './#strategies', bots: './#bots', community: 'community.html', news: 'news.html', picks: 'picks.html', strategy: 'strategy.html', guide: 'guide.html' };
+if (TO[q.get('to')]) sessionStorage.setItem('tf_to', q.get('to')); const goal = () => { const t = sessionStorage.getItem('tf_to'); sessionStorage.removeItem('tf_to'); return TO[t] || './#chart'; };
+const set = (t, f) => { go.textContent = t; go.disabled = !f; go.onclick = f; };
+const WHY = { stripe: 'The payment page did not open. Try again in a minute.', signin: 'Your sign-in ran out. Sign in again.', off: 'Payments are not open yet.' }, fail = r => { msg(WHY[r?.error] || 'Something went wrong. Try again.'); };
+const open = async (u, what) => { go.disabled = true; msg('Opening the secure payment page.'); const r = await tfPay.post(u, { do: what }); if (r.url) { location.href = r.url; return; } if (r.member) { start(u); return; } go.disabled = false; fail(r); };
+async function start(u) {
+  await tfPay.ready;
+  if (!tfPay.on) { set('Open the chart', () => { location.href = './#chart'; }); msg('Payments are not open yet, so everything is free for now.'); return; }
+  if (!u) { set('Sign in with Google to join', () => { location.href = './?next=join'; }); msg(''); return; }
+  const session = q.get('session'); if (session) msg('Checking your payment.');
+  let r = await tfPay.pass(u, session); for (let i = 0; session && !r.member && i < 4; i++) { await new Promise(f => setTimeout(f, 1500)); r = await tfPay.pass(u, session); }
+  if (r.error) { fail(r); set('Try again', () => start(u)); return; }
+  if (r.member) {
+    if (session || sessionStorage.getItem('tf_to')) { if (tfPay.in()) { location.replace(goal()); return; } msg('Your browser is blocking cookies for this site. Allow them so your membership works.'); return; }
+    $('jn-h').textContent = 'You are a member'; set('Open the chart', () => { location.href = './#chart'; }); msg('');
+    $('jn-t').textContent = r.owner ? 'This is the owner account, so it is always open.' : r.late ? 'Your last payment did not go through. Update your card to keep access.' : `${r.ending ? 'Your plan ends' : 'Your plan renews'} on ${new Date(r.until * 1000).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}.`;
+    if (!r.owner) { $('jn-sub').textContent = 'Change card or cancel'; $('jn-sub').onclick = e => { e.preventDefault(); open(u, 'manage'); }; } return;
+  }
+  if (session) msg('We have not seen the payment yet. If you were charged, wait a minute and refresh. You will not be charged twice.'); else msg('');
+  set(r.was ? 'Join again for $9 a month' : 'Join for $9 a month', () => open(u, 'checkout'));
+}
+firebase.auth().onAuthStateChanged(start);
+</script>
+</body>
+</html>

@@ -28,6 +28,9 @@ const stmt = (text, args = []) => ({ bind: (...a) => stmt(text, a), all: async (
   first: async () => sql.prepare(text).get(...args) ?? null, run: async () => ({ meta: { changes: Number(sql.prepare(text).run(...args).changes) } }) });
 const DB = { prepare: t => stmt(t), batch: async list => { const out = []; for (const s of list) out.push(await s.run()); return out; } };
 
+// PAYWALL and the STRIPE_ settings can be given on the command line to try the paywall here
+const env = { DB, ASSETS: { fetch: q => file(new URL(q.url || q).pathname) }, ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k === 'PAYWALL' || k.startsWith('STRIPE_'))) };
+
 async function file(path) {
   let p = normalize(decodeURIComponent(path)).replace(/^(\.\.[/\\])+/, '');
   if (p.endsWith('/')) p += 'index.html';
@@ -45,14 +48,15 @@ createServer(async (req, res) => {
       const mod = await import(join(ROOT, 'functions/api', api[1] + '.js'));
       const body = []; for await (const c of req) body.push(c);
       const f = req.method === 'POST' ? mod.onRequestPost : mod.onRequestGet;
-      r = await f({ request: new Request(url, { method: req.method, headers: req.headers, body: req.method === 'POST' ? Buffer.concat(body) : undefined }), env: { DB, ASSETS: { fetch: q => file(new URL(q.url || q).pathname) } },
-        waitUntil: p => Promise.resolve(p).catch(() => {}) });
-    } else r = await file(url.pathname);
+      const request = new Request(url, { method: req.method, headers: req.headers, body: req.method === 'POST' ? Buffer.concat(body) : undefined }), waitUntil = p => Promise.resolve(p).catch(() => {});
+      r = await (await import(join(ROOT, 'functions/api/_middleware.js'))).onRequest({ request, env, next: (q = request) => f({ request: q, env, waitUntil }) });
+    } else if (url.pathname.startsWith('/data/')) r = await (await import(join(ROOT, 'functions/data/[[path]].js'))).onRequest({ request: new Request(url, { headers: req.headers }), env });
+    else r = await file(url.pathname);
   } catch (e) {
     r = new Response(String(e.message), { status: e.code === 'ENOENT' ? 404 : 500 });
     if (e.code === 'ENOENT') r = new Response(await readFile(join(ROOT, '404.html')).catch(() => 'not found'), { status: 404, headers: { 'Content-Type': 'text/html' } });
     else console.log(url.pathname, e);
   }
-  res.writeHead(r.status, Object.fromEntries(r.headers));
+  res.writeHead(r.status, { ...Object.fromEntries(r.headers), ...(r.headers.getSetCookie().length && { 'set-cookie': r.headers.getSetCookie() }) });
   res.end(Buffer.from(await r.arrayBuffer()));
 }).listen(PORT, () => console.log('http://localhost:' + PORT));
