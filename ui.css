@@ -32,31 +32,31 @@ button,input,select,textarea{font-family:inherit}
 .tf-nav{display:flex;gap:4px;height:100%}
 .tf-link{display:flex;align-items:center;padding:0 13px;font-size:15px;font-weight:550;color:var(--soft);text-decoration:none;border-bottom:2px solid transparent;border-top:2px solid transparent}
 .tf-link svg{display:none}
-.tf-link:hover{color:var(--fg)}
+@media(hover:hover){.tf-link:hover{color:var(--fg)}}
 .tf-link[aria-current]{color:var(--fg);border-bottom-color:var(--blue)}
 #tf-head-end{margin-left:auto;display:flex;align-items:center;gap:8px}
 .tf-sub{display:flex;gap:6px;padding:8px var(--gut);border-top:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
 .tf-sub[hidden]{display:none}
 .tf-sub::-webkit-scrollbar{display:none}
 .tf-sub a{flex:none;padding:7px 13px;border-radius:7px;font-size:14px;font-weight:550;color:var(--soft);text-decoration:none}
-.tf-sub a:hover{color:var(--fg)}
+@media(hover:hover){.tf-sub a:hover{color:var(--fg)}}
 .tf-sub a[aria-current]{background:var(--panel2);color:var(--fg)}
 .tf-icon-btn{width:38px;height:38px;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--soft);cursor:pointer}
-.tf-icon-btn:hover{background:var(--panel2);color:var(--fg)}
+@media(hover:hover){.tf-icon-btn:hover{background:var(--panel2);color:var(--fg)}}
 .tf-icon-btn svg{width:18px;height:18px}
 .tf-tabs{display:none}
 
 /* ── Buttons, footer ── */
 .tf-btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 22px;border-radius:9px;border:1px solid transparent;background:var(--blue);color:#06101f;font-size:16px;font-weight:650;text-decoration:none;cursor:pointer}
 body.light .tf-btn{color:#fff}
-.tf-btn:hover{filter:brightness(1.08)}
+@media(hover:hover){.tf-btn:hover{filter:brightness(1.08)}}
 .tf-btn.quiet{background:none;border-color:var(--line);color:var(--fg)}
 .tf-btn.small{min-height:38px;padding:0 15px;font-size:14px}
 .tf-foot{border-top:1px solid var(--line);margin-top:56px;padding:26px var(--gut) 34px;font-size:14px;color:var(--soft);display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between}
 .tf-foot p{max-width:56ch;line-height:1.5}
 .tf-foot nav{display:flex;flex-wrap:wrap;gap:8px 20px}
 .tf-foot a{color:var(--soft)}
-.tf-foot a:hover{color:var(--fg)}
+@media(hover:hover){.tf-foot a:hover{color:var(--fg)}}
 
 /* ── Charts from viz.js ── */
 .tf-spark{display:block;width:100%;height:34px}
@@ -92,12 +92,26 @@ body.light .tf-btn{color:#fff}
 #app{flex-direction:column!important;height:100vh;height:100dvh;max-height:none!important}
 #app>#main-area{min-height:0}
 
+/* Touch: no grey flash, no double-tap wait, no text selection when a button is held */
+html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+button,summary,select,[role=button],.tf-btn,.tf-tab,.tf-link,.tf-sub a{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+@media(hover:none){button:active,.tf-btn:active,.tf-tab:active,.tf-sub a:active,summary:active{opacity:.7}}
+
+/* "Better on a computer" note, phones only (ui.js) */
+.tf-pc{position:fixed;left:12px;right:12px;bottom:calc(var(--tabs) + 12px);z-index:130;padding:15px 16px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--fg);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.tf-pc b{display:block;font-size:17px;font-weight:700;line-height:1.3}
+.tf-pc p{margin-top:4px;font-size:15px;line-height:1.45;color:var(--soft)}
+.tf-pc div{display:flex;gap:8px;margin-top:10px}
+.tf-pc button{flex:1;min-height:44px;border:0;border-radius:8px;background:var(--panel);color:var(--fg);font:650 15px var(--sans);cursor:pointer}
+@media(min-width:769px){.tf-pc{display:none}}
+
 @media(max-width:768px){
   :root{--tabs:calc(58px + env(safe-area-inset-bottom))}
   .tf-bar{height:52px;padding:0 16px;gap:12px}
   .tf-nav{display:none}
-  .tf-sub{padding:7px 10px}
-  .tf-sub a{padding:9px 12px}
+  .tf-logo{min-height:44px;display:inline-flex;align-items:center}
+  .tf-sub{padding:3px 10px;overflow-x:auto;scrollbar-width:none}
+  .tf-sub a{display:flex;align-items:center;min-height:44px;padding:0 12px;white-space:nowrap}
   .tf-tabs{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:160;height:var(--tabs);padding-bottom:env(safe-area-inset-bottom);background:var(--panel);border-top:1px solid var(--line)}
   .tf-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;color:var(--soft);text-decoration:none;-webkit-tap-highlight-color:transparent}
   .tf-tab svg{width:22px;height:22px}
@@ -107,7 +121,7 @@ body.light .tf-btn{color:#fff}
   #main-area{padding-bottom:0!important}
   .tf-wrap{padding:24px 16px 0}
   .tf-foot{padding:22px 16px 28px}
-  .tf-foot nav a{padding:6px 0}
+  .tf-foot nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 4px 0 0}
   .tf-sec{margin-top:38px}
   input,select,textarea{font-size:16px!important}
 }

@@ -22,13 +22,13 @@ body:not(.light) .cm-hero h1{text-shadow:0 0 34px rgba(80,220,230,.55)}
 .cm-chips{display:flex;gap:7px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
 .cm-chips::-webkit-scrollbar{display:none}
 .cm-chips button{flex:none;min-height:40px;padding:0 15px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--soft);font-size:14.5px;font-weight:620;cursor:pointer}
-.cm-chips button:hover{color:var(--fg)}
+@media(hover:hover){.cm-chips button:hover{color:var(--fg)}}
 .cm-chips button[aria-pressed=true]{border-color:var(--cyan);background:color-mix(in srgb,var(--cyan) 14%,transparent);color:var(--fg)}
 .cm-sel{min-height:42px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--fg);font-size:15px;font-weight:600}
 .cm-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .cm-card{position:relative;display:flex;flex-direction:column;padding:17px 18px 15px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(170deg,color-mix(in srgb,var(--m1) 11%,var(--panel)),var(--panel) 55%);transition:border-color .2s,box-shadow .2s}
 .cm-card::before{content:"";position:absolute;top:-1px;left:8%;right:8%;height:2px;background:linear-gradient(90deg,transparent,var(--m1),var(--m2),transparent)}
-.cm-card:hover{border-color:color-mix(in srgb,var(--m1) 60%,var(--line));box-shadow:0 0 40px color-mix(in srgb,var(--m1) 16%,transparent)}
+@media(hover:hover){.cm-card:hover{border-color:color-mix(in srgb,var(--m1) 60%,var(--line));box-shadow:0 0 40px color-mix(in srgb,var(--m1) 16%,transparent)}}
 .cm-top{display:grid;grid-template-columns:78px minmax(0,1fr);gap:13px;align-items:center}
 .cm-top .lb-draw{align-self:center}
 .cm-top h3{font-size:17.5px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
@@ -46,9 +46,9 @@ body:not(.light) .cm-hero h1{text-shadow:0 0 34px rgba(80,220,230,.55)}
 .cm-foot>span{flex:1}
 .cm-like{display:inline-flex;align-items:center;gap:6px;min-height:40px;min-width:44px;justify-content:center;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:none;color:var(--soft);font-size:14.5px;font-weight:640;cursor:pointer}
 .cm-like svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2}
-.cm-like:hover{color:var(--fg)}.cm-like[aria-pressed=true]{color:var(--down)}.cm-like[aria-pressed=true] svg{fill:currentColor}
+@media(hover:hover){.cm-like:hover{color:var(--fg)}}.cm-like[aria-pressed=true]{color:var(--down)}.cm-like[aria-pressed=true] svg{fill:currentColor}
 a.lb-btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
-.lb-btn.warn:hover{border-color:var(--down);color:var(--down)}
+@media(hover:hover){.lb-btn.warn:hover{border-color:var(--down);color:var(--down)}}
 .cm-podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .cm-podium .cm-card{border-color:color-mix(in srgb,var(--m1) 42%,var(--line));box-shadow:0 0 44px color-mix(in srgb,var(--m1) 13%,transparent)}
 .cm-more{display:block;margin:22px auto 0}

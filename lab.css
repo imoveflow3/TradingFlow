@@ -1,7 +1,7 @@
 /* Scan, Bots and Backtest, beside the chart */
 .ct-lab{display:flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 .ct-lab button{min-height:36px;padding:0 14px;border:0;border-radius:7px;background:none;color:var(--fg);font-size:14.5px;font-weight:650;cursor:pointer}
-.ct-lab button:hover{background:var(--panel2)}
+@media(hover:hover){.ct-lab button:hover{background:var(--panel2)}}
 .ct-lab button[aria-pressed=true]{background:linear-gradient(100deg,#5fe8f5,#9df2c4 45%,#ffdf8f);color:#03101f}
 #lab{position:absolute;z-index:26;top:0;right:0;bottom:0;width:400px;display:flex;flex-direction:column;border-left:1px solid color-mix(in srgb,var(--m1) 45%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--m1) 12%,var(--ink)),var(--ink) 300px);transition:--m1 .5s}
 #lab-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 18px 28px}
@@ -41,14 +41,14 @@
 .lb-plan dt,.lb-stats dt{font-size:13px;color:var(--soft)}
 .lb-plan dd,.lb-stats dd{margin:2px 0 0;font-size:16px;font-weight:680;font-variant-numeric:tabular-nums}
 .lb-row{display:grid;grid-template-columns:46px 74px minmax(0,1fr) 88px;gap:10px;align-items:center;width:calc(100% + 16px);min-height:44px;margin:0 -8px;padding:5px 8px;border:0;border-radius:9px;background:none;color:var(--fg);font-size:14.5px;text-align:left;cursor:pointer}
-.lb-row:hover{background:color-mix(in srgb,var(--m1) 14%,transparent)}
+@media(hover:hover){.lb-row:hover{background:color-mix(in srgb,var(--m1) 14%,transparent)}}
 .lb-row[aria-current]{background:color-mix(in srgb,var(--m1) 24%,transparent);box-shadow:inset 3px 0 0 var(--m1)}
 .lb-row b{font-weight:660}.lb-row em{font-style:normal;font-weight:660;text-align:right;font-variant-numeric:tabular-nums}
 .lb-row small{display:block}
 .lb-row.sg{grid-template-columns:46px minmax(0,1fr) 50px}.lb-row.tr{grid-template-columns:40px minmax(0,1fr) 62px;border-radius:0;border-top:1px solid var(--line);margin:0;width:100%;padding:8px 0}
 .lb-row.cm{grid-template-columns:auto minmax(0,1fr) 62px}.lb-row.cm>span:not(.coins):first-child{grid-column:1/3}.lb-row.cm .coins{width:44px}
 .lb-btn{min-height:42px;padding:0 15px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--fg);font-size:14.5px;font-weight:640;cursor:pointer}
-.lb-btn:hover{border-color:var(--cyan)}
+@media(hover:hover){.lb-btn:hover{border-color:var(--cyan)}}
 .lb-btn.go{border-color:transparent;background:var(--blue);color:#03101f}
 body.light .lb-btn.go{color:#fff}
 .lb-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
@@ -116,7 +116,7 @@ body.light .lb-btn.go{color:#fff}
 .cr-err:empty,.cr-count:empty{display:none}.cr-err{margin-top:10px;font-size:15px;line-height:1.45;color:var(--amber)}
 .cr-starts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
 .cr-starts button{padding:8px 8px 11px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--fg);font-size:14.5px;font-weight:640;cursor:pointer}
-.cr-starts button:hover{border-color:var(--cyan)}.cr-starts .lb-draw{display:block;margin-bottom:8px}
+@media(hover:hover){.cr-starts button:hover{border-color:var(--cyan)}}.cr-starts .lb-draw{display:block;margin-bottom:8px}
 #cr-made h4{margin:18px 0 8px}#cr-made .lb-say{margin:6px 0 12px}
 .cr-notes{margin:10px 0 0;padding-left:18px;font-size:14.5px;line-height:1.5;color:var(--soft)}
 .cr-top input[type=text]{width:190px;min-height:38px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--fg);font-size:16px}
@@ -145,3 +145,4 @@ body.light .lb-btn.go{color:#fff}
 .al-acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 .al-note{min-height:1.5em;margin-top:12px;font-size:15px;color:var(--soft)}
 .al-more summary{padding:12px 0;font-size:15px;font-weight:600;cursor:pointer}
+a.lb-btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}

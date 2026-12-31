@@ -132,4 +132,27 @@
         '<a href="mailto:support.tradingflow@gmail.com">Email support</a></nav>';
     });
   });
+
+  // The phone's status bar takes the color of the header, in light and dark
+  var tint = function () { var m = document.querySelector('meta[name=theme-color]'), c = getComputedStyle(head).backgroundColor; if (m && c && c.indexOf('rgba(0, 0, 0, 0)') < 0) m.content = c; };
+  document.addEventListener('DOMContentLoaded', function () { tint(); new MutationObserver(tint).observe(document.body, { attributes: true, attributeFilter: ['class'] }); });
+
+  // Phones: say once that the site is better on a computer, with a way to send the link there.
+  // It comes back after 30 days. It never blocks the page.
+  function pcNote() {
+    var last = 0; try { last = +localStorage.getItem('tf_pc_note') || 0; } catch (e) {}
+    if (innerWidth > 768 || !matchMedia('(pointer:coarse)').matches || Date.now() - last < 2592e6) return;
+    var box = document.createElement('aside'); box.className = 'tf-pc'; box.setAttribute('aria-label', 'Better on a computer');
+    box.innerHTML = '<b>Better on a computer</b><p>It works here too, but the charts are bigger and the tools sit side by side on a computer.</p><div><button type="button">Send me the link</button><button type="button">Got it</button></div>';
+    var b = box.querySelectorAll('button'), url = location.origin + '/';
+    var done = function () { try { localStorage.setItem('tf_pc_note', Date.now()); } catch (e) {} box.remove(); };
+    b[1].onclick = done;
+    b[0].onclick = function () {
+      if (navigator.share) { navigator.share({ title: 'TradingFlow', url: url }).then(done, function () {}); return; }
+      var say = function (t) { b[0].textContent = t; };
+      if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { say('Link copied'); }, function () { say(location.host); }); else say(location.host);
+    };
+    document.body.appendChild(box);
+  }
+  document.addEventListener('DOMContentLoaded', function () { setTimeout(pcNote, 1500); });
 })();
