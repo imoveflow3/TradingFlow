@@ -101,6 +101,8 @@ async function wall() {
   const { rows, teaser: part } = await get('/api/board').catch(() => ({ rows: [] }));
   if (part && !teaser) tease();
   rows.forEach(take);
+  // A market the server has not worked out yet is still locked for visitors
+  if (teaser) MARKETS.forEach(m => { if (m.key !== 'BTCUSD' && !found[m.key]) take({ k: m.key, locked: true, day: [] }); });
   if (rows.length) { summary(); ranges(); }
   const old = MARKETS.filter(m => !found[m.key]?.locked && !(Date.now() - found[m.key]?.at < STALE)), was = Object.keys(found).length;
   await Promise.all(Array.from({ length: 4 }, async () => { for (let m; (m = old.shift());) await one(m).catch(() => {}); }));
