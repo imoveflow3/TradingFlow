@@ -3,7 +3,7 @@
 import { writeFileSync } from 'fs'; import { createRequire } from 'module';
 const { chromium } = createRequire(process.cwd() + '/')('playwright-core'), port = process.argv[2] || 8797, frames = +(process.argv[3] || 40);
 const b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu'] });
-await Promise.all([['chase.webp', 1600, 760, 1.2, .72], ['chase-phone.webp', 450, 650, 1.8, .7]].map(async ([name, w, h, dpr, q]) => {
+await Promise.all([['chase.webp', 1600, 760, 1.6, .74], ['chase-phone.webp', 450, 650, 2, .72]].map(async ([name, w, h, dpr, q]) => {
   const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: dpr }); await p.goto(`http://localhost:${port}/privacy.html`);
   const s = await p.evaluate(async ([frames, q]) => {
     document.body.innerHTML = '<div id="b" style="position:fixed;inset:0"></div>'; const { startChase, steepest, dress } = await import('/chase.js'); dress(await (await fetch('/crew.bin')).arrayBuffer());

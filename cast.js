@@ -59,6 +59,20 @@ function grow(field, lo, hi, c) { // surface nets: one vertex per cell the surfa
 // ─── A BODY ──────────────────────────────────────────────────
 let printTex; const R = (w, h, d, r, s = 3) => new RoundedBoxGeometry(w, h, d, s, r);
 
+/** Joins every still part under a group into one piece per kind of material. Same look, a fraction of the drawing work. */
+export function fuse(group, skip = [], deep = true) {
+  group.updateMatrixWorld(true); const inv = group.matrixWorld.clone().invert(), sets = new Map(), old = [], N = new T.Matrix3(), v = new T.Vector3();
+  (deep ? f => group.traverse(f) : f => group.children.slice().forEach(f))(o => { if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || Array.isArray(o.material) || skip.includes(o)) return; const m = o.material, k = [m.type, m.color?.getHexString(), m.roughness, m.metalness, m.map?.uuid, m.bumpMap?.uuid, m.alphaMap?.uuid, m.side, m.clearcoat, m.iridescence].join(); if (!sets.has(k)) sets.set(k, []); sets.get(k).push(o); old.push(o); });
+  const made = []; sets.forEach(list => {
+    const P = [], NN = [], U = [], I = []; list.forEach(o => { const g = o.geometry, a = g.attributes, m = inv.clone().multiply(o.matrixWorld), at = P.length / 3; N.getNormalMatrix(m); for (let i = 0; i < a.position.count; i++) { v.fromBufferAttribute(a.position, i).applyMatrix4(m); P.push(v.x, v.y, v.z); v.fromBufferAttribute(a.normal, i).applyMatrix3(N).normalize(); NN.push(v.x, v.y, v.z); U.push(a.uv ? a.uv.getX(i) : 0, a.uv ? a.uv.getY(i) : 0); } if (g.index) for (let i = 0; i < g.index.count; i++) I.push(g.index.getX(i) + at); else for (let i = 0; i < a.position.count; i++) I.push(i + at); });
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(NN, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I); const o = new T.Mesh(g, list[0].material); o.castShadow = list.some(q => q.castShadow); o.receiveShadow = list.some(q => q.receiveShadow); made.push(o);
+  }); old.forEach(o => o.removeFromParent()); made.forEach(o => group.add(o)); return group;
+}
+
+/** Softens the edge between two painted colors, so it reads as a clean line and not as steps. */
+function soften(g, times = 1) {
+  const a = g.attributes.color, ix = g.index.array, n = a.count; for (let t = 0; t < times; t++) { const s = new Float32Array(n * 3), w = new Float32Array(n), v = a.array; for (let i = 0; i < ix.length; i += 3) for (let k = 0; k < 3; k++) { const p = ix[i + k], q = ix[i + (k + 1) % 3]; for (let c = 0; c < 3; c++) { s[p * 3 + c] += v[q * 3 + c]; s[q * 3 + c] += v[p * 3 + c]; } w[p]++; w[q]++; } for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) v[i * 3 + c] = v[i * 3 + c] * .4 + s[i * 3 + c] / (w[i] || 1) * .6; }
+}
 /** kind 'bot' is the robot, 'man' is one of the crew. fine: size of the cloth triangles, smaller is smoother. */
 const worn = [], BIN = 20000;
 /** Clothes and dog, grown once by tools/bake-crew.mjs and saved in crew.bin, so no visitor waits for them. */
@@ -80,7 +94,7 @@ export function makeRider(kind, fine = .0155) {
     glass: phy({ color: '#ff8a2a', roughness: .06, metalness: .95, clearcoat: 1, clearcoatRoughness: .03, iridescence: 1, iridescenceIOR: 1.9, iridescenceThicknessRange: [260, 420] }), shoe: fab('#15171b', .7), sole: std({ color: '#eceef0', roughness: .6 }), lace: std({ color: '#f3f4f6', roughness: .8 }), glow: new T.MeshBasicMaterial({ color: '#bff3ff', toneMapped: false }),
     helmet: phy({ color: '#12263f', roughness: .5, clearcoat: .35, clearcoatRoughness: .4 }), navy: fab('#152c4a', .8), mitt: std({ color: '#16191f', roughness: .7 }) };
   const add = (g, mat, p = root, x = 0, y = 0, z = 0) => { const o = new T.Mesh(g, mat); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
-  const grp = (p = root) => { const g = new T.Group(); p.add(g); return g; }, ball = (r, mat, p, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = add(new T.SphereGeometry(r, 28, 20), mat, p, x, y, z); o.scale.set(sx, sy, sz); return o; }, rod = (r0, r1, h, mat, p, x = 0, y = 0, z = 0) => add(new T.CylinderGeometry(r1, r0, h, 18), mat, p, x, y, z);
+  const grp = (p = root) => { const g = new T.Group(); p.add(g); return g; }, ball = (r, mat, p, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = add(new T.SphereGeometry(r, r < .03 ? 12 : 26, r < .03 ? 8 : 18), mat, p, x, y, z); o.scale.set(sx, sy, sz); return o; }, rod = (r0, r1, h, mat, p, x = 0, y = 0, z = 0) => add(new T.CylinderGeometry(r1, r0, h, 18), mat, p, x, y, z);
 
   const torso = grp(), head = grp(), neckTube = rod(.046, .04, .16, man ? M.knit : M.graph, torso, 0, .56);
   if (man) {
@@ -173,16 +187,17 @@ export function makeRider(kind, fine = .0155) {
   };
   // Everyone wears the same cut, so it is only grown once
   worn[0] ||= grow(hoodie, [-.62, HY - .19, -.26], [.62, HY + .62, .26], fine); worn[1] ||= grow(jeans, [-.42, .05, -.3], [.42, HY + .16, .46], fine);
+  [torso, head, ...upArm, ...loArm, ...hands, ...feet].forEach(g => fuse(g));
   if (man) { wear(worn[0], M.hood, [0, 1, 2, 3, 4], 5); wear(worn[1], M.pant, [0, 5, 6, 7, 8], 5); return o; }
   // The robot's version is snow gear: a padded jacket in panels, and bright snow trousers
   const gear = (from, puff, paint) => {
     const g = from.clone(), p = g.attributes.position, N = g.attributes.normal, col = new Float32Array(p.count * 3), c = new T.Color(); ['skinIndex', 'skinWeight', 'uv'].forEach(k => g.deleteAttribute(k));
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); c.set(paint(x, y, z, N.getX(i), N.getZ(i))); col.set([c.r, c.g, c.b], i * 3); const k = puff(x, y, z); if (k) p.setXYZ(i, x + N.getX(i) * k, y + N.getY(i) * k, z + N.getZ(i) * k); }
-    g.setAttribute('color', new T.BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
+    g.setAttribute('color', new T.BufferAttribute(col, 3)); soften(g); g.computeVertexNormals(); return g;
   };
   const TEAL = '#0fa3ad', NAVY = '#17304f', CREAM = '#f6f1e4', ORANGE = '#ff7417', DARK = '#1a1d23', shellM = phy({ vertexColors: true, roughness: .62, bumpMap: m.weave, bumpScale: .5, sheen: .4, sheenRoughness: .5 });
   const jacket = gear(worn[0], (x, y) => y > HY - .13 && Math.abs(x) < .53 ? .015 * Math.abs(Math.sin(y * 36)) ** .55 : 0, (x, y, z) => Math.abs(x) > .515 ? DARK : y < HY - .1 ? NAVY : y > HY + .375 ? NAVY : y > HY + .335 ? CREAM : TEAL);
-  const pants = gear(worn[1], () => 0, (x, y, z, nx) => y < .2 ? DARK : Math.abs(nx) > .86 && x * nx > 0 && Math.abs(x) > .12 ? CREAM : y > .5 && y < .64 && z > .03 ? '#d95a08' : ORANGE);
+  const pants = gear(worn[1], () => 0, (x, y, z, nx) => y < .2 ? DARK : y > .5 && y < .64 && z > .03 ? '#d95a08' : ORANGE);
   wear(jacket, shellM, [0, 1, 2, 3, 4], 5); wear(pants, shellM, [0, 5, 6, 7, 8], 5);
   // Zip and a lit badge, laid on the front of the jacket
   const jp = jacket.attributes.position, face = (x, y) => { let z = 0; for (let i = 0; i < jp.count; i++) if (Math.abs(jp.getX(i) - x) < .024 && Math.abs(jp.getY(i) - y) < .024) z = Math.max(z, jp.getZ(i)); return z; }, ty = torso.position.y;
@@ -229,16 +244,16 @@ export function makeDog(kind = 0, fine = .0135) {
     for (let i = 0; i < n; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), w = seg.map(([a, b, r, s, k], j) => { if ((s && s * z < -.005) || (s && y > .5) || (k[0] === 't' && x > -.3) || (k === 'head' && y < .6) || (!s && y < .3)) return [j, 0]; const d = Math.max(.006, cone(x, y, z, a, b, 0, 0) - r * .8); return [j, d ** -3]; }).sort((a, b) => b[1] - a[1]).slice(0, 4), t = w.reduce((q, e) => q + e[1], 0) || 1; w.forEach(([j, q], k) => { si[i * 4 + k] = j; sw[i * 4 + k] = q / t; }); uv[i * 2] = (x + z) * 5; uv[i * 2 + 1] = (y - x * .4) * 5; }
     base.setAttribute('skinIndex', new T.BufferAttribute(si, 4)); base.setAttribute('skinWeight', new T.BufferAttribute(sw, 4)); base.setAttribute('uv', new T.BufferAttribute(uv, 2));
   }
-  const g = new T.BufferGeometry(); g.setIndex(base.index); ['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].forEach(k => g.setAttribute(k, base.attributes[k])); const col = new Float32Array(n * 3), c = new T.Color(); for (let i = 0; i < n; i++) { c.set(coat(p.getX(i), p.getY(i), p.getZ(i), COATS[kind % 4])); col.set([c.r, c.g, c.b], i * 3); } g.setAttribute('color', new T.BufferAttribute(col, 3));
-  furTex ||= (() => { const t = canvasTex(256, 256, (c, w) => { c.fillStyle = '#808080'; c.fillRect(0, 0, w, w); for (let i = 0; i < 5200; i++) { const v = 60 + rnd() * 150, x = rnd() * w, y = rnd() * w; c.strokeStyle = `rgba(${v},${v},${v},.5)`; c.lineWidth = .7 + rnd(); c.beginPath(); c.moveTo(x, y); c.lineTo(x - 9 - rnd() * 9, y + rnd() * 7 - 1); c.stroke(); } }, false); t.wrapS = t.wrapT = T.RepeatWrapping; return t; })();
+  const g = new T.BufferGeometry(); g.setIndex(base.index); ['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].forEach(k => g.setAttribute(k, base.attributes[k])); const col = new Float32Array(n * 3), c = new T.Color(); for (let i = 0; i < n; i++) { c.set(coat(p.getX(i), p.getY(i), p.getZ(i), COATS[kind % 4])); col.set([c.r, c.g, c.b], i * 3); } g.setAttribute('color', new T.BufferAttribute(col, 3)); soften(g, 2);  furTex ||= (() => { const t = canvasTex(256, 256, (c, w) => { c.fillStyle = '#808080'; c.fillRect(0, 0, w, w); for (let i = 0; i < 5200; i++) { const v = 60 + rnd() * 150, x = rnd() * w, y = rnd() * w; c.strokeStyle = `rgba(${v},${v},${v},.5)`; c.lineWidth = .7 + rnd(); c.beginPath(); c.moveTo(x, y); c.lineTo(x - 9 - rnd() * 9, y + rnd() * 7 - 1); c.stroke(); } }, false); t.wrapS = t.wrapT = T.RepeatWrapping; return t; })();
   names.forEach(k => { const [up, a] = BONES[k], b = bone[k] = new T.Bone(), q = up ? BONES[up][1] : [0, 0, 0]; b.position.set(a[0] - q[0], a[1] - q[1], a[2] - q[2]); (up ? bone[up] : root).add(b); }); root.updateMatrixWorld(true);
-  const skin = new T.SkinnedMesh(g, new T.MeshPhysicalMaterial({ vertexColors: true, roughness: 1, bumpMap: furTex, bumpScale: 3, sheen: .35, sheenRoughness: .8 })); skin.castShadow = skin.receiveShadow = true; skin.frustumCulled = false; root.add(skin); skin.bind(new T.Skeleton(names.map(k => bone[k])), new T.Matrix4());
+  const skin = new T.SkinnedMesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, bumpMap: furTex, bumpScale: 3 })); skin.castShadow = skin.receiveShadow = true; skin.frustumCulled = false; root.add(skin); skin.bind(new T.Skeleton(names.map(k => bone[k])), new T.Matrix4());
   // Parts are placed where they sit on the standing dog, then ride on a bone
   const put = (geo, mat, on, x, y, z) => { const o = new T.Mesh(geo, mat), q = BONES[on][1]; o.position.set(x - q[0], y - q[1], z - q[2]); o.castShadow = true; bone[on].add(o); return o; }, ball = r => new T.SphereGeometry(r, 16, 12), black = std({ color: '#0b0b0d', roughness: .3 }), strap = std({ color: kind % 2 ? '#e2401f' : '#1f6fd1', roughness: .7 });
   put(ball(.017), black, 'head', .682, .713, 0).scale.set(.8, .8, 1.1); [-1, 1].forEach(s => { put(ball(.0125), std({ color: '#8fd3ff', roughness: .1 }), 'head', .562, .762, s * .036); put(ball(.0075), black, 'head', .5715, .763, s * .038); const i = put(new T.ConeGeometry(.02, .06, 10), std({ color: '#c99a92', roughness: .9 }), 'head', .468, .85, s * .058); i.scale.x = .35; });
   const tongue = put(new T.CapsuleGeometry(.0155, .05, 4, 10), std({ color: '#e8697a', roughness: .45 }), 'head', .608, .65, .012); tongue.rotation.z = 1.1; tongue.scale.z = .9;
   [[.1, .482, .149, .137, .05], [.315, .588, .131, .125, .72]].forEach(([x, y, ry, rz, tilt]) => { const o = put(new T.TorusGeometry(1, .075, 8, 36), strap, 'chest', x, y, 0); o.scale.set(rz, ry, .17); o.rotation.set(0, Math.PI / 2, 0); o.rotateOnWorldAxis(new T.Vector3(0, 0, 1), tilt); });
   put(R(.3, .014, .03, .006), strap, 'back', -.12, .617, 0); put(R(.2, .014, .03, .006), strap, 'chest', .17, .648, 0).rotation.z = .28;
+  ['head', 'chest', 'back'].forEach(k => fuse(bone[k], [tongue], false)); names.forEach(k => bone[k].children.forEach(o => { if (o.isMesh && !o.isSkinnedMesh) o.castShadow = false; }));
   const B = (k, v) => { bone[k].rotation.z = v; };
   /** ph: where in the stride, air: 0 running to 1 leaping, pull: how hard it leans in, turn: head yaw. */
   function run(ph, air = 0, turn = 0, bark = 0) {

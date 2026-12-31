@@ -176,7 +176,7 @@ function ranges() {
 }
 // The chase: a robot snowboarding down the cleanest real drop on the board, and the first thing on the page.
 // A still of it (chase.webp) is there at once. The moving one is fetched alongside the prices and takes over.
-const here = !!$('s-open').clientWidth, lite = navigator.connection?.saveData, fetchChase = () => Promise.all([import('./chase.js'), fetch('crew.bin?v=2').then(r => { if (!r.ok) throw Error('crew ' + r.status); return r.arrayBuffer(); })]);
+const here = !!$('s-open').clientWidth, lite = navigator.connection?.saveData, fetchChase = () => Promise.all([import('./chase.js'), fetch('crew.bin?v=3').then(r => { if (!r.ok) throw Error('crew ' + r.status); return r.arrayBuffer(); })]);
 let parts = here && !lite ? fetchChase() : null, riding = false, waiting = null; parts?.catch(() => {});
 async function ride() {
   const rows = Object.values(found).filter(r => r.hourly !== false && r.hour?.o).map(r => ({ k: r.m.key, hour: r.hour }));
