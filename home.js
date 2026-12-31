@@ -175,7 +175,7 @@ function ranges() {
   else if (Object.keys(found).length > 10 || !Object.keys(found).length) { $('s-track').classList.add('flat'); fly(rows.filter(Boolean)); }
 }
 // The chase: a robot snowboarding down the cleanest real drop on the board, and the first thing on the page.
-// A still of it (chase.webp) is there at once. The moving one is fetched alongside the prices and takes over.
+// A still (chase.webp) is there at once and a clip of it (chase.mp4, started in index.html) plays within moments. The live one is built meanwhile and takes over.
 const here = !!$('s-open').clientWidth, lite = navigator.connection?.saveData, fetchChase = () => Promise.all([import('./chase.js'), fetch('crew.bin?v=3').then(r => { if (!r.ok) throw Error('crew ' + r.status); return r.arrayBuffer(); })]);
 let parts = here && !lite ? fetchChase() : null, riding = false, waiting = null; parts?.catch(() => {});
 async function ride() {
@@ -187,7 +187,7 @@ async function ride() {
   try {
     const [{ startChase, steepest, dress }, clothes] = await (parts ||= fetchChase());
     const drop = steepest(rows); if (!drop) { riding = false; return; }
-    dress(clothes); const c = await startChase(box); await c.course(rows.find(r => r.k === drop.k).hour, drop); hero(c); requestAnimationFrame(() => box.classList.add('on'));
+    dress(clothes); const c = await startChase(box); await c.course(rows.find(r => r.k === drop.k).hour, drop); hero(c); requestAnimationFrame(() => { box.classList.add('on'); setTimeout(() => { const v = box.querySelector('video'); if (v) { v.pause(); URL.revokeObjectURL(v.src); v.remove(); } }, 600); });
     const day = t => new Date(t * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), m = byKey[drop.k];
     $('s-cap').textContent = `The hill is ${plain[m.key] || m.short}’s real price drop, ${day(drop.from)} to ${day(drop.to)}. The robot is a cartoon: most bots lost money in our tests.`;
   } catch (e) { console.warn('chase', e.message); box.querySelector('canvas')?.remove(); }

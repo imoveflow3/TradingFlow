@@ -5,7 +5,9 @@ export { dress } from './cast.js';
 
 const STEP = 1.75, BARS = 44, FALL = .34, LIFT = .7, MID = .86, TAU = Math.PI * 2, SPEED = 15, RAMP = 3.2, DOGS = [[3.95, .3], [3.9, -.3], [2.5, .32], [2.55, -.32]], BIG = 1.22;
 const V = (x, y, z) => new T.Vector3(x, y, z), mix = (a, b, k) => a + (b - a) * k, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = v => { v = clamp(v); return v * v * (3 - 2 * v); }, mod = (a, n) => ((a % n) + n) % n;
-const SHOW = [['spin', 1.05], ['grab', 1.1], ['flip', 1.2], ['hop', .6], ['grab', 1.1], ['spin', 1.05], ['flip', 1.2]];
+// The show, in order. He rides green candles and breaks red ones. rail: slides along a row of candles. pump: rides a row up as it grows out of the snow. jump: off a ramp. break: two red candles, then a ramp
+const SHOW = [['rail', 'out', 'slide'], ['jump', 'cork'], ['pump', 'double'], ['break', 'super'], ['rail', 'spin', 'press'], ['jump', 'spin2'], ['pump', 'cork'], ['jump', 'method'], ['rail', 'flip', 'back'], ['break', 'front']];
+const AIR = { spin: 1.05, spin2: 1.3, flip: 1.15, front: 1.15, cork: 1.25, double: 1.4, method: 1.15, super: 1.25, out: .85 };
 
 /** The cleanest fall among some markets' hourly candles: { k, a, n, from, to, pct } or null. */
 export function steepest(rows) {
@@ -17,7 +19,7 @@ export function steepest(rows) {
 
 /** Built in small steps with a breath between them, so the page never freezes while it gets ready. */
 const breathe = () => new Promise(r => setTimeout(r));
-export async function startChase(box, { crew = 3, fine = .0155 } = {}) {
+export async function startChase(box, { crew = 3, fine = .0155, act = 2 } = {}) {
   const canvas = document.createElement('canvas'), renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); canvas.setAttribute('aria-hidden', 'true'); box.append(canvas);
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.03; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(32, 1, 1, 170); scene.environment = outdoors(renderer); scene.environmentIntensity = .6; scene.fog = new T.Fog('#6fa9c6', 24, 82);
@@ -143,24 +145,47 @@ export async function startChase(box, { crew = 3, fine = .0155 } = {}) {
   const rampG = (() => { const g = new T.BoxGeometry(RAMP, 1, 1.5, 14, 1, 14), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) / RAMP + .5, side = Math.abs(p.getZ(i)) / .75; p.setXYZ(i, p.getX(i) + RAMP / 2 - RAMP, p.getY(i) > 0 ? lip(u) * (1 - side ** 5 * .55) - side ** 3 * .05 : -.5, p.getZ(i) * (p.getY(i) > 0 ? 1.12 : 1.8)); } g.computeVertexNormals(); return g; })();
   function lip(u) { return .5 * clamp(u) ** 2.1; }
   const ramps = Array.from({ length: 6 }, () => { const o = new T.Mesh(rampG, rampM); o.castShadow = o.receiveShadow = true; scene.add(o); return o; }); let plans = [], rampI = 0, showI = 0;
-  const kick = x => { for (const p of plans) if (x > p.x0 - RAMP && x <= p.x0) return lip((x - p.x0 + RAMP) / RAMP); return 0; };
+  const kick = x => { for (const p of plans) if (p.ramp && x > p.x0 - RAMP && x <= p.x0) return lip((x - p.x0 + RAMP) / RAMP); return 0; };
+  const fly = (name, x0, y0, time, h, s0 = 0, y1 = null) => { const x1 = x0 + SPEED * time * .92, p = { name, x0, x1, y0, y1: y1 ?? high(x1), h, s0, a: Math.atan(slope(x0) + .4), b: Math.atan(slope(x1)) }; plans.push(p); return p; };
   function plan(from) {
-    const [name, time] = SHOW[showI++ % SHOW.length], x0 = from + RAMP + 18.5 + (showI * 37 % 10) * .45, x1 = x0 + SPEED * time * .92, p = { name, x0, x1, y0: high(x0) + lip(1), y1: high(x1), h: name === 'hop' ? .6 : .95 + time * .62, a: Math.atan(slope(x0) + .4), b: Math.atan(slope(x1)) }; plans.push(p);
-    const r = ramps[rampI++ % ramps.length]; r.position.set(x0, high(x0), 0); r.rotation.z = Math.atan(slope(x0 - RAMP / 2)); p.ramp = r; r.position.y = high(x0) - .02;
-    for (let x = from + 1.8; x < x0 - .6; x += 1.9) drop(0, x, high(x) + kick(x) + .95, path(x) + .12); for (let x = from + 5.2; x < x0 - RAMP - 3; x += 6) stand(x); for (let s = .1; s < .95; s += name === 'hop' ? .3 : .12) drop((s * 100 | 0) % 2 || name === 'hop' ? 0 : 1, mix(x0, x1, s), mix(p.y0, p.y1, s) + 4 * p.h * s * (1 - s) + 1.05, .12); return p;
+    const [kind, name, how] = SHOW[showI % SHOW.length], gap = (showI++ * 37 % 10) * .3;
+    if (kind === 'rail' || kind === 'pump') {
+      const rail = kind === 'rail', L = rail ? 15.5 : 13, top = rail ? s => .95 + .3 * s : s => .03 + 2.15 * s ** 1.7, s0 = how === 'slide' ? Math.PI / 2 : how === 'back' ? -Math.PI / 2 : 0; let x0 = from + 9 + gap;
+      if (rail) { const x1 = x0 + 4.4; fly('hop', x0, high(x0), 4.4 / SPEED / .92, .75, 0, high(x1) + top(0)).s1 = s0; x0 = x1; }
+      const r = { name: 'ride', how, x0, x1: x0 + L, top, s0 }, count = Math.round(L / 1.12), d = L / count; plans.push(r); for (let i = 0; i < count; i++) lay(x0 + (i + .5) * d, r, d, !rail);
+      return fly(name, r.x1, high(r.x1) + top(1), AIR[name], rail ? .75 + AIR[name] * .4 : 2.2, s0);
+    }
+    const x0 = from + RAMP + (kind === 'break' ? 18 : 11) + gap, p = fly(name, x0, high(x0) + lip(1), AIR[name], 1.05 + AIR[name] * .68); if (kind === 'break') { stand(from + 6); stand(from + 12); }
+    const r = ramps[rampI++ % ramps.length]; r.position.set(x0, high(x0) - .02, 0); r.rotation.z = Math.atan(slope(x0 - RAMP / 2)); p.ramp = r;
+    if (name === 'super') for (let i = 0; i < 6; i++) { const s = .36 + i * .055; drop(1, mix(x0, p.x1, s) + 1, mix(p.y0, p.y1, s) + 4 * p.h * s * (1 - s) + .7 + (i % 2) * .16, .1); }
+    return p;
   }
+
+  // ── Candles he rides. Their tops line up under his board, each lights up as he crosses it and throws out its money
+  const RN = 64, stepO = new T.InstancedMesh(new RoundedBoxGeometry(1, 1, 1, 2, .05), iceM, RN), rides = Array.from({ length: RN }, () => ({ on: false, x: 0, y: 0, h: 1, a: 0, d: 1, g: 1, lit: 0, paid: false, grow: false })), rc = new T.Color(), RIDE = new T.Color('#008f4f'), HOT = new T.Color('#00f07c'); let rideI = 0; stepO.castShadow = stepO.receiveShadow = true; stepO.frustumCulled = false; for (let i = 0; i < RN; i++) stepO.setColorAt(i, UPC); scene.add(stepO);
+  const over2 = (r, x) => high(x) + r.top(clamp((x - r.x0) / (r.x1 - r.x0)));
+  function lay(x, r, d, grow) { const q = rides[rideI = (rideI + 1) % RN], y = over2(r, x); q.on = true; q.x = x; q.y = high(x) - .5; q.h = y - q.y; q.a = (over2(r, x + d / 2) - over2(r, x - d / 2)) / d; q.d = d; q.grow = grow; q.g = grow ? 0 : 1; q.lit = 0; q.paid = false; }
+  function carry(dt) {
+    rides.forEach((q, i) => {
+      if (q.on && q.x < S.x - 40) q.on = false; const d = q.x - S.x; if (q.on && q.grow && q.g < 1 && d < 8.5) { if (q.g === 0) puff(q.x, high(q.x) + .1, .3, 16, 1, 3.4, 2, .5); q.g = Math.min(1, q.g + dt * 4.2); }
+      if (q.on && !q.paid && d < 0) { q.paid = true; if (d > -2) { q.lit = 1; pay(1, q.x - .4, q.y + q.h + .1, -.35, 1, i); } } q.lit += ((q.paid ? .22 : 0) - q.lit) * Math.min(1, dt * 3.5);
+      const u = q.g - 1, k = q.on ? 1 + 2.4 * u ** 3 + 1.4 * u * u : 0, h = Math.max(.001, q.h * k), w = q.on ? q.d * .7 : 0; m4.compose(at.set(q.x, q.y + h / 2, 0), q0, sc.set(w, h, q.on ? .8 : 0)); m4.elements[1] = q.a * w; stepO.setMatrixAt(i, m4); stepO.setColorAt(i, rc.copy(RIDE).lerp(HOT, q.lit));
+    }); stepO.instanceMatrix.needsUpdate = stepO.instanceColor.needsUpdate = true;
+  }
+  // Money he has earned: thrown up around him, then pulled into the pack
+  function pay(n, x, y, z, wide = 1, odd = 0) { for (let k = 0; k < n; k++) { const kind = (k + odd) % 2; drop(kind, x + .3, y + k * .06, z); const m = money[kind * MN + nextOf[kind]]; m.got = .001; m.long = .62 + k * .04; if (n > 1) m.v.set(S.v + (Math.random() - .3) * 7, 3.8 + Math.random() * 3, (Math.random() - .6) * 7 * wide); else m.v.set(S.v - 3.2, 5 + Math.random() * 1.6, -1.4 - Math.random()); } }
 
   // ── Candles right across his line. He goes straight through them, and the money inside gets pulled into his pack
   const GN = 14, BN = 420, gateB = new T.InstancedMesh(new RoundedBoxGeometry(1, 1, 1, 3, .06), iceM, GN), gateC = new T.InstancedMesh(new T.SphereGeometry(1, 20, 8, 0, TAU, 0, Math.PI / 2), capM, GN), gateW = new T.InstancedMesh(new T.CylinderGeometry(.04, .04, 1, 10), wickM, GN), bitM = new T.MeshStandardMaterial({ roughness: .14, metalness: .1, envMapIntensity: 1.7 }); lit(bitM, .28);
   const chunk = new T.DodecahedronGeometry(.55, 0), cp = chunk.attributes.position; for (let i = 0; i < cp.count; i++) { const x = cp.getX(i), y = cp.getY(i), z = cp.getZ(i), k = .72 + .42 * Math.abs(Math.sin(x * 7.1 + y * 13.7 + z * 5.3)); cp.setXYZ(i, x * k, y * k, z * k); } chunk.computeVertexNormals();
   const bitO = new T.InstancedMesh(chunk, bitM, BN); [gateB, gateC, gateW, bitO].forEach(o => { o.frustumCulled = false; o.castShadow = o !== bitO; scene.add(o); }); gateB.receiveShadow = true;
-  const gates = Array.from({ length: GN }, (_, i) => ({ on: false, x: 0, y: 0, z: 0, h: 2, up: i % 2 })), bits = Array.from({ length: BN }, () => ({ t: 0, g: 0, s: .1, p: V(0, 0, 0), v: V(0, 0, 0), r: V(0, 0, 0), w: V(0, 0, 0) })); let gateI = 0, bitI = 0;
+  const gates = Array.from({ length: GN }, (_, i) => ({ on: false, x: 0, y: 0, z: 0, h: 2, up: 0 })), bits = Array.from({ length: BN }, () => ({ t: 0, g: 0, s: .1, p: V(0, 0, 0), v: V(0, 0, 0), r: V(0, 0, 0), w: V(0, 0, 0) })); let gateI = 0, bitI = 0;
   gates.forEach((q, i) => { gateB.setColorAt(i, q.up ? UPC : DNC); gateW.setColorAt(i, q.up ? UPC : DNC); }); for (let i = 0; i < BN; i++) bitO.setColorAt(i, UPC);
   function stand(x) { const q = gates[gateI = (gateI + 1) % GN]; q.on = true; q.x = x; q.z = path(x); q.y = high(x) - .15; q.h = 1.75 + (gateI * 29 % 10) * .085; }
   function smash(q, i) {
     q.on = false; S.bash = 1; shake = Math.max(shake, .045); const c = q.up ? UPC : DNC;
     for (let k = 0; k < 52; k++) { const b = bits[bitI = (bitI + 1) % BN], u = Math.random() - .5, h = Math.random(), w = Math.random() - .5; b.t = .7 + Math.random() * .6; b.s = .06 + Math.random() ** 2.4 * .36; b.g = q.y + .15; b.p.set(q.x + u * .9, q.y + h * q.h, q.z + w * .8); b.v.set(S.v * (.55 + Math.random() * .6), -.4 + h * 2.6 + Math.random() * 1.8, w * 8 + (Math.random() - .5) * 2.5); b.r.set(Math.random() * 6, Math.random() * 6, Math.random() * 6); b.w.set((Math.random() - .5) * 18, (Math.random() - .5) * 18, (Math.random() - .5) * 18); bitO.setColorAt(bitI, c); } bitO.instanceColor.needsUpdate = true;
-    puff(q.x, q.y + q.h * .5, q.z, 40, S.v * .7, 3, 1.4, .8); for (let k = 0; k < 7; k++) { const kind = k % 2; drop(kind, q.x + .3, q.y + .5 + k * .2, q.z); const m = money[kind * MN + nextOf[kind]]; m.got = .001; m.long = .5 + k * .05; m.v.set(S.v + 2 + Math.random() * 3, 3 + Math.random() * 3.5, (Math.random() - .5) * 7); }
+    puff(q.x, q.y + q.h * .5, q.z, 40, S.v * .7, 3, 1.4, .8); pay(7, q.x, q.y + .7, q.z);
   }
   function glass(dt) {
     gates.forEach((q, i) => { const k = q.on ? 1 : 0; m4.compose(at.set(q.x, q.y + q.h / 2, q.z), q0, sc.set(.92 * k, q.h * k, .78 * k)); gateB.setMatrixAt(i, m4); m4.compose(at.set(q.x, q.y + q.h - .02, q.z), q0, sc.set(.5 * k, .17 * k, .42 * k)); gateC.setMatrixAt(i, m4); m4.compose(at.set(q.x, q.y + q.h + .25, q.z), q0, sc.set(k, .6 * k, k)); gateW.setMatrixAt(i, m4); });
@@ -170,7 +195,9 @@ export async function startChase(box, { crew = 3, fine = .0155 } = {}) {
 
   // ── The line everyone takes: wide turns on the open snow, dead straight over the jumps
   const open = x => { let k = 1; for (const p of plans) { const d = x < p.x0 - RAMP - .4 ? p.x0 - RAMP - .4 - x : x > p.x1 + .8 ? x - p.x1 - .8 : 0; k = Math.min(k, ease(d / 6)); } return k; };
-  const path = x => open(x) * 1.15 * Math.sin((x + S.off) * .33), turnAt = x => (path(x + .2) - path(x - .2)) / .4, bendAt = x => (path(x + .5) - 2 * path(x) + path(x - .5)) / .25;
+  const path = x => open(x) * 1.15 * Math.sin((x + S.off) * .33), turnAt = (x, f = path) => (f(x + .2) - f(x - .2)) / .4, bendAt = (x, f = path) => (f(x + .5) - 2 * f(x) + f(x - .5)) / .25;
+  // The sled and dogs swing round beside the candles he rides
+  const trail = x => { let k = 0; for (const p of plans) if (p.name === 'ride') k = Math.max(k, ease((x - p.x0 + 7) / 6.5) * (1 - ease((x - p.x1 - .5) / 7))); return path(x) + k * 1.6; };
   // Anything heavy on the hill: rides the snow, flies off the ramps and comes down under its own weight
   const heavy = () => ({ y: null, vy: 0, a: 0, air: 0, fly: false, flew: false, hit: 0 }), pack = Array.from({ length: 5 }, heavy);
   function fall(o, x, dt) {
@@ -184,31 +211,35 @@ export async function startChase(box, { crew = 3, fine = .0155 } = {}) {
   const S = { low: 9, x: 0, y: 0, th: 0, hit: 0, gap: 7.3, slow: 1, v: SPEED, off: 0, bash: 0 }; let clock = 0, shake = 0;
   const slope = x => (high(x + .3) - high(x - .3)) / .6;
   const spring = (k, d) => { let v = null, u = 0; return (to, dt) => { if (v === null) v = to; u += ((to - v) * k - u * d) * dt; v += u * dt; return v; }; }, sC = spring(150, 16), sL = spring(70, 12), sH = spring(50, 11), sRoll = spring(40, 9), sArm = Array.from({ length: 6 }, () => spring(90, 13)), sCrew = Array.from({ length: 3 }, () => spring(60, 7)), sLean = spring(30, 9);
-  function restart() { S.x = 14; S.off = 0; plans = []; gates.forEach(q => { q.on = false; }); bits.forEach(q => { q.t = 0; }); money.forEach(q => { q.x = -1e6; }); tracks.forEach(t => t.clear()); let e = S.x; for (let i = 0; i < 3; i++) e = plan(e).x1; S.th = Math.atan(slope(S.x)); pack.forEach(o => { o.y = null; }); knots.forEach(k => k.set(S.x, high(S.x) + 1.3, 0)); }
-  function wrap() { const dy = DROP; S.x -= LEN; S.off += LEN; pack.forEach(o => { o.y += dy; }); plans.forEach(p => { p.x0 -= LEN; p.x1 -= LEN; p.y0 += dy; p.y1 += dy; }); ramps.forEach(r => { r.position.x -= LEN; r.position.y += dy; }); money.forEach(q => { q.x -= LEN; q.y += dy; }); sp.forEach(q => { q.p.x -= LEN; q.p.y += dy; }); gates.forEach(q => { q.x -= LEN; q.y += dy; }); bits.forEach(q => { q.p.x -= LEN; q.p.y += dy; q.g += dy; }); S.to += dy; knots.forEach(q => { q.x -= LEN; q.y += dy; }); tracks.forEach(t => t.shift(-LEN)); eye.x -= LEN; eye.y += dy; }
+  function restart() { S.x = 14; S.off = 0; plans = []; showI = act; gates.forEach(q => { q.on = false; }); rides.forEach(q => { q.on = false; }); bits.forEach(q => { q.t = 0; }); money.forEach(q => { q.x = -1e6; }); tracks.forEach(t => t.clear()); let e = S.x - 4; while (e < S.x + 48) e = plan(e).x1; S.th = Math.atan(slope(S.x)); pack.forEach(o => { o.y = null; }); knots.forEach(k => k.set(S.x, high(S.x) + 1.3, 0)); }
+  function wrap() { const dy = DROP; S.x -= LEN; S.off += LEN; pack.forEach(o => { o.y += dy; }); plans.forEach(p => { p.x0 -= LEN; p.x1 -= LEN; if (p.name !== 'ride') { p.y0 += dy; p.y1 += dy; } }); rides.forEach(q => { q.x -= LEN; q.y += dy; }); ramps.forEach(r => { r.position.x -= LEN; r.position.y += dy; }); money.forEach(q => { q.x -= LEN; q.y += dy; }); sp.forEach(q => { q.p.x -= LEN; q.p.y += dy; }); gates.forEach(q => { q.x -= LEN; q.y += dy; }); bits.forEach(q => { q.p.x -= LEN; q.p.y += dy; q.g += dy; }); S.to += dy; knots.forEach(q => { q.x -= LEN; q.y += dy; }); tracks.forEach(t => t.shift(-LEN)); eye.x -= LEN; eye.y += dy; }
 
   function step(dt) {
     // Time stretches a little at the top of each trick, and he picks up speed where the hill is steep
-    const up0 = plans.find(q => S.x >= q.x0 && S.x < q.x1); S.slow += ((up0 && up0.name !== 'hop' ? .9 : 1) - S.slow) * Math.min(1, dt * 5); dt *= S.slow; S.v += (SPEED * (1 + clamp(-slope(S.x) * .4 - .1, -.12, .14)) - S.v) * Math.min(1, dt * 1.5);
-    clock += dt; S.x += S.v * dt; if (S.x > LEN) wrap(); if (plans[0] && S.x > plans[0].x1 + 24) plans.shift(); while (plans.filter(q => q.x0 > S.x).length < 2) plan(plans.at(-1)?.x1 ?? S.x);
-    const p = plans.find(q => S.x >= q.x0 && S.x < q.x1), s = p ? (S.x - p.x0) / (p.x1 - p.x0) : 0, t = p?.name, was = S.air; S.air = !!p; const next = plans.find(q => q.x0 > S.x), near = next ? next.x0 - S.x : 9;
+    const up0 = plans.find(q => S.x >= q.x0 && S.x < q.x1); S.slow += ((up0 && up0.name !== 'hop' && up0.name !== 'ride' ? .9 : 1) - S.slow) * Math.min(1, dt * 5); dt *= S.slow; S.v += (SPEED * (1 + clamp(-slope(S.x) * .4 - .1, -.12, .14)) - S.v) * Math.min(1, dt * 1.5);
+    clock += dt; S.x += S.v * dt; if (S.x > LEN) wrap(); if (plans[0] && S.x > plans[0].x1 + 24) plans.shift(); while ((plans.at(-1)?.x1 ?? S.x) < S.x + 48) plan(plans.at(-1)?.x1 ?? S.x);
+    const now = plans.find(q => S.x >= q.x0 && S.x < q.x1), ride = now?.name === 'ride' ? now : null, p = ride ? null : now, s = now ? (S.x - now.x0) / (now.x1 - now.x0) : 0, on = ride ? Math.min(ease(s * 9), 1) : 0, how = ride?.how, t = p?.name, was = S.air; S.air = p; const next = plans.find(q => q.x0 > S.x && q.name !== 'ride'), near = next ? next.x0 - S.x : 9;
     if (p) { S.y = mix(p.y0, p.y1, s) + 4 * p.h * s * (1 - s); S.th = mix(p.a, p.b, ease(s)); }
-    else { S.y = high(S.x) + kick(S.x); const k = (high(S.x + .3) + kick(Math.min(S.x + .3, near < .3 ? S.x + near : 1e9)) - high(S.x - .3) - kick(S.x - .3)) / .6; S.th += (Math.atan(k) - S.th) * Math.min(1, dt * 20); if (was) { S.hit = 1; shake = .035; puff(S.x, S.y + .03, .1, 46, 1.5, 2.6, 1.6, .3); } }
-    S.hit = Math.max(0, S.hit - dt * 2.6); S.bash = Math.max(0, S.bash - dt * 3); let brace = 0; gates.forEach((q, i) => { if (!q.on) return; const d = q.x - S.x; if (d < 1) smash(q, i); else if (d < 3.2) brace = Math.max(brace, ease((3.2 - d) / 2)); }); brace = Math.max(brace, S.bash); const tuck = p ? Math.sin(Math.PI * clamp(s * 1.03)) : 0, turn = ease((s - .08) / .8), carve = p ? 0 : clamp(bendAt(S.x) * -9.5, -1, 1), z = path(S.x), yaw = -Math.atan(turnAt(S.x));
-    const spin = t === 'spin' ? -turn * TAU : 0, flip = t === 'flip' ? turn * TAU : 0, roll = sRoll(carve * -.36, dt); rider.rotation.set(0, yaw, S.th + flip, 'YZX'); const cy = MID; rider.position.set(S.x - Math.sin(S.th) * cy, S.y + Math.cos(S.th) * cy, z); spinner.rotation.set(roll, spin, 0); board.root.rotation.z = p ? Math.sin(Math.PI * clamp(s / .3)) * .16 : 0;
+    else if (ride) { S.y = over2(ride, S.x); S.th += (Math.atan((over2(ride, S.x + .3) - over2(ride, S.x - .3)) / .6) - S.th) * Math.min(1, dt * 22); if (was) { S.hit = .7; puff(S.x, S.y + .03, .1, 26, 1.5, 2.2, 1.6, .3); } }
+    else { S.y = high(S.x) + kick(S.x); const k = (high(S.x + .3) + kick(Math.min(S.x + .3, near < .3 ? S.x + near : 1e9)) - high(S.x - .3) - kick(S.x - .3)) / .6; S.th += (Math.atan(k) - S.th) * Math.min(1, dt * 20); if (was) { S.hit = 1; shake = .035; puff(S.x, S.y + .03, .1, 60, 1.5, 3, 2, .4); pay(12, S.x, S.y + .15, .1); } }
+    S.hit = Math.max(0, S.hit - dt * 2.6); S.bash = Math.max(0, S.bash - dt * 3); let brace = 0; gates.forEach((q, i) => { if (!q.on) return; const d = q.x - S.x; if (d < 1) smash(q, i); else if (d < 3.2) brace = Math.max(brace, ease((3.2 - d) / 2)); }); brace = Math.max(brace, S.bash); const tuck = p ? Math.sin(Math.PI * clamp(s * 1.03)) : 0, turn = ease((s - .08) / .8), carve = now ? 0 : clamp(bendAt(S.x) * -9.5, -1, 1), z = path(S.x), yaw = -Math.atan(turnAt(S.x));
+    const mid = Math.sin(Math.PI * turn), rolls = { spin: [-1, 0], spin2: [-2, 0], out: [-1, 0], flip: [0, 1], front: [0, -1], cork: [-1, 1], double: [0, 2] }[t] || [0, 0];
+    // Turning: he hops on sideways, holds it along the candles, and keeps turning the same way as he leaves
+    const from2 = ride ? ride.s0 : p ? p.s0 : 0, spin = t === 'hop' ? (p.s1 || 0) * ease(s) : ride ? from2 : p ? mix(from2, rolls[0] * TAU * (from2 > 0 ? -1 : 1), turn) - (t === 'method' ? tuck * .75 : 0) : 0, press = how === 'press' ? Math.sin(Math.PI * clamp(s * 1.02)) ** .5 : 0;
+    const flip = rolls[1] * turn * TAU - (t === 'super' ? 1.3 * ease(tuck * 1.25) : 0) + press * .24, roll = sRoll(carve * -.36 - (t === 'method' ? tuck * .5 : 0), dt) + (t === 'cork' ? mid * .55 : 0); S.y += press * .13; rider.rotation.set(0, yaw, S.th + flip, 'YZX'); const cy = MID; rider.position.set(S.x - Math.sin(S.th) * cy, S.y + Math.cos(S.th) * cy, z); spinner.rotation.set(roll, spin, 0); board.root.rotation.z = p ? Math.sin(Math.PI * clamp(s / .3)) * .16 : 0;
     // Him. Knees soak up the landing; he keeps looking back at the sled
-    const back = Math.sin(clock * .9) > .55 && !p && brace < .1, cr = Math.min(1.12, sC(Math.min(1.05, .42 + S.hit * .45 + tuck * (t === 'grab' ? .85 : t === 'flip' ? .8 : .45) + (near < 2.6 && !p ? .35 : 0) + brace * .3 + Math.abs(carve) * .1), dt)), lean = sL(p ? .04 : .09 + brace * .14 + (near < 2.6 ? .05 : 0), dt), lift = tuck * .24, foot = board.H + lift, hl = .86 - cr * .4; S.low = Math.min(S.low, hl); board.root.position.y = -MID + board.H + lift; const up = Math.sin(S.th) * (p ? 0 : .55);
-    const hip = V(up * hl * .8 - .01 + lean * .2, foot + hl, -.09 - cr * .12), chest = V(hip.x + up * .35 + lean, hip.y + .455 - cr * .06, hip.z + .1 + cr * .2), grab = t === 'grab' && tuck > .25;
-    const A = grab ? [[chest.x - .5, chest.y + .36, -.05], [.2, foot + .03, .2]] : t === 'flip' ? [[chest.x - .3, chest.y - .28, .3], [chest.x + .3, chest.y - .28, .32]] : p ? [[chest.x - .52, chest.y + .06 + tuck * .16, .08], [chest.x + .53, chest.y + .04 + tuck * .22, .18]] : [[mix(chest.x - .5, chest.x + .3, brace), mix(chest.y - .14 + carve * .1, chest.y + .2, brace), mix(.1, .3, brace)], [mix(chest.x + .5, chest.x + .42, brace), mix(chest.y - .04 - carve * .1, chest.y + .06, brace), .24]];
+    const back = (Math.sin(clock * .9) > .55 && !now && brace < .1) || how === 'back', cr = Math.min(1.12, sC(Math.min(1.05, .42 + S.hit * .45 + (ride ? .12 : 0) + tuck * (t === 'super' ? -.4 : t === 'method' ? .85 : rolls[1] ? .8 : .45) + (near < 2.6 && !p ? .35 : 0) + brace * .3 + Math.abs(carve) * .1), dt)), lean = sL(p ? .04 : .09 + brace * .14 + (near < 2.6 ? .05 : 0), dt), lift = tuck * (t === 'super' ? 0 : .24), foot = board.H + lift, hl = .86 - cr * .4; S.low = Math.min(S.low, hl); board.root.position.y = -MID + board.H + lift; const up = Math.sin(S.th) * (now ? 0 : .55);
+    const hip = V(up * hl * .8 - .01 + lean * .2, foot + hl, -.09 - cr * .12), chest = V(hip.x + up * .35 + lean, hip.y + .455 - cr * .06, hip.z + .1 + cr * .2), grab = (t === 'method' || t === 'spin2' || t === 'cork') && tuck > .25;
+    const A = grab ? [[chest.x - .5, chest.y + .36, -.05], [.2, foot + .03, .2]] : t === 'super' && tuck > .2 ? [[chest.x - .22, chest.y + .52, .14], [chest.x + .12, chest.y + .64, .2]] : ride ? [[chest.x - .54, chest.y + .16 + Math.sin(clock * 7) * .05, .1], [chest.x + .5, chest.y + .24 - Math.sin(clock * 7) * .05, .22]] : rolls[1] ? [[chest.x - .3, chest.y - .28, .3], [chest.x + .3, chest.y - .28, .32]] : p ? [[chest.x - .52, chest.y + .06 + tuck * .16, .08], [chest.x + .53, chest.y + .04 + tuck * .22, .18]] : [[mix(chest.x - .5, chest.x + .3, brace), mix(chest.y - .14 + carve * .1, chest.y + .2, brace), mix(.1, .3, brace)], [mix(chest.x + .5, chest.x + .42, brace), mix(chest.y - .04 - carve * .1, chest.y + .06, brace), .24]];
     const hands = [0, 1].map(i => V(sArm[i * 3](A[i][0], dt), sArm[i * 3 + 1](A[i][1], dt) + Math.cos(clock * 2.9 + i) * .015, sArm[i * 3 + 2](A[i][2], dt)));
     bot.pose({ hip, chest, turn: .42, hipTurn: .12, look: [sH(back ? -1.05 : p ? .35 : .72, dt), .06 + tuck * .2, -up * .2], hands, feet: [V(-.27, foot, 0), V(.27, foot, 0)], footTurn: [-.12, .3], knees: [V(-.4, 0, 1), V(.45, 0, 1)] });
-    if (!p) { const e = Math.abs(carve); puff(S.x - .4, S.y + .02, z + Math.sign(carve) * .13, 4 + (e * 10 | 0), 3.4, 1.5 + e * 2.8, Math.sign(carve) * (.5 + e * 2.6), .14); }
-    tracks[0].add(S.x - .5, path(S.x - .5), !p);
+    if (ride) puff(S.x - .3, S.y + .02, .2, 5, 5, 1.8, 2.4, .3); else if (!p) { const e = Math.abs(carve); puff(S.x - .4, S.y + .02, z + Math.sign(carve) * .13, 4 + (e * 10 | 0), 3.4, 1.5 + e * 2.8, Math.sign(carve) * (.5 + e * 2.6), .14); }
+    tracks[0].add(S.x - .5, path(S.x - .5), !now);
 
     // The sled swings through the same turns. The dogs close in, then he gets away again
-    S.gap = 7.35 + Math.sin(clock * .45) * .75 + Math.sin(clock * .19 + 1) * .35; const sx = S.x - S.gap, o = fall(pack[4], sx, dt), sz = path(sx), sy = -Math.atan(turnAt(sx)), tip = sLean(clamp(bendAt(sx) * 2.6, -.26, .26), dt);
+    S.gap = 7.35 + Math.sin(clock * .45) * .75 + Math.sin(clock * .19 + 1) * .35; const sx = S.x - S.gap, o = fall(pack[4], sx, dt), sz = trail(sx), sy = -Math.atan(turnAt(sx, trail)), tip = sLean(clamp(bendAt(sx, trail) * 2.6, -.26, .26), dt);
     if (o.down) { puff(sx, o.y + .05, sz, 46, 2.4, 2.4, 1.2, .8); shake = Math.max(shake, .02); } sled.position.set(sx, o.y, sz); sled.rotation.set(tip * .55 + Math.sin(clock * 3.1) * .015, sy, o.a, 'YZX');
-    if (!o.fly) { puff(sx + .8, o.y + .02, sz + .3, 4, 3, 2, 1.8); puff(sx + .8, o.y + .02, sz - .3, 2, 3, 1.8, -1.6); puff(sx - 1.7, o.y + .02, sz, 1 + Math.abs(tip) * 14 | 0, 1.4, 1.6, -tip * 9, .5); } [.28, -.28].forEach((w, i) => tracks[i + 1].add(sx - 1.6, path(sx - 1.6) + w, !o.fly));
+    if (!o.fly) { puff(sx + .8, o.y + .02, sz + .3, 4, 3, 2, 1.8); puff(sx + .8, o.y + .02, sz - .3, 2, 3, 1.8, -1.6); puff(sx - 1.7, o.y + .02, sz, 1 + Math.abs(tip) * 14 | 0, 1.4, 1.6, -tip * 9, .5); } [.28, -.28].forEach((w, i) => tracks[i + 1].add(sx - 1.6, trail(sx - 1.6) + w, !o.fly));
     const jolt = o.hit * .06 - o.air * .05, near2 = ease((7.4 - S.gap) / .7), shout = ease((Math.sin(clock * .8 + .5) - .1) * 2.4);
     men.forEach((m, i) => {
       const k = sCrew[i](-jolt, dt), b = Math.sin(clock * (5 + i) + i * 2) * .012, w = clock * 6.5, yaw2 = Math.PI / 2, sway = tip * .5;
@@ -222,8 +253,8 @@ export async function startChase(box, { crew = 3, fine = .0155 } = {}) {
     });
     // The team. Every stride covers real ground, so no paw slides
     dogs.forEach((d, i) => {
-      const [ahead, side] = DOGS[i], x = sx + ahead + Math.sin(clock * 1.1 + i * 2.1) * .07, q = fall(pack[i], x, dt), h = Math.atan(turnAt(x)), z = path(x) + side * Math.cos(h); d.at.position.set(x - side * Math.sin(h), q.y, z); d.at.rotation.set(0, -h, q.a, 'YZX');
-      d.run((x + S.off) * 1.55 + i * 1.7, q.air, clamp(bendAt(x) * -1.9, -.35, .35) + (i < 2 ? Math.sin(clock * .9 + i) * .08 : Math.sin(clock * .6 + i) * .16), i < 2 ? Math.max(0, Math.sin(clock * 13 + i * 2)) * ease((Math.sin(clock * 1.1 + i * 1.6) - .3) * 3) : 0);
+      const [ahead, side] = DOGS[i], x = sx + ahead + Math.sin(clock * 1.1 + i * 2.1) * .07, q = fall(pack[i], x, dt), h = Math.atan(turnAt(x, trail)), z = trail(x) + side * Math.cos(h); d.at.position.set(x - side * Math.sin(h), q.y, z); d.at.rotation.set(0, -h, q.a, 'YZX');
+      d.run((x + S.off) * 1.55 + i * 1.7, q.air, clamp(bendAt(x, trail) * -1.9, -.35, .35) + (i < 2 ? Math.sin(clock * .9 + i) * .08 : Math.sin(clock * .6 + i) * .16), i < 2 ? Math.max(0, Math.sin(clock * 13 + i * 2)) * ease((Math.sin(clock * 1.1 + i * 1.6) - .3) * 3) : 0);
       if (q.down) puff(x + .4, q.y + .03, z, 12, 2, 1.8, 1.2, .3); else if (!q.fly) puff(x - .35, q.y + .02, z, Math.random() < .8 ? 2 : 1, 3, 1.9, side * 3, .1);
     });
     sled.updateMatrixWorld(true); let from = V(1.46, .4, 0).applyMatrix4(sled.matrixWorld), n2 = 0;
@@ -232,9 +263,9 @@ export async function startChase(box, { crew = 3, fine = .0155 } = {}) {
     // Scarf
     bot.torso.updateWorldMatrix(true, false); const neck = V(0, .54, -.05).applyMatrix4(bot.torso.matrixWorld), sp3 = sg.attributes.position; knots[0].copy(neck); for (let k = 1; k < SN; k++) { const a = knots[k - 1], b = knots[k], w = clock * 11 - k * .75; at.set(a.x - 1, a.y + .32 + Math.sin(w) * .42, a.z - .12 + Math.cos(w * .8) * .3).sub(a).normalize().multiplyScalar(.062).add(a); b.lerp(at, .55); b.sub(a).setLength(.062).add(a); } for (let k = 0; k < SN; k++) { const q = knots[k], w = .055 + k * .0015, tw = Math.sin(clock * 6 - k * .4) * .5; sp3.setXYZ(k * 2, q.x, q.y + w * Math.cos(tw), q.z + w * Math.sin(tw)); sp3.setXYZ(k * 2 + 1, q.x, q.y - w * Math.cos(tw), q.z - w * Math.sin(tw)); } sp3.needsUpdate = true; sg.computeVertexNormals();
 
-    glass(dt); wind(dt);
+    glass(dt); carry(dt); wind(dt);
     // Money
-    money.forEach((q, i) => { const note = i >= MN, o = note ? notes : coins, j = i % MN; let k = 1; if (!q.got && q.x < S.x + .15 && q.x > S.x - 1) { q.got = .001; q.long = .34; q.v.set(SPEED - .6, 2.2 + Math.random(), -.6 - Math.random()); } if (q.got) { q.got += dt; const u = q.got / q.long; if (u >= 1) { q.x = -1e6; q.got = 0; } else { const px = rider.position.x - .15, py = rider.position.y + .35; q.v.y -= 9 * dt; q.x = mix(q.x + q.v.x * dt, px, u * u * .5); q.y = mix(q.y + q.v.y * dt, py, u * u * .5); q.z += q.v.z * dt; k = (1 + Math.sin(u * Math.PI) * .25) * (1 - u ** 2); } }
+    money.forEach((q, i) => { const note = i >= MN, o = note ? notes : coins, j = i % MN; let k = 1; if (!q.got && q.x < S.x + .15 && q.x > S.x - 1) { q.got = .001; q.long = .34; q.v.set(SPEED - .6, 2.2 + Math.random(), -.6 - Math.random()); } if (q.got) { q.got += dt; const u = q.got / q.long; if (u >= 1) { q.x = -1e6; q.got = 0; } else { const px = rider.position.x - .15, py = rider.position.y + .35; q.v.y -= 9 * dt; q.x = mix(q.x + q.v.x * dt, px, u * u * .5); q.y = mix(q.y + q.v.y * dt, py, u * u * .5); q.z = mix(q.z + q.v.z * dt, z - .42, Math.min(1, u * 1.6) ** 2 * .4); k = (1.2 + Math.sin(u * Math.PI) * .35) * (1 - u ** 3); } }
       eu.set(note ? Math.sin(clock * 2 + q.s) * .3 : 0, note ? Math.sin(clock * 1.4 + q.s) * .5 : clock * 3.2 + q.x * .5, note ? Math.sin(clock * 1.7 + q.s) * .25 : 0); m4.compose(at.set(q.x, q.y + (q.got ? 0 : Math.sin(clock * 2.4 + q.s) * .03), q.z), qa.setFromEuler(eu), sc.setScalar(k)); o.setMatrixAt(j, m4); }); coins.instanceMatrix.needsUpdate = notes.instanceMatrix.needsUpdate = true;
 
     sp.forEach((q, i) => { if (q.t > 0) { q.t -= dt; q.v.y -= 6.5 * dt; q.v.multiplyScalar(1 - dt * 1.2); q.p.addScaledVector(q.v, dt); spray.p.set([q.p.x, q.p.y, q.p.z], i * 3); } else spray.p[i * 3 + 1] = -999; }); spray.g.attributes.position.needsUpdate = true;
@@ -247,7 +278,7 @@ export async function startChase(box, { crew = 3, fine = .0155 } = {}) {
   function film(dt) {
     const wide = W > 768, line = high(S.x - 3.2) + .9; if (first) { eye.set(S.x, line, 0); S.ey = S.tv = 0; S.to = line; first = false; } eye.x = S.x; { const to = mix(line, S.y + .9, .45), k = 30, h = Math.min(.05, dt); if (dt > 0) { S.tv += ((to - (S.to ?? to)) / dt - S.tv) * Math.min(1, dt * 4); S.to = to; } S.ey += ((to - eye.y) * k - (S.ey - S.tv) * 2 * Math.sqrt(k)) * h; eye.y += S.ey * h; if (Math.abs(to - eye.y) > 4) { eye.y = to; S.ey = S.tv; } }
     px += (mx - px) * Math.min(1, dt * 3); shake *= Math.exp(-dt * 7); const sw = Math.sin(clock * .17 - .6), j = Math.sin(clock * 47) * shake;
-    if (wide) { cam.position.set(eye.x - 1.3 + sw * 1.1 + px * 2.2, eye.y + 2.3 + j, 16.2 + sw * 2.1); look.set(eye.x - 3 + sw * .3, eye.y + .1, 0); } else { cam.position.set(eye.x + 8.2 + sw * .6, eye.y + 3 + j, 18.6 + sw * 1.2); look.set(eye.x - 3.3, eye.y - .1, 0); }
+    if (wide) { cam.position.set(eye.x - 1.3 + sw * 1.1 + px * 2.2, eye.y + 2.3 + j, 16.2 + sw * 2.1); look.set(eye.x - 3 + sw * .3, eye.y + .1, 0); } else { cam.position.set(eye.x + 8.2 + sw * .6, eye.y + 3 + j, 19.8 + sw * 1.2); look.set(eye.x - 2.7, eye.y - .1, 0); }
     const lo = eye.x - (wide ? 27 : 32), hi2 = eye.x + 24; parts.forEach(o => { o.visible = o.position.x < hi2 && o.position.x + LEN > lo; });
     const odo = eye.x + S.off; peaks.position.set(eye.x - mod(odo * .1, PW), eye.y - 2.6, -44); woods[0].position.set(eye.x - mod(odo * .3, FW), eye.y - 2.5, -27); woods[1].position.set(eye.x - mod(odo * .52 + 40, FW), eye.y - 3.6, -16); heaven.uniforms.t.value = clock; heaven.uniforms.asp.value = W / H; heaven.uniforms.sx.value = odo * .0022; heaven.uniforms.top.value = wide ? .5 : .41;
     peaks.children.forEach(o => { const x = peaks.position.x + o.position.x - eye.x; o.visible = x < 62 && x + PW > -62; }); woods.forEach(g => g.children.forEach(o => { const x = g.position.x + o.position.x - eye.x; o.visible = x < 44 && x + FW > -48; }));
@@ -266,5 +297,5 @@ export async function startChase(box, { crew = 3, fine = .0155 } = {}) {
   function tick(now) { raf = 0; if (!seen || document.hidden) return; const dt = Math.min(.1, (now - last) / 1000 || .016); last = now; even += (dt - even) * .15; if (ready) { const k = Math.max(1, Math.ceil(even / .021)); for (let i = 0; i < k; i++) step(even / k); film(even); draw(); } tune(dt); raf = requestAnimationFrame(tick); }
   const go = () => { if (calm || raf || !seen || document.hidden) return; last = performance.now(); raf = requestAnimationFrame(tick); }; document.addEventListener('visibilitychange', go);
   const run = (k, d = 1 / 60) => { for (let i = 0; i < k; i++) { step(d); film(d); } draw(); };
-  return { course: async (d, q) => { course(d, q); if (calm) { run(150); return; } await breathe(); film(0); await renderer.compileAsync(scene, cam); go(); }, show: on => { seen = on; go(); }, run, hold: () => { seen = false; }, state: S, plans: () => plans, cam, draw, canvas };
+  return { course: async (d, q) => { course(d, q); if (calm) { run(150); return; } await breathe(); film(0); await renderer.compileAsync(scene, cam); go(); }, show: on => { seen = on; go(); }, run, quiet: k => { for (let i = 0; i < k; i++) step(1 / 60); }, hold: () => { seen = false; }, state: S, plans: () => plans, cam, draw, canvas };
 }

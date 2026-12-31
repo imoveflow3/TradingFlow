@@ -5,6 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
 <meta http-equiv="Content-Security-Policy" content="frame-src https://tradingflow-ad756.firebaseapp.com https://accounts.google.com https://s.tradingview.com https://www.tradingview.com https://*.tradingview.com; object-src 'none'; base-uri 'self';"/>
 <title>TradingFlow | Live charts, trading bots and news</title>
+<script>
+// The home page opens on a clip of the chase, so ask for it before anything else. Fetched whole because iPhones will not stream it from this host
+(function(){
+  var net = navigator.connection;
+  if((location.hash.length > 1 && location.hash !== '#home') || (net && net.saveData) || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  var phone = matchMedia('(max-width:768px)').matches ? '-phone' : '', still = document.createElement('link');
+  still.rel = 'preload'; still.as = 'image'; still.href = 'chase' + phone + '.webp'; still.fetchPriority = 'high'; document.head.appendChild(still);
+  window.tfClip = fetch('chase' + phone + '.mp4', {priority:'high'}).then(function(r){ if(!r.ok) throw 0; return r.blob(); }); window.tfClip.catch(function(){});
+})();
+</script>
 <link rel="modulepreload" href="home.js"/>
 <link rel="modulepreload" href="today.js"/>
 <link rel="modulepreload" href="sync.js"/>
@@ -5083,6 +5093,14 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
       <section class="s-top">
         <div class="s-stage" id="s-open">
           <div class="s-chase" aria-hidden="true"><picture><source media="(max-width:768px)" srcset="chase-phone.webp"><img src="chase.webp" alt="" fetchpriority="high" decoding="async"></picture></div>
+          <script>
+          // The clip (fetched in the head) picks up from the still and plays until the live chase takes over (home.js)
+          window.tfClip && window.tfClip.then(function(b){
+            var box = document.querySelector('.s-chase'); if(box.classList.contains('on')) return;
+            var v = document.createElement('video'); v.muted = v.loop = v.playsInline = true; v.setAttribute('muted',''); v.setAttribute('playsinline',''); v.src = URL.createObjectURL(b);
+            v.addEventListener('playing', function(){ box.classList.add('mv'); }, {once:true}); box.insertBefore(v, box.querySelector('canvas')); v.play().catch(function(){ v.remove(); });
+          }).catch(function(){});
+          </script>
           <canvas class="s-glit" aria-hidden="true"></canvas>
           <h1>TRADINGFLOW</h1>
           <div class="s-copy">

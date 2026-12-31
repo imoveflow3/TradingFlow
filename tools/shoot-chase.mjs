@@ -1,14 +1,18 @@
-// Takes the still pictures of the home page chase that show while the moving one loads: chase.webp and chase-phone.webp.
-// Needs the dev server (node tools/dev-server.mjs 8797) and playwright-core:  node tools/shoot-chase.mjs [port] [frames in]
-import { writeFileSync } from 'fs'; import { createRequire } from 'module';
-const { chromium } = createRequire(process.cwd() + '/')('playwright-core'), port = process.argv[2] || 8797, frames = +(process.argv[3] || 40);
+// Makes what the home page shows while the live chase is being built: a still (chase.webp) and a looping clip that starts from it (chase.mp4), each also cut for phones.
+// Needs the dev server (node tools/dev-server.mjs 8797), playwright-core and ffmpeg:  node tools/shoot-chase.mjs [port] [frames in] [frames long]
+import { writeFileSync, mkdtempSync, rmSync } from 'fs'; import { createRequire } from 'module'; import { tmpdir } from 'os'; import { join } from 'path'; import { spawn } from 'child_process'; import { fileURLToPath } from 'url';
+const { chromium } = createRequire(process.cwd() + '/')('playwright-core'), port = process.argv[2] || 8797, frames = +(process.argv[3] || 70), long = +(process.argv[4] || 270), BLEND = 24, out = n => fileURLToPath(new URL('../' + n, import.meta.url));
 const b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu'] });
-await Promise.all([['chase.webp', 1600, 760, 1.6, .74], ['chase-phone.webp', 450, 650, 2, .72]].map(async ([name, w, h, dpr, q]) => {
-  const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: dpr }); await p.goto(`http://localhost:${port}/privacy.html`);
-  const s = await p.evaluate(async ([frames, q]) => {
+await Promise.all([['chase', 1600, 760, 1.6, .74, 1280, 608, 29], ['chase-phone', 390, 650, 2.2, .72, 540, 900, 28]].map(async ([name, w, h, dpr, q, vw, vh, crf]) => {
+  const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: dpr }), dir = mkdtempSync(join(tmpdir(), 'chase-')), save = (f, s) => { const d = Buffer.from(s.split(',')[1], 'base64'); writeFileSync(f, d); return Math.round(d.length / 1024) + ' KB'; }; await p.goto(`http://localhost:${port}/privacy.html`);
+  await p.evaluate(async ([frames, q, vw, vh]) => {
     document.body.innerHTML = '<div id="b" style="position:fixed;inset:0"></div>'; const { startChase, steepest, dress } = await import('/chase.js'); dress(await (await fetch('/crew.bin')).arrayBuffer());
     let rows = []; for (let i = 0; i < 9 && !steepest(rows); i++) { rows = (await (await fetch('/api/board')).json()).rows.filter(r => r.hour?.o); await new Promise(r => setTimeout(r, 700)); }
-    const drop = steepest(rows), c = await startChase(document.getElementById('b')); c.hold(); await c.course(rows.find(r => r.k === drop.k).hour, drop); c.hold(); c.run(frames); c.draw(); return c.canvas.toDataURL('image/webp', q);
-  }, [frames, q]);
-  const f = Buffer.from(s.split(',')[1], 'base64'); writeFileSync(new URL('../' + name, import.meta.url), f); console.log(name, Math.round(f.length / 1024), 'KB');
+    const drop = steepest(rows), c = await startChase(document.getElementById('b'), { act: 0 }); c.hold(); await c.course(rows.find(r => r.k === drop.k).hour, drop); c.hold(); c.run(frames); c.draw();
+    const small = document.createElement('canvas'); small.width = vw; small.height = vh; const x = small.getContext('2d'); x.imageSmoothingQuality = 'high'; window.next = n => { const a = []; for (let i = 0; i < n; i++) { x.drawImage(c.canvas, 0, 0, vw, vh); a.push(small.toDataURL('image/jpeg', .95)); c.run(1); c.draw(); } return a; }; window.still = () => { c.draw(); return c.canvas.toDataURL('image/webp', q); };
+  }, [frames - BLEND, q, vw, vh]);
+  for (let i = 0; i < long + BLEND; i += 12) { if (i === BLEND) console.log(name + '.webp', save(out(name + '.webp'), await p.evaluate(() => still()))); (await p.evaluate(n => next(n), Math.min(12, long + BLEND - i))).forEach((s, k) => save(join(dir, String(i + k).padStart(4, '0') + '.jpg'), s)); }
+  // The clip starts on the still. Its last moments fade into the ones just before that, so the loop has no jump in it
+  const args = ['-loglevel', 'error', '-y', '-framerate', '60', '-i', join(dir, '%04d.jpg'), '-filter_complex', `[0]split[a][b];[a]trim=start_frame=${BLEND},setpts=PTS-STARTPTS[m];[b]trim=end_frame=${BLEND},setpts=PTS-STARTPTS,format=yuva420p,fade=t=in:st=0:d=${BLEND / 60}:alpha=1,setpts=PTS+${(long - BLEND) / 60}/TB[f];[m][f]overlay=eof_action=pass,format=yuv420p`, '-c:v', 'libx264', '-preset', 'slow', '-crf', String(crf), '-r', '60', '-movflags', '+faststart', '-an', out(name + '.mp4')];
+  await new Promise((r, no) => spawn('ffmpeg', args, { stdio: 'inherit' }).on('exit', c => c ? no(Error('ffmpeg ' + c)) : r())); rmSync(dir, { recursive: true }); console.log(name + '.mp4 done');
 })); await b.close();
