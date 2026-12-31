@@ -17,6 +17,16 @@ export function steepest(rows) {
   return null;
 }
 
+/** The hill as a trade: a short from the top, with take-profit levels it really reached and a stop above every high on the way. Marked afterward, on real prices.
+    { cut: {o,h,l,c}, n, entry: { i, v }, stop, tps: [{ i, v }] } where i is the candle that first touched the level */
+export function trade(d, drop) {
+  const n = drop.n, cut = Object.fromEntries(['o', 'h', 'l', 'c'].map(k => [k, d[k].slice(drop.a, drop.a + n)])), { h, l, c } = cut; let e = 1; for (let i = 1; i < n * .4; i++) if (c[i] > c[e]) e = i;
+  const low = Math.min(...l.slice(e + 1)), room = c[e] - low, tps = [], touch = k => { const v = c[e] - room * k; return { k, v, i: l.findIndex((q, j) => j > e && q <= v) }; }, last = touch(.94);
+  // Up to three levels, far enough apart in time and price to read one by one
+  for (let k = .28; k < .8 && tps.length < 2; k += .03) { const q = touch(k), was = tps.at(-1) || { i: e, k: 0 }; if (q.i - was.i >= 7 && last.i - q.i >= 7 && k - was.k >= .2) tps.push(q); } if (last.i - e >= 5) tps.push(last);
+  if (!tps.length) return null; return { cut, n, entry: { i: e, v: c[e] }, tps, stop: Math.max(...h.slice(e + 1, tps.at(-1).i + 1), c[e]) + room * .07 };
+}
+
 /** Built in small steps with a breath between them, so the page never freezes while it gets ready. */
 const breathe = () => new Promise(r => setTimeout(r));
 export async function startChase(box, { crew = 3, fine = .0155, act = 2 } = {}) {
@@ -63,7 +73,7 @@ export async function startChase(box, { crew = 3, fine = .0155, act = 2 } = {}) 
         m4.compose(at.set(x, (a + b) / 2, z - .5), q0, sc.set(2.9, tall + 1.9, 1)); halo.setMatrixAt(i, m4); halo.setColorAt(i, col); m4.compose(at.set(x, top - .015, z), q0, sc.set(.545, .13 + (i * 5 % 4) * .025, .39)); cap.setMatrixAt(i * 2, m4); m4.compose(at.set(x, hi - .02, z), q0, sc.set(.075, .075, .075)); cap.setMatrixAt(i * 2 + 1, m4); }
       [body, wick, cap].forEach(q => { q.renderOrder = 1; q.castShadow = true; q.frustumCulled = false; part.add(q); }); body.receiveShadow = true; halo.frustumCulled = false; part.add(halo);
     }
-    restart(); ready = true;
+    deal = trade(d, drop); clear(); mark(); restart(); ready = true;
   }
 
   // ── The cast
@@ -207,6 +217,32 @@ export async function startChase(box, { crew = 3, fine = .0155, act = 2 } = {}) 
     o.air += ((o.fly ? 1 : 0) - o.air) * Math.min(1, dt * 12); o.a += ((o.fly ? Math.atan2(o.vy, S.v) * .7 : Math.atan(vg / S.v)) - o.a) * Math.min(1, dt * 14); return o;
   }
 
+  // ── The trade, drawn on the hill: a line at the entry and at each take-profit. He drops through each one, it lights up, says so, and pays
+  let deal = null, marks = []; await document.fonts?.load('800 80px Archivo').catch(() => {});
+  const beam = canvasTex(256, 64, c => { const g = c.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.42, 'rgba(255,255,255,.16)'); g.addColorStop(.46, 'rgba(255,255,255,1)'); g.addColorStop(.54, 'rgba(255,255,255,1)'); g.addColorStop(.58, 'rgba(255,255,255,.16)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 256, 64); c.globalCompositeOperation = 'destination-in'; const f = c.createLinearGradient(0, 0, 256, 0); f.addColorStop(0, 'rgba(0,0,0,0)'); f.addColorStop(.1, '#000'); f.addColorStop(.75, '#000'); f.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = f; c.fillRect(0, 0, 256, 64); });
+  const tag = (text, hit) => { const t = canvasTex(640, 160, (c, w, h) => { c.font = '800 84px Archivo, system-ui, sans-serif'; const tw = c.measureText(text).width, all = tw + 84 + (hit ? 88 : 0), x = (w - all) / 2; c.fillStyle = hit ? '#12e08a' : 'rgba(5,20,40,.9)'; c.beginPath(); c.roundRect(x, 12, all, h - 24, 34); c.fill(); if (!hit) { c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 5; c.stroke(); } c.fillStyle = hit ? '#04231a' : '#fff'; c.textBaseline = 'middle'; c.fillText(text, x + 42 + (hit ? 88 : 0), h / 2 + 5); if (hit) { c.strokeStyle = '#04231a'; c.lineWidth = 15; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(x + 44, 82); c.lineTo(x + 66, 104); c.lineTo(x + 104, 56); c.stroke(); } }); t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; return t; };
+  const flat = (map, blending = T.NormalBlending) => new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, fog: false, toneMapped: false, blending }), LINE = new T.PlaneGeometry(1, 1);
+  function mark() {
+    marks.forEach(q => { [q.line, q.tag].forEach(o => { scene.remove(o); o.material.dispose(); }); [q.wait, q.done].forEach(t => t.dispose()); }); marks = []; if (!deal) return;
+    [{ ...deal.entry, wait: 'Short entry', done: 'Short open' }, ...deal.tps.map((q, k) => ({ ...q, wait: `TP ${k + 1}`, done: `TP ${k + 1} hit`, pays: true }))].forEach(q => {
+      const x = q.i * STEP + STEP / 2, m = { x, y: high(x) + 1, pays: q.pays, was: 0, wait: tag(q.wait, false), done: tag(q.done, !!q.pays) }; m.line = new T.Mesh(LINE, flat(beam)); m.tag = new T.Mesh(LINE, flat(m.wait)); m.line.renderOrder = 6; m.tag.renderOrder = 9; m.line.frustumCulled = m.tag.frustumCulled = false; scene.add(m.line, m.tag); marks.push(m);
+    });
+  }
+  // Signs stay below the buttons on the page
+  let roof = 0; const spot = new T.Vector3(), clear = () => { const t = box.parentElement?.querySelector('.s-copy'); roof = t ? t.getBoundingClientRect().bottom - box.getBoundingClientRect().top + 8 : H * .45; };
+  const under = o => { const px = H / 2 / (Math.tan(cam.fov * Math.PI / 360) * cam.position.distanceTo(o.position)), top = (1 - spot.copy(o.position).project(cam).y) / 2 * H - o.scale.y / 2 * px; if (top < roof) o.position.y -= (roof - top) / px; };
+  const WAIT = new T.Color('#e9fbff'), WON = new T.Color('#2bffa6');
+  function levels() {
+    const big = W > 768 ? 1 : 1.35, past = q => S.x - q.x - Math.round((S.x + 2 - q.x) / LEN) * LEN, fresh = Math.min(...marks.map(past).filter(d => d >= 0)); // the newest sign takes over from the one before it
+    for (const q of marks) {
+      const k = Math.round((S.x + 2 - q.x) / LEN), x = q.x + k * LEN, y = q.y - k * DROP, d = S.x - x, near = d > -16 && d < 26; q.line.visible = q.tag.visible = near; if (d >= 0 && q.was < 0 && d < 3 && q.pays) { pay(18, S.x, S.y + .4, .1, 1.2); shake = Math.max(shake, .03); } q.was = d; if (!near) continue;
+      const hit = d >= 0, flash = hit ? Math.exp(-d / 4) : 0, grow = 1 + (hit && q.pays ? Math.sin(Math.PI * clamp(d / 5)) * .35 : 0);
+      q.line.position.set(x + 5.2, y, -.95); q.line.scale.set(14.5, .5 + flash * 1.1, 1); q.line.material.color.copy(hit && q.pays ? WON : WAIT); q.line.material.opacity = hit ? .95 : .8;
+      // The sign waits on the line, then rides along for a second so there is time to read it, just behind him where the money does not cover it
+      const ahead = 2.6, back = W > 768 ? 3.7 : 2.7, stay = q.pays ? 19 : 9, go = clamp(d, ahead + back, stay) - ahead - back, tx = x + ahead + go, lift = ease(d / 2.6); q.tag.position.set(tx, mix(y + .55 * big, high(tx) + 2.95, lift), -.8); q.tag.quaternion.copy(cam.quaternion); q.tag.scale.set(2.72 * big * grow, .68 * big * grow, 1); under(q.tag); q.tag.material.map = hit ? q.done : q.wait; q.tag.material.opacity = Math.min(1, (d + 16) / 4) * (1 - clamp((d - stay) / 5)) * (d > fresh ? 1 - clamp(fresh / 1.5) : 1);
+    }
+  }
+
   // ── Motion
   const S = { low: 9, x: 0, y: 0, th: 0, hit: 0, gap: 7.3, slow: 1, v: SPEED, off: 0, bash: 0 }; let clock = 0, shake = 0;
   const slope = x => (high(x + .3) - high(x - .3)) / .6;
@@ -263,7 +299,7 @@ export async function startChase(box, { crew = 3, fine = .0155, act = 2 } = {}) 
     // Scarf
     bot.torso.updateWorldMatrix(true, false); const neck = V(0, .54, -.05).applyMatrix4(bot.torso.matrixWorld), sp3 = sg.attributes.position; knots[0].copy(neck); for (let k = 1; k < SN; k++) { const a = knots[k - 1], b = knots[k], w = clock * 11 - k * .75; at.set(a.x - 1, a.y + .32 + Math.sin(w) * .42, a.z - .12 + Math.cos(w * .8) * .3).sub(a).normalize().multiplyScalar(.062).add(a); b.lerp(at, .55); b.sub(a).setLength(.062).add(a); } for (let k = 0; k < SN; k++) { const q = knots[k], w = .055 + k * .0015, tw = Math.sin(clock * 6 - k * .4) * .5; sp3.setXYZ(k * 2, q.x, q.y + w * Math.cos(tw), q.z + w * Math.sin(tw)); sp3.setXYZ(k * 2 + 1, q.x, q.y - w * Math.cos(tw), q.z - w * Math.sin(tw)); } sp3.needsUpdate = true; sg.computeVertexNormals();
 
-    glass(dt); carry(dt); wind(dt);
+    glass(dt); carry(dt); levels(); wind(dt);
     // Money
     money.forEach((q, i) => { const note = i >= MN, o = note ? notes : coins, j = i % MN; let k = 1; if (!q.got && q.x < S.x + .15 && q.x > S.x - 1) { q.got = .001; q.long = .34; q.v.set(SPEED - .6, 2.2 + Math.random(), -.6 - Math.random()); } if (q.got) { q.got += dt; const u = q.got / q.long; if (u >= 1) { q.x = -1e6; q.got = 0; } else { const px = rider.position.x - .15, py = rider.position.y + .35; q.v.y -= 9 * dt; q.x = mix(q.x + q.v.x * dt, px, u * u * .5); q.y = mix(q.y + q.v.y * dt, py, u * u * .5); q.z = mix(q.z + q.v.z * dt, z - .42, Math.min(1, u * 1.6) ** 2 * .4); k = (1.2 + Math.sin(u * Math.PI) * .35) * (1 - u ** 3); } }
       eu.set(note ? Math.sin(clock * 2 + q.s) * .3 : 0, note ? Math.sin(clock * 1.4 + q.s) * .5 : clock * 3.2 + q.x * .5, note ? Math.sin(clock * 1.7 + q.s) * .25 : 0); m4.compose(at.set(q.x, q.y + (q.got ? 0 : Math.sin(clock * 2.4 + q.s) * .03), q.z), qa.setFromEuler(eu), sc.setScalar(k)); o.setMatrixAt(j, m4); }); coins.instanceMatrix.needsUpdate = notes.instanceMatrix.needsUpdate = true;
@@ -280,13 +316,13 @@ export async function startChase(box, { crew = 3, fine = .0155, act = 2 } = {}) 
     px += (mx - px) * Math.min(1, dt * 3); shake *= Math.exp(-dt * 7); const sw = Math.sin(clock * .17 - .6), j = Math.sin(clock * 47) * shake;
     if (wide) { cam.position.set(eye.x - 1.3 + sw * 1.1 + px * 2.2, eye.y + 2.3 + j, 16.2 + sw * 2.1); look.set(eye.x - 3 + sw * .3, eye.y + .1, 0); } else { cam.position.set(eye.x + 8.2 + sw * .6, eye.y + 3 + j, 19.8 + sw * 1.2); look.set(eye.x - 2.7, eye.y - .1, 0); }
     const lo = eye.x - (wide ? 27 : 32), hi2 = eye.x + 24; parts.forEach(o => { o.visible = o.position.x < hi2 && o.position.x + LEN > lo; });
-    const odo = eye.x + S.off; peaks.position.set(eye.x - mod(odo * .1, PW), eye.y - 2.6, -44); woods[0].position.set(eye.x - mod(odo * .3, FW), eye.y - 2.5, -27); woods[1].position.set(eye.x - mod(odo * .52 + 40, FW), eye.y - 3.6, -16); heaven.uniforms.t.value = clock; heaven.uniforms.asp.value = W / H; heaven.uniforms.sx.value = odo * .0022; heaven.uniforms.top.value = wide ? .5 : .41;
+    const odo = eye.x + S.off; peaks.position.set(eye.x - mod(odo * .1, PW), eye.y - 2.6, -44); woods[0].position.set(eye.x - mod(odo * .3, FW), eye.y - 2.5, -27); woods[1].position.set(eye.x - mod(odo * .52 + 40, FW), eye.y - 3.6, -16); heaven.uniforms.t.value = clock; heaven.uniforms.asp.value = W / H; heaven.uniforms.sx.value = odo * .0022; heaven.uniforms.top.value = wide ? .55 : .488;
     peaks.children.forEach(o => { const x = peaks.position.x + o.position.x - eye.x; o.visible = x < 62 && x + PW > -62; }); woods.forEach(g => g.children.forEach(o => { const x = g.position.x + o.position.x - eye.x; o.visible = x < 44 && x + FW > -48; }));
-    cam.lookAt(look); cam.setViewOffset(W, H, 0, -H * (wide ? .215 : .25), W, H); sun.target.position.set(S.x - 3.6, eye.y - .6, 0); sun.position.set(S.x - 13, eye.y + 12, 6); fill.target.position.copy(sun.target.position); fill.position.set(S.x + 6, S.y + 5, 9);
+    cam.lookAt(look); cam.setViewOffset(W, H, 0, -H * (wide ? .165 : .172), W, H); sun.target.position.set(S.x - 3.6, eye.y - .6, 0); sun.position.set(S.x - 13, eye.y + 12, 6); fill.target.position.copy(sun.target.position); fill.position.set(S.x + 6, S.y + 5, 9);
   }
   // Sharpness follows the screen, up to what this device can draw smoothly. It never drops below LOW, so it never looks blocky
   let budget = 2.5e6, slow = 0, warm = 75, pace = 1 / 60, trial = null, settled = false, seen = true, last = 0, even = 1 / 60, raf = 0; const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, real = () => devicePixelRatio || 1, LOW = () => Math.min(real(), 1.35), sharp = () => Math.max(LOW(), Math.min(real(), 2, Math.sqrt(budget / (W * H))));
-  const draw = () => { paintSky(); renderer.render(scene, cam); }, fit = () => { W = box.clientWidth; H = box.clientHeight; if (!W || !H) return; cam.aspect = W / H; cam.fov = W > 768 ? 32 : 40; renderer.setPixelRatio(sharp()); renderer.setSize(W, H, false); if (ready && !raf) { film(0); draw(); } };
+  const draw = () => { paintSky(); renderer.render(scene, cam); }, fit = () => { W = box.clientWidth; H = box.clientHeight; if (!W || !H) return; cam.aspect = W / H; cam.fov = W > 768 ? 32 : 40; renderer.setPixelRatio(sharp()); renderer.setSize(W, H, false); clear(); if (ready && !raf) { film(0); draw(); } };
   new ResizeObserver(fit).observe(box); fit();
   // When frames come late, try a little less sharpness. If that does not help (a browser saving battery caps every page at 30), put it back and stop trying
   function tune(dt) {
@@ -294,8 +330,8 @@ export async function startChase(box, { crew = 3, fine = .0155, act = 2 } = {}) 
     if (trial) { if (++trial.n < 45) return; if (pace > trial.pace * .96) { budget = trial.budget; settled = true; fit(); } trial = null; slow = 0; return; }
     slow = pace > .0182 ? slow + 1 : Math.max(0, slow - 1); if (slow > 40 && sharp() > LOW() + .01) { trial = { n: 0, pace, budget }; budget = sharp() ** 2 * W * H * .87; fit(); }
   }
-  function tick(now) { raf = 0; if (!seen || document.hidden) return; const dt = Math.min(.1, (now - last) / 1000 || .016); last = now; even += (dt - even) * .15; if (ready) { const k = Math.max(1, Math.ceil(even / .021)); for (let i = 0; i < k; i++) step(even / k); film(even); draw(); } tune(dt); raf = requestAnimationFrame(tick); }
+  function tick(now) { raf = 0; if (!seen || document.hidden) return; const dt = Math.min(.1, (now - last) / 1000 || .016); last = now; even += (dt - even) * .15; if (ready) { const k = Math.max(1, Math.ceil(even / .021)); for (let i = 0; i < k; i++) step(even / k); film(even); draw(); api.each?.(S.x / STEP); } tune(dt); raf = requestAnimationFrame(tick); }
   const go = () => { if (calm || raf || !seen || document.hidden) return; last = performance.now(); raf = requestAnimationFrame(tick); }; document.addEventListener('visibilitychange', go);
   const run = (k, d = 1 / 60) => { for (let i = 0; i < k; i++) { step(d); film(d); } draw(); };
-  return { course: async (d, q) => { course(d, q); if (calm) { run(150); return; } await breathe(); film(0); await renderer.compileAsync(scene, cam); go(); }, show: on => { seen = on; go(); }, run, quiet: k => { for (let i = 0; i < k; i++) step(1 / 60); }, hold: () => { seen = false; }, state: S, plans: () => plans, cam, draw, canvas };
+  const api = { trade: () => deal, course: async (d, q) => { course(d, q); if (calm) { run(150); return; } await breathe(); film(0); await renderer.compileAsync(scene, cam); go(); }, show: on => { seen = on; go(); }, run, quiet: k => { for (let i = 0; i < k; i++) step(1 / 60); }, hold: () => { seen = false; }, state: S, plans: () => plans, cam, draw, canvas }; return api;
 }
