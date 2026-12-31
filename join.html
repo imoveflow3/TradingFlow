@@ -69,7 +69,7 @@ const set = (t, f) => { go.textContent = t; go.disabled = !f; go.onclick = f; };
 const WHY = { stripe: 'The payment page did not open. Try again in a minute.', signin: 'Your sign-in ran out. Sign in again.', off: 'Payments are not open yet.' }, fail = r => { msg(WHY[r?.error] || 'Something went wrong. Try again.'); };
 const open = async (u, what) => { go.disabled = true; msg('Opening the secure payment page.'); const r = await tfPay.post(u, { do: what }); if (r.url) { location.href = r.url; return; } if (r.member) { start(u); return; } go.disabled = false; fail(r); };
 async function start(u) {
-  await tfPay.ready;
+  await tfPay.ready; if (q.get('try') === '1') { tryOut(u); return; }
   if (!tfPay.on) { set('Open the chart', () => { location.href = './#chart'; }); msg('Payments are not open yet, so everything is free for now.'); return; }
   if (!u) { set('Sign in with Google to join', () => { location.href = './?next=join'; }); msg(''); return; }
   const session = q.get('session'); if (session) msg('Checking your payment.');
@@ -83,6 +83,15 @@ async function start(u) {
   }
   if (session) msg('We have not seen the payment yet. If you were charged, wait a minute and refresh. You will not be charged twice.'); else msg('');
   set(r.was ? 'Join again for $9 a month' : 'Join for $9 a month', () => open(u, 'checkout'));
+}
+// join?try=1: the owner tries a payment while the site is still open to everyone. The server checks who it is.
+async function tryOut(u) {
+  if (!u) { set('Sign in with Google first', () => { location.href = './?next=join'; }); msg('Sign in, then open this test link again.'); return; }
+  msg('Checking.'); const r = await tfPay.pass(u, q.get('session'));
+  if (r.error || !r.owner) { set('Open the chart', () => { location.href = './#chart'; }); msg(r.error === 'off' ? 'Stripe is not connected yet.' : r.error ? WHY[r.error] || 'Something went wrong. Try again.' : 'This test is only for the owner account.'); return; }
+  $('jn-h').textContent = 'Try a payment';
+  if (r.paid) { set('Open the chart', () => { location.href = './#chart'; }); msg('The payment worked and your plan is saved.'); $('jn-sub').textContent = 'Change card or cancel'; $('jn-sub').onclick = e => { e.preventDefault(); open(u, 'manage'); }; return; }
+  msg(q.get('session') ? 'The payment has not shown up yet. Wait a minute and refresh.' : ''); set('Pay $9 to test it', async () => { go.disabled = true; msg('Opening the secure payment page.'); const x = await tfPay.post(u, { do: 'checkout', try: true }); if (x.url) { location.href = x.url; return; } go.disabled = false; fail(x); });
 }
 firebase.auth().onAuthStateChanged(start);
 </script>
