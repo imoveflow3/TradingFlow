@@ -1,5 +1,4 @@
-// The home page flight. It opens on the chase (chase.js), then the camera lifts off over
-// two market ranges, and after dark the last range turns into the chart it always was. Each market has its own sky. Every ridge is six months of real daily prices.
+// The flight at the end of the home page. The camera lifts off over two market ranges, and after dark the last range turns into the chart it always was. Each market has its own sky. Every ridge is six months of real daily prices.
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mix = (a, b, k) => a + (b - a) * k;
@@ -149,24 +148,32 @@ function fit(cv) {
 }
 
 // Pointer glitter: twinkles in the air, bursts from the mouse or a finger
-function glitter(hero, cv) {
+function glitter(hero, cv, open) {
   const air = Array.from({ length: 80 }, () => ({ x: Math.random(), y: Math.random(), z: Math.random() ** 5 * 13 + 4, p: Math.random() * 7, v: .35 + Math.random() * .9, c: Math.random() * 3 | 0 })), burst = [];
   const add = (e, n) => { const b = cv.getBoundingClientRect(), t = performance.now() / 1000; for (let i = 0; i < n && burst.length < 160; i++) { const a = Math.random() * 6.3, v = 10 + Math.random() * 50; burst.push({ x: e.clientX - b.left, y: e.clientY - b.top, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 12, z: 4 + Math.random() ** 2 * 14, c: i % 3, t, life: .7 + Math.random() * .9 }); } };
   if (!still) { hero.addEventListener('pointermove', e => add(e, 2), { passive: true }); hero.addEventListener('pointerdown', e => add(e, 26), { passive: true }); }
   return (s, p) => {
     const [g, W, H] = fit(cv), at = world(p), sparks = SPARKS[p > .74 ? 0 : Math.round(at.i + at.t)]; g.clearRect(0, 0, W, H); g.globalCompositeOperation = 'lighter';
-    for (const q of air) { const a = Math.max(0, Math.sin(s * q.v + q.p)) ** 3; if (a < .02 || q.y > .9 || (p > .8 && q.y > .06) || (q.y > .06 && q.y < .5 && (W < 769 || (p < .15 ? Math.abs(q.x - .5) < .28 : q.x < .5)))) continue; g.globalAlpha = a * .9; g.drawImage(sparks[q.c], q.x * W - q.z / 2, q.y * H - q.z / 2, q.z, q.z); }
+    for (const q of air) { const a = Math.max(0, Math.sin(s * q.v + q.p)) ** 3; if (a < .02 || q.y > .9 || (open && q.y > .3) || (p > .8 && q.y > .06) || (q.y > .06 && q.y < .5 && (W < 769 || (p < .15 ? Math.abs(q.x - .5) < .28 : q.x < .5)))) continue; g.globalAlpha = a * .9; g.drawImage(sparks[q.c], q.x * W - q.z / 2, q.y * H - q.z / 2, q.z, q.z); }
     const now = performance.now() / 1000;
     for (let i = burst.length; i--;) { const q = burst[i], d = now - q.t, k = d / q.life; if (k >= 1) { burst.splice(i, 1); continue; } const z = q.z * (1 - k * .5); g.globalAlpha = Math.max(0, (1 - k) * (.55 + .45 * Math.sin(d * 22 + q.z))); g.drawImage(sparks[q.c], q.x + q.vx * d - z / 2, q.y + q.vy * d + 34 * d * d - z / 2, z, z); }
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; return burst.length > 0;
   };
 }
 
+/** The opening screen: the chase fills it, and the pointer still leaves glitter. Returns where to put the chase. */
+export function startHero(stage) {
+  const shine = glitter(stage, stage.querySelector('.s-glit'), true); let on = false, chase = null, last = 0;
+  const frame = t => { if (!on || document.hidden) return; requestAnimationFrame(frame); if (t - last < 14) return; last = t; if (stage.clientWidth) shine(t / 1000, 0); };
+  const wake = () => { if (on && !still) requestAnimationFrame(frame); }; document.addEventListener('visibilitychange', wake);
+  new IntersectionObserver(([e]) => { const was = on; on = e.isIntersecting; chase?.show(on); if (!was) wake(); }).observe(stage);
+  return c => { chase = c; c.show(on); };
+}
+
 /** track: the tall section. Returns a function that takes the ranges, far to near. */
-export function startScene(track, closing) {
+export function startScene(track) {
   const $ = s => track.querySelector(s), back = $('.s-sky'), front = $('.s-land'), stage = $('.s-stage');
-  const title = $('h1'), copy = $('.s-copy'), cap = $('.s-cap'), fin = $('.s-fin'), labels = [...track.querySelectorAll('.s-mk')], shine = glitter(stage, $('.s-glit')), box = $('.s-chase');
-  let chase = null;
+  const copy = $('.s-copy'), fin = $('.s-fin'), labels = [...track.querySelectorAll('.s-mk')], shine = glitter(stage, $('.s-glit'));
   let rows = [], born = 0, p = 0, mx = 0, lean = 0, drawn = 0, dirty = true;
   const goal = () => { if (still) return 0; const room = track.offsetHeight - stage.offsetHeight; return room < 9 ? 0 : clamp((stage.getBoundingClientRect().top - track.getBoundingClientRect().top) / room); };
   const show = (el, o) => { el.style.opacity = o.toFixed(3); el.style.visibility = o < .02 ? 'hidden' : 'visible'; };
@@ -175,10 +182,7 @@ export function startScene(track, closing) {
     let [g, W, H] = fit(back); sky(g, W, H, s, p, lean);
     [g, W, H] = fit(front); g.clearRect(0, 0, W, H); const rise = still ? 1 : 1 - (1 - clamp((performance.now() - born) / 1300)) ** 3; land(g, W, H, rows, p, lean, rise); if (rise < 1) dirty = true;
     if (still) return;
-    const sink = span(p, .02, .15);
-    title.style.transform = `translateY(${(-sink * H * .2).toFixed(1)}px)`; show(title, 1 - span(p, .06, .13));
-    if (chase) { box.style.transform = `translateY(${(sink * H * .9).toFixed(1)}px)`; chase.away(sink); chase.show(near && sink < .99); box.style.visibility = sink < .99 ? 'visible' : 'hidden'; }
-    show(copy, 1 - span(p, .004, .036)); show(cap, 1 - span(p, .1, .15));
+    show(copy, 1 - span(p, .05, .12)); copy.style.transform = `translateY(${(-span(p, .02, .12) * H * .08).toFixed(1)}px)`;
     const cam = camera(p);
     labels.forEach((el, k) => { const o = p < .1 ? 0 : clamp(1.75 - Math.abs(cam - k) * 3.7) * span(p, .13, .17) * (k >= LEGS ? 0 : 1); show(el, o); el.style.transform = `translateY(${((k - cam) * 46).toFixed(1)}px)`; });
     show(fin, span(p, .89, .95));
@@ -193,10 +197,8 @@ export function startScene(track, closing) {
     p = move ? mix(p, to, 1 - Math.exp(-dt / 95)) : to; lean += (mx - lean) * .06;
     paint(t / 1000); shine(t / 1000, p);
   }
-  function close() { if (!closing?.clientWidth) return; const [g, W, H] = fit(closing); sky(g, W, H, 0, 0, 0); land(g, W, H, rows, 0, 0); }
   stage.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') mx = e.clientX / innerWidth - .5; }, { passive: true });
-  new ResizeObserver(() => { dirty = true; if (still) paint(0); close(); }).observe(stage);
-  let near = true; new IntersectionObserver(([e]) => { near = e.isIntersecting; chase?.show(near && span(p, .02, .15) < .99); }).observe(stage);
+  new ResizeObserver(() => { dirty = true; if (still) paint(0); }).observe(stage);
   p = goal(); paint(0); if (!still) requestAnimationFrame(frame);
-  return { ranges: r => { rows = r; born = performance.now(); dirty = true; if (still) paint(0); close(); }, chase: c => { chase = c; box.classList.add('on'); dirty = true; } };
+  return r => { rows = r; born = performance.now(); dirty = true; if (still) paint(0); };
 }

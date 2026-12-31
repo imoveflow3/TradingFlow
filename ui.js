@@ -174,9 +174,9 @@
   document.addEventListener('DOMContentLoaded', function () {
     // On the home page it waits until they scroll past the opening scene, so it does not cover it
     setTimeout(function () {
-      var scene = document.getElementById('s-track'), after = document.getElementById('u-tick');
+      var scene = document.getElementById('s-open'), after = document.getElementById('u-tick');
       if (!scene || !after || !scene.clientWidth || !window.IntersectionObserver) return pcNote();
-      new IntersectionObserver(function (e, o) { if (e[0].isIntersecting) { o.disconnect(); pcNote(); } }).observe(after);
+      new IntersectionObserver(function (e, o) { if (e[0].isIntersecting) { o.disconnect(); pcNote(); } }, { rootMargin: '0px 0px -45% 0px' }).observe(after);
     }, 1500);
   });
 })();

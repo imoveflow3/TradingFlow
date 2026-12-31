@@ -2,7 +2,7 @@
 // scanner's own maths (engine.js), so home and the scanner never disagree.
 import { STOCKS, scoreStock } from './stocks.js';
 import { candles, sparkline, equity, fmt, pct, dirClass, esc } from './viz.js';
-import { startScene } from './home-scene.js';
+import { startScene, startHero } from './home-scene.js';
 
 const $ = id => document.getElementById(id);
 const get = async url => { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); };
@@ -157,7 +157,7 @@ document.querySelectorAll('[data-draw]').forEach(e => { e.innerHTML = window.set
 const RANGES = ['NAS100', 'XAUUSD', 'BTCUSD'].map(k => MARKETS.find(m => m.key === k));
 const plain = { EURUSD: 'Euro', GBPUSD: 'Pound' };
 $('s-mks').innerHTML = [...RANGES].reverse().map(m => `<div class="s-mk" data-k="${m.key}" style="--m1:${money(m.key)[0]}"><h2>${esc(plain[m.key] || m.short)}</h2><p></p></div>`).join('');
-const scene = startScene($('s-track'), $('u-dawn'));
+const fly = startScene($('s-track')), hero = startHero($('s-open'));
 function rangeLabels() {
   for (const m of RANGES) {
     const q = quotes[m.sym], el = document.querySelector(`.s-mk[data-k="${m.key}"] p`);
@@ -171,25 +171,27 @@ function ranges() {
   if (flying) return;
   const rows = RANGES.map(m => { const c = found[m.key]?.day || [], lo = Math.min(...c), hi = Math.max(...c); return c.length > 20 ? { v: c.map(v => (v - lo) / (hi - lo || 1)), lo, hi, fmt: v => fmt(v, m.dec) } : null; });
   // The flight names each range, so it only runs when all three are real
-  if (rows.every(Boolean)) { flying = true; scene.ranges(rows); $('s-track').classList.remove('flat'); $('u-dawn').hidden = false; }
-  else if (Object.keys(found).length > 10 || !Object.keys(found).length) { $('s-track').classList.add('flat'); $('u-dawn').hidden = true; }
+  if (rows.every(Boolean)) { flying = true; fly(rows); $('s-track').classList.remove('flat'); }
+  else if (Object.keys(found).length > 10 || !Object.keys(found).length) { $('s-track').classList.add('flat'); fly(rows.filter(Boolean)); }
 }
-// The chase: a robot snowboarding down the cleanest real drop on the board. It loads after everything else.
-let riding = false;
+// The chase: a robot snowboarding down the cleanest real drop on the board, and the first thing on the page.
+// A still of it (chase.webp) is there at once. The moving one is fetched alongside the prices and takes over.
+const here = !!$('s-open').clientWidth, lite = navigator.connection?.saveData, fetchChase = () => Promise.all([import('./chase.js'), fetch('crew.bin?v=2').then(r => { if (!r.ok) throw Error('crew ' + r.status); return r.arrayBuffer(); })]);
+let parts = here && !lite ? fetchChase() : null, riding = false, waiting = null; parts?.catch(() => {});
 async function ride() {
   const rows = Object.values(found).filter(r => r.hourly !== false && r.hour?.o).map(r => ({ k: r.m.key, hour: r.hour }));
-  if (riding || !rows.length || navigator.connection?.saveData) return;
+  if (riding || !rows.length || lite) return;
+  // On another page of the site: wait until they come home
+  if (!$('s-open').clientWidth) { waiting ||= new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); waiting = null; ride(); } }); waiting.observe($('s-open')); return; }
   riding = true; const box = document.querySelector('.s-chase');
   try {
-    if (document.readyState !== 'complete') await new Promise(r => addEventListener('load', r, { once: true }));
-    const [{ startChase, steepest, dress }, clothes] = await Promise.all([import('./chase.js'), fetch('crew.bin').then(r => { if (!r.ok) throw Error('crew ' + r.status); return r.arrayBuffer(); })]);
+    const [{ startChase, steepest, dress }, clothes] = await (parts ||= fetchChase());
     const drop = steepest(rows); if (!drop) { riding = false; return; }
-    dress(clothes); const c = startChase(box); c.course(rows.find(r => r.k === drop.k).hour, drop); scene.chase(c);
+    dress(clothes); const c = await startChase(box); await c.course(rows.find(r => r.k === drop.k).hour, drop); hero(c); requestAnimationFrame(() => box.classList.add('on'));
     const day = t => new Date(t * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), m = byKey[drop.k];
     $('s-cap').textContent = `The hill is ${plain[m.key] || m.short}’s real price drop, ${day(drop.from)} to ${day(drop.to)}. The robot is a cartoon: most bots lost money in our tests.`;
-  } catch (e) { console.warn('chase', e.message); box.replaceChildren(); }
+  } catch (e) { console.warn('chase', e.message); box.querySelector('canvas')?.remove(); }
 }
-$('s-skip').onclick = () => $('u-deck').scrollIntoView({ behavior: 'auto', block: 'start' });
 buildWall(); prices(); wall(); stocks(); calendar(); test();
 const live = () => !document.hidden && $('page-home').classList.contains('active');
 setInterval(() => { if (live()) prices(); countdown(); }, 60000);

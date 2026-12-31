@@ -5080,13 +5080,11 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
     <!-- ═══ HOME ═══ -->
     <div class="page active" id="page-home">
       <main>
-      <section class="s-track" id="s-track">
-        <div class="s-stage">
-          <canvas class="s-sky" aria-hidden="true"></canvas>
-          <h1>TRADINGFLOW</h1>
-          <canvas class="s-land" aria-hidden="true"></canvas>
-          <div class="s-chase" aria-hidden="true"></div>
+      <section class="s-top">
+        <div class="s-stage" id="s-open">
+          <div class="s-chase" aria-hidden="true"><picture><source media="(max-width:768px)" srcset="chase-phone.webp"><img src="chase.webp" alt="" fetchpriority="high" decoding="async"></picture></div>
           <canvas class="s-glit" aria-hidden="true"></canvas>
+          <h1>TRADINGFLOW</h1>
           <div class="s-copy">
             <p>Live charts, trading bots and news, all in one place.</p>
             <div class="u-act">
@@ -5094,13 +5092,7 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
               <a class="tf-btn quiet" href="community.html">Browse community bots</a>
             </div>
           </div>
-          <div class="s-mks" id="s-mks"></div>
-          <div class="s-fin">
-            <h2>That mountain was a real chart</h2>
-            <p id="s-fin">So was every one you just flew over.</p>
-            <a class="tf-btn" href="./#chart=NAS100">Open this chart</a>
-          </div>
-          <p class="s-cap"><span id="s-cap"></span> <button type="button" id="s-skip">Skip to live prices</button></p>
+          <p class="s-cap" id="s-cap"></p>
         </div>
       </section>
 
@@ -5121,10 +5113,22 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
         </div>
       </section>
 
-      <section class="u-end">
-        <canvas id="u-dawn" aria-hidden="true"></canvas>
-        <h2>Your charts are waiting</h2>
-        <a class="tf-btn" href="./#chart">Open the chart</a>
+      <section class="s-track" id="s-track">
+        <div class="s-stage">
+          <canvas class="s-sky" aria-hidden="true"></canvas>
+          <canvas class="s-land" aria-hidden="true"></canvas>
+          <canvas class="s-glit" aria-hidden="true"></canvas>
+          <div class="s-copy">
+            <h2>Six months of prices, from above</h2>
+            <a class="tf-btn" href="./#chart">Open the chart</a>
+          </div>
+          <div class="s-mks" id="s-mks"></div>
+          <div class="s-fin">
+            <h2>That mountain was a real chart</h2>
+            <p id="s-fin">So was every one you just flew over.</p>
+            <a class="tf-btn" href="./#chart=NAS100">Open this chart</a>
+          </div>
+        </div>
       </section>
       </main>
       <footer data-tf-foot></footer>
