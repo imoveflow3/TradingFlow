@@ -9,15 +9,21 @@ body:has(#page-home.active) .tf-head .tf-icon-btn{display:none}
 #page-home h1,#page-home h2,#page-home h3,.u-num{font-family:'Orbitron',var(--sans);font-stretch:100%}
 
 /* The flight: a tall track with a pinned stage. Back to front: sky, title, land, glitter, words. */
-.s-track{--stage:calc(100vh - 59px - var(--tabs));--stage:calc(100svh - 59px - var(--tabs));position:relative;height:calc(var(--stage) + 460vh);background:var(--ink)}
+.s-track{--stage:calc(100vh - 59px - var(--tabs));--stage:calc(100svh - 59px - var(--tabs));position:relative;height:calc(var(--stage) + 170vh);background:var(--ink)}
 @supports(height:1svh){.s-track{--stage:calc(100svh - 59px - var(--tabs))}}
 .s-track.flat{height:auto}
 .s-stage{position:sticky;top:0;height:var(--stage);min-height:540px;overflow:hidden;background:#0b3a6f}
 .s-stage>canvas{position:absolute;inset:0;width:100%;height:100%}
 .s-glit{pointer-events:none;z-index:4}
 .s-land{pointer-events:none}
-#page-home .s-stage h1{position:absolute;left:0;right:0;top:clamp(34px,8vh,84px);text-align:center;font-size:clamp(33px,8.4vw,124px);font-weight:800;letter-spacing:.015em;line-height:1;color:#fff;text-shadow:0 0 50px rgba(90,235,235,.65);will-change:transform}
+.s-chase{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:0;transition:opacity .9s ease-out}
+.s-chase.on{opacity:1}
+.s-chase canvas{position:absolute;inset:0;width:100%;height:100%}
+#page-home .s-stage h1{position:absolute;z-index:3;left:0;right:0;top:clamp(34px,8vh,84px);text-align:center;font-size:clamp(33px,8.4vw,124px);font-weight:800;letter-spacing:.015em;line-height:1;color:#fff;text-shadow:0 0 50px rgba(90,235,235,.65);will-change:transform}
 .s-copy{position:absolute;z-index:5;left:0;right:0;top:calc(clamp(34px,8vh,84px) + clamp(33px,8.4vw,124px) + 18px);display:flex;flex-direction:column;align-items:center;padding:0 20px;text-align:center}
+.s-copy{pointer-events:none}.s-copy>*{pointer-events:auto}
+/* On a wide screen the hill falls from the left, so the words take the open sky on the right */
+@media(min-width:900px){.s-copy{left:auto;right:max(var(--gut),calc(50vw - 640px));align-items:flex-start;text-align:left;padding:0;top:calc(clamp(34px,8vh,84px) + clamp(33px,8.4vw,124px) + 26px)}}
 .s-copy p{font-size:clamp(17px,1.65vw,21px);line-height:1.45;max-width:36ch;color:#fff;text-wrap:balance;text-shadow:0 1px 16px #06304f}
 .s-mk{position:absolute;z-index:5;left:var(--gut);top:14%;opacity:0;visibility:hidden;pointer-events:none}
 .s-mk h2{font-size:clamp(44px,7.4vw,104px);font-weight:800;line-height:1;color:#fff;text-shadow:0 2px 34px rgba(4,28,54,.7)}
@@ -27,9 +33,10 @@ body:has(#page-home.active) .tf-head .tf-icon-btn{display:none}
 .s-fin{position:absolute;z-index:5;left:0;right:0;top:clamp(30px,8vh,80px);padding:0 20px;text-align:center;opacity:0;visibility:hidden}
 .s-fin h2{font-size:clamp(25px,4vw,54px);font-weight:750;line-height:1.15;text-wrap:balance;text-shadow:0 0 40px rgba(70,235,200,.55)}
 .s-fin p{margin:14px auto 22px;font-size:clamp(17px,1.5vw,20px);line-height:1.45;color:#d5ecf5;text-wrap:balance}
-.s-cap{position:absolute;z-index:5;left:0;right:0;bottom:10px;padding:0 16px;text-align:center;font-size:14px;color:#e6f6ff}
+.s-cap{position:absolute;z-index:5;left:0;right:0;bottom:12px;width:fit-content;max-width:calc(100% - 28px);margin:0 auto;padding:7px 14px;border-radius:12px;background:rgba(4,18,36,.8);text-align:center;font-size:14px;line-height:1.4;color:#e6f6ff}
+.s-cap:has(#s-cap:empty){background:none}
 .s-cap button{min-height:32px;padding:0 6px;border:0;background:none;color:#fff;font:inherit;font-weight:650;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
-.s-track.flat .s-cap{display:none}
+.s-track.flat .s-cap button{display:none}
 /* No flight when motion is off, or when the screen is too short to hold it */
 @media(prefers-reduced-motion:reduce),(max-height:560px){.s-track{height:auto!important}}
 @media(max-height:560px){.s-stage{min-height:360px}#page-home .s-stage h1{font-size:clamp(30px,7vw,64px);top:24px}.s-copy{top:calc(clamp(30px,7vw,64px) + 34px)}.s-cap{display:none}}
@@ -113,10 +120,10 @@ body:has(#page-home.active) .tf-head .tf-icon-btn{display:none}
   .u-true{grid-template-columns:minmax(0,1fr);gap:18px}
 }
 @media(max-width:768px){
-  .s-track{--stage:calc(100vh - 53px - var(--tabs));--stage:calc(100svh - 53px - var(--tabs));height:calc(var(--stage) + 360vh)}
+  .s-track{--stage:calc(100vh - 53px - var(--tabs));--stage:calc(100svh - 53px - var(--tabs));height:calc(var(--stage) + 130vh)}
   @supports(height:1svh){.s-track{--stage:calc(100svh - 53px - var(--tabs))}}
   .u-act{flex-direction:column;align-self:stretch;gap:10px;max-width:340px;width:100%;margin-left:auto;margin-right:auto}
-  .s-cap{font-size:13px;bottom:4px}.s-cap button{min-height:40px}
+  .s-cap{font-size:12.5px;bottom:8px;padding:6px 12px}.s-cap button{min-height:40px;margin:-12px 0}
   .s-mk{top:9%}
   .u-in{padding:0 14px}
   .u-tick{grid-template-columns:repeat(2,minmax(0,1fr))}

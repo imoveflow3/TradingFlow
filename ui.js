@@ -171,5 +171,12 @@
     };
     document.body.appendChild(box);
   }
-  document.addEventListener('DOMContentLoaded', function () { setTimeout(pcNote, 1500); });
+  document.addEventListener('DOMContentLoaded', function () {
+    // On the home page it waits until they scroll past the opening scene, so it does not cover it
+    setTimeout(function () {
+      var scene = document.getElementById('s-track'), after = document.getElementById('u-tick');
+      if (!scene || !after || !scene.clientWidth || !window.IntersectionObserver) return pcNote();
+      new IntersectionObserver(function (e, o) { if (e[0].isIntersecting) { o.disconnect(); pcNote(); } }).observe(after);
+    }, 1500);
+  });
 })();

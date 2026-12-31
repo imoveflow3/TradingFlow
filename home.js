@@ -103,11 +103,11 @@ async function wall() {
   rows.forEach(take);
   // A market the server has not worked out yet is still locked for visitors
   if (teaser) MARKETS.forEach(m => { if (m.key !== 'BTCUSD' && !found[m.key]) take({ k: m.key, locked: true, day: [] }); });
-  if (rows.length) { summary(); ranges(); }
+  if (rows.length) { summary(); ranges(); ride(); }
   const old = MARKETS.filter(m => !found[m.key]?.locked && !(Date.now() - found[m.key]?.at < STALE)), was = Object.keys(found).length;
   await Promise.all(Array.from({ length: 4 }, async () => { for (let m; (m = old.shift());) await one(m).catch(() => {}); }));
   if (!rows.length || Object.keys(found).length > was) ranges();
-  summary();
+  summary(); ride();
 }
 
 async function stocks() {
@@ -153,11 +153,11 @@ async function test() {
 
 document.querySelectorAll('[data-draw]').forEach(e => { e.innerHTML = window.setupSvg(e.dataset.draw); });
 
-// The mountains, far to near: six months of daily closes for six markets
-const RANGES = ['NAS100', 'SPX500', 'XAUUSD', 'EURUSD', 'GBPUSD', 'BTCUSD'].map(k => MARKETS.find(m => m.key === k));
+// The mountains, far to near: six months of daily closes for three markets
+const RANGES = ['NAS100', 'XAUUSD', 'BTCUSD'].map(k => MARKETS.find(m => m.key === k));
 const plain = { EURUSD: 'Euro', GBPUSD: 'Pound' };
 $('s-mks').innerHTML = [...RANGES].reverse().map(m => `<div class="s-mk" data-k="${m.key}" style="--m1:${money(m.key)[0]}"><h2>${esc(plain[m.key] || m.short)}</h2><p></p></div>`).join('');
-const setRanges = startScene($('s-track'), $('u-dawn'));
+const scene = startScene($('s-track'), $('u-dawn'));
 function rangeLabels() {
   for (const m of RANGES) {
     const q = quotes[m.sym], el = document.querySelector(`.s-mk[data-k="${m.key}"] p`);
@@ -170,9 +170,24 @@ let flying = false;
 function ranges() {
   if (flying) return;
   const rows = RANGES.map(m => { const c = found[m.key]?.day || [], lo = Math.min(...c), hi = Math.max(...c); return c.length > 20 ? { v: c.map(v => (v - lo) / (hi - lo || 1)), lo, hi, fmt: v => fmt(v, m.dec) } : null; });
-  // The flight names each range, so it only runs when all six are real
-  if (rows.every(Boolean)) { flying = true; setRanges(rows); $('s-track').classList.remove('flat'); $('u-dawn').hidden = false; $('s-cap').textContent = 'Every mountain is a real price chart from the last six months.'; }
+  // The flight names each range, so it only runs when all three are real
+  if (rows.every(Boolean)) { flying = true; scene.ranges(rows); $('s-track').classList.remove('flat'); $('u-dawn').hidden = false; }
   else if (Object.keys(found).length > 10 || !Object.keys(found).length) { $('s-track').classList.add('flat'); $('u-dawn').hidden = true; }
+}
+// The chase: a robot snowboarding down the cleanest real drop on the board. It loads after everything else.
+let riding = false;
+async function ride() {
+  const rows = Object.values(found).filter(r => r.hourly !== false && r.hour?.o).map(r => ({ k: r.m.key, hour: r.hour }));
+  if (riding || !rows.length || navigator.connection?.saveData) return;
+  riding = true; const box = document.querySelector('.s-chase');
+  try {
+    if (document.readyState !== 'complete') await new Promise(r => addEventListener('load', r, { once: true }));
+    const [{ startChase, steepest, dress }, clothes] = await Promise.all([import('./chase.js'), fetch('crew.bin').then(r => { if (!r.ok) throw Error('crew ' + r.status); return r.arrayBuffer(); })]);
+    const drop = steepest(rows); if (!drop) { riding = false; return; }
+    dress(clothes); const c = startChase(box); c.course(rows.find(r => r.k === drop.k).hour, drop); scene.chase(c);
+    const day = t => new Date(t * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), m = byKey[drop.k];
+    $('s-cap').textContent = `The hill is ${plain[m.key] || m.short}’s real price drop, ${day(drop.from)} to ${day(drop.to)}. The robot is a cartoon: most bots lost money in our tests.`;
+  } catch (e) { console.warn('chase', e.message); box.replaceChildren(); }
 }
 $('s-skip').onclick = () => $('u-deck').scrollIntoView({ behavior: 'auto', block: 'start' });
 buildWall(); prices(); wall(); stocks(); calendar(); test();

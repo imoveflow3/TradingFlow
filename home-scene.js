@@ -1,6 +1,5 @@
-// The home page flight. One scroll is one day: the sun comes up behind the title,
-// you pass over a range for each market, and after dark the last range turns into
-// the chart it always was. Each market has its own sky. Every ridge is six months of real daily prices.
+// The home page flight. It opens on the chase (chase.js), then the camera lifts off over
+// two market ranges, and after dark the last range turns into the chart it always was. Each market has its own sky. Every ridge is six months of real daily prices.
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mix = (a, b, k) => a + (b - a) * k;
@@ -15,13 +14,10 @@ const STOPS = [0, .3, .58, .8, 1];
 const WORLDS = [
   ['08305f 0f6b96 3dbcbf ffd59a fff0c9', 'a5e6d8 5fc3c8 2f93b3 186a94 0f456f 08294a'],   // opening: lagoon
   ['451703 a8440a f0820f ffb545 ffe9b8', 'ffc27a f79a3c d8701c a14a10 662c0a 331404'],   // Bitcoin: its orange
-  ['1f0c4d 4f22a0 8e55e6 cfa4ff f4e4ff', 'd2b0fb ae80ee 8453d2 5d34a6 3c1f74 1e0e40'],   // Pound: the purple twenty
-  ['04164f 0c37ad 2f6bf5 86b0ff ffe27a', '9dbffa 6695f2 3a6bdc 2049ae 12307c 081a48'],   // Euro: flag blue and gold
   ['4a2c03 98650a dfa31f ffd651 fff4c0', 'ffe28a edc04a c8942a 94681a 5f410f 302006'],   // Gold: bullion
-  ['0b2d1c 23633c 639f58 aed48e f1f6cf', 'bfdca0 90bd78 619a58 3d7543 234f30 10291a'],   // S&P 500: dollar-bill green
-].map(w => w.map(hex));
+].map(w => w.map(hex)), LEGS = WORLDS.length - 1;
 // What the sun turns into over each world: symbol, light edge, dark edge, ink
-const COINS = [null, ['₿', 'ffc46b', 'f7820a', '7a3500'], ['£', 'dcbcff', '8a45ea', '340c78'], ['€', '4f86ff', '1546c8', 'ffdf4a'], ['Au', 'fff0a8', 'eeb01c', '7a5000'], ['$', 'd9ecb4', '6fa84f', '123c1c']].map(c => c && [c[0], ...c.slice(1).map(h => hex(h)[0])]);
+const COINS = [null, ['₿', 'ffc46b', 'f7820a', '7a3500'], ['Au', 'fff0a8', 'eeb01c', '7a5000']].map(c => c && [c[0], ...c.slice(1).map(h => hex(h)[0])]);
 const NIGHT = hex('030b1c 05142e 0a2342 0e3454 154a66');
 const DARK = [5, 17, 36];
 
@@ -32,7 +28,7 @@ function blend(a, b, k) {
 }
 // Which two worlds the camera is between, and how far. A new one rises from the horizon.
 function world(p) {
-  const x = p < .18 ? span(p, .06, .17) : 1 + Math.min(4, camera(p)), i = p < .18 ? 0 : Math.min(4, Math.floor(x)), t = p < .18 ? x : ease(clamp((x - i - .15) / .7));
+  const x = p < .18 ? span(p, .06, .17) : 1 + Math.min(LEGS - 1, camera(p)), i = p < .18 ? 0 : Math.min(LEGS - 1, Math.floor(x)), t = p < .18 ? x : ease(clamp((x - i - .15) / .7));
   return { i, t, sky: WORLDS[i][0].map((c, k) => blend(c, WORLDS[i + 1][0][k], p < .18 ? x : clamp(t * 1.7 - (4 - k) * .175))) };
 }
 
@@ -103,7 +99,7 @@ function sky(g, W, H, s, p, lean) {
 }
 
 // Camera position in ranges, slowing down over each one so it can be read
-const camera = p => { const x = clamp((p - .18) / .62) * 5; return x - .11 * Math.sin(x * Math.PI * 2); };
+const camera = p => { const x = clamp((p - .18) / .62) * LEGS; return x - .11 * Math.sin(x * Math.PI * 2); };
 
 function land(g, W, H, rows, p, lean, rise = 1) {
   if (!rows.length) return;
@@ -169,7 +165,8 @@ function glitter(hero, cv) {
 /** track: the tall section. Returns a function that takes the ranges, far to near. */
 export function startScene(track, closing) {
   const $ = s => track.querySelector(s), back = $('.s-sky'), front = $('.s-land'), stage = $('.s-stage');
-  const title = $('h1'), copy = $('.s-copy'), cap = $('.s-cap'), fin = $('.s-fin'), labels = [...track.querySelectorAll('.s-mk')], shine = glitter(stage, $('.s-glit'));
+  const title = $('h1'), copy = $('.s-copy'), cap = $('.s-cap'), fin = $('.s-fin'), labels = [...track.querySelectorAll('.s-mk')], shine = glitter(stage, $('.s-glit')), box = $('.s-chase');
+  let chase = null;
   let rows = [], born = 0, p = 0, mx = 0, lean = 0, drawn = 0, dirty = true;
   const goal = () => { if (still) return 0; const room = track.offsetHeight - stage.offsetHeight; return room < 9 ? 0 : clamp((stage.getBoundingClientRect().top - track.getBoundingClientRect().top) / room); };
   const show = (el, o) => { el.style.opacity = o.toFixed(3); el.style.visibility = o < .02 ? 'hidden' : 'visible'; };
@@ -179,10 +176,11 @@ export function startScene(track, closing) {
     [g, W, H] = fit(front); g.clearRect(0, 0, W, H); const rise = still ? 1 : 1 - (1 - clamp((performance.now() - born) / 1300)) ** 3; land(g, W, H, rows, p, lean, rise); if (rise < 1) dirty = true;
     if (still) return;
     const sink = span(p, .02, .15);
-    title.style.transform = `translateY(${(sink * H * .78).toFixed(1)}px)`; show(title, 1 - span(p, .13, .16));
-    show(copy, 1 - span(p, .004, .036)); show(cap, 1 - span(p, .72, .78));
+    title.style.transform = `translateY(${(-sink * H * .2).toFixed(1)}px)`; show(title, 1 - span(p, .06, .13));
+    if (chase) { box.style.transform = `translateY(${(sink * H * .9).toFixed(1)}px)`; chase.away(sink); chase.show(near && sink < .99); box.style.visibility = sink < .99 ? 'visible' : 'hidden'; }
+    show(copy, 1 - span(p, .004, .036)); show(cap, 1 - span(p, .1, .15));
     const cam = camera(p);
-    labels.forEach((el, k) => { const o = p < .1 ? 0 : clamp(1.75 - Math.abs(cam - k) * 3.7) * span(p, .13, .17) * (k > 4 ? 0 : 1); show(el, o); el.style.transform = `translateY(${((k - cam) * 46).toFixed(1)}px)`; });
+    labels.forEach((el, k) => { const o = p < .1 ? 0 : clamp(1.75 - Math.abs(cam - k) * 3.7) * span(p, .13, .17) * (k >= LEGS ? 0 : 1); show(el, o); el.style.transform = `translateY(${((k - cam) * 46).toFixed(1)}px)`; });
     show(fin, span(p, .89, .95));
   }
   function frame(t) {
@@ -198,6 +196,7 @@ export function startScene(track, closing) {
   function close() { if (!closing?.clientWidth) return; const [g, W, H] = fit(closing); sky(g, W, H, 0, 0, 0); land(g, W, H, rows, 0, 0); }
   stage.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') mx = e.clientX / innerWidth - .5; }, { passive: true });
   new ResizeObserver(() => { dirty = true; if (still) paint(0); close(); }).observe(stage);
+  let near = true; new IntersectionObserver(([e]) => { near = e.isIntersecting; chase?.show(near && span(p, .02, .15) < .99); }).observe(stage);
   p = goal(); paint(0); if (!still) requestAnimationFrame(frame);
-  return r => { rows = r; born = performance.now(); dirty = true; if (still) paint(0); close(); };
+  return { ranges: r => { rows = r; born = performance.now(); dirty = true; if (still) paint(0); close(); }, chase: c => { chase = c; box.classList.add('on'); dirty = true; } };
 }
