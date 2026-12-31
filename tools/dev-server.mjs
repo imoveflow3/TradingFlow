@@ -23,7 +23,7 @@ globalThis.caches = { default: {
 
 // A stand-in for Cloudflare D1, empty every time this starts
 const sql = new DatabaseSync(':memory:');
-sql.exec(await readFile(join(ROOT, 'tools/community.sql'), 'utf8'));
+for (const f of ['community', 'account']) sql.exec(await readFile(join(ROOT, `tools/${f}.sql`), 'utf8'));
 const stmt = (text, args = []) => ({ bind: (...a) => stmt(text, a), all: async () => ({ results: sql.prepare(text).all(...args) }),
   first: async () => sql.prepare(text).get(...args) ?? null, run: async () => ({ meta: { changes: Number(sql.prepare(text).run(...args).changes) } }) });
 const DB = { prepare: t => stmt(t), batch: async list => { const out = []; for (const s of list) out.push(await s.run()); return out; } };
@@ -50,6 +50,8 @@ createServer(async (req, res) => {
     } else r = await file(url.pathname);
   } catch (e) {
     r = new Response(String(e.message), { status: e.code === 'ENOENT' ? 404 : 500 });
+    if (e.code === 'ENOENT') r = new Response(await readFile(join(ROOT, '404.html')).catch(() => 'not found'), { status: 404, headers: { 'Content-Type': 'text/html' } });
+    else console.log(url.pathname, e);
   }
   res.writeHead(r.status, Object.fromEntries(r.headers));
   res.end(Buffer.from(await r.arrayBuffer()));

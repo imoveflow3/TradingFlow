@@ -5,6 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
 <meta http-equiv="Content-Security-Policy" content="frame-src https://tradingflow-ad756.firebaseapp.com https://accounts.google.com https://s.tradingview.com https://www.tradingview.com https://*.tradingview.com; object-src 'none'; base-uri 'self';"/>
 <title>TradingFlow | Live charts, trading bots and news</title>
+<link rel="modulepreload" href="home.js"/>
+<link rel="modulepreload" href="today.js"/>
+<link rel="modulepreload" href="sync.js"/>
+<link rel="modulepreload" href="lab.js"/>
+<link rel="modulepreload" href="engine.js"/>
+<link rel="modulepreload" href="home-scene.js"/>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml"/>
+<link rel="apple-touch-icon" href="icons/apple-180.png"/>
+<link rel="manifest" href="manifest.webmanifest"/>
+<meta property="og:image" content="https://tradingflow.pages.dev/icons/share.jpg"/>
+<meta property="og:image:width" content="1200"/>
+<meta property="og:image:height" content="630"/>
+<meta name="twitter:card" content="summary_large_image"/>
 <meta name="description" content="Live charts, trading bots you can build, test and share, and the news that moves prices. Free to use."/>
 <meta property="og:title" content="TradingFlow"/>
 <meta property="og:description" content="Live charts, trading bots and the news that moves prices, in one place."/>
@@ -32,10 +45,9 @@ firebase.initializeApp(firebaseConfig);
 const _fbAuth = firebase.auth();
 const _fbDb   = firebase.firestore();
 </script>
-<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
-<script src="https://s3.tradingview.com/tv.js"></script>
+<script defer src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script defer src="https://s3.tradingview.com/tv.js"></script>
 <script src="setups.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 img{-webkit-user-drag:none;user-drag:none}
@@ -4662,73 +4674,19 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
     </div>
   </div>
 
-  <!-- CONNECT MODAL -->
-  <div id="connectModal" class="conn-backdrop" onclick="if(event.target===this)closeConnectModal()">
-    <div class="conn-modal">
-      <div class="conn-header">
-        <div class="conn-title">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--neon)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
-            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
-          </svg>
-          Connect accounts
-        </div>
-        <button class="conn-close" onclick="closeConnectModal()">✕</button>
-      </div>
-      <p class="conn-sub">Link your prop firm or broker to sync live balance, drawdown &amp; trade data.</p>
-
-      <div class="conn-tabs">
-        <button class="conn-tab active" onclick="switchConnTab(this,'prop')">Prop Firms</button>
-        <button class="conn-tab" onclick="switchConnTab(this,'broker')">Brokers</button>
-        <button class="conn-tab" onclick="switchConnTab(this,'platform')">Platforms</button>
-      </div>
-
-      <!-- PROP FIRMS -->
-      <div class="conn-panel" id="conn-prop">
-        <div class="conn-list" id="conn-prop-list"></div>
-      </div>
-
-      <!-- BROKERS -->
-      <div class="conn-panel" id="conn-broker" style="display:none">
-        <div class="conn-list" id="conn-broker-list"></div>
-      </div>
-
-      <!-- PLATFORMS -->
-      <div class="conn-panel" id="conn-platform" style="display:none">
-        <div class="conn-list" id="conn-platform-list"></div>
-      </div>
-
-      <!-- API KEY FORM (hidden until user clicks Connect) -->
-      <div id="conn-form-wrap" style="display:none">
-        <div class="conn-form">
-          <div class="conn-form-title" id="conn-form-title">Connect FTMO</div>
-          <label class="conn-label">API Key / Account ID</label>
-          <input class="conn-input" id="conn-key-input" type="text" placeholder="Paste your API key here..."/>
-          <label class="conn-label">Account Password (optional)</label>
-          <input class="conn-input" id="conn-pass-input" type="password" placeholder="Leave blank if not required"/>
-          <div style="display:flex;gap:8px;margin-top:4px">
-            <button class="conn-save-btn" onclick="saveConnection()">
-              <div class="pulse-dot" style="width:5px;height:5px"></div>
-              SYNC &amp; CONNECT
-            </button>
-            <button class="conn-cancel-btn" onclick="cancelConnForm()">Cancel</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- NOTIFY PANEL -->
   <div id="notifyBackdrop" class="conn-backdrop" onclick="if(event.target===this)closeNotifyPanel()">
     <div class="conn-modal" style="max-height:90vh">
       <div class="conn-header">
         <div class="conn-title">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--neon)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-          Entry notifications
+          Alerts
         </div>
         <button class="conn-close" onclick="closeNotifyPanel()">✕</button>
       </div>
-      <p class="conn-sub">Get told when all four chart checks pass. Keep this page open for alerts to work.</p>
+      <div id="al-box"></div>
+      <details class="al-more"><summary>Other ways, while this page is open</summary>
+      <p class="conn-sub">These only work with the Chart page open. They fire when all four checks in "Read this chart" pass.</p>
 
       <!-- BROWSER PUSH -->
       <div class="notify-section">
@@ -4918,6 +4876,7 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
         <div class="pulse-dot" style="width:5px;height:5px"></div>
         Save notification settings
       </button>
+      </details>
     </div>
   </div>
 
@@ -5147,6 +5106,7 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
       <section class="u-tick" id="u-tick" aria-label="Live prices"></section>
 
       <section class="u-deck" id="u-deck">
+        <div class="u-in"><div class="u-today" id="u-today" hidden></div></div>
         <h2>The market right now</h2>
         <p id="fl-sum" aria-live="polite">Checking 14 markets…</p>
         <div class="u-in u-grid">
@@ -10643,6 +10603,7 @@ function wlRemove(pair){
   renderWatchlist();
 }
 
+window.addEventListener('tf-synced', ()=>{ try{ const l=JSON.parse(localStorage.getItem('tf_watchlist')||'[]').filter(p=>YAHOO_SYM[p]||/^[A-Z.]{1,5}$/.test(p)); if(l.length && l.join()!==_wlPairs.join()){ _wlPairs=l; renderWatchlist(); } }catch(e){} });
 function renderWatchlist(){
   const container = document.getElementById('wl-chips');
   if(!container) return;
@@ -13152,137 +13113,9 @@ refreshBrainStatus();
 // Load saved state AFTER DOM is ready
 setTimeout(loadAppState, 400);
 
-// Init SQLite trade database
-initTradeDB().catch(e=>console.warn('TradeDB init error:',e));
 
-/* ═══════════════════════════════════════
-   CONNECT MODAL
-═══════════════════════════════════════ */
-const CONN_DATA = {
-  prop: [
-    {id:'ftmo',      label:'FTMO',             desc:'Funded & Challenge accounts',    color:'#00d4ff'},
-    {id:'mff',       label:'MyForexFunds',      desc:'Rapid & Evaluation programs',    color:'#bb00ff'},
-    {id:'apex',      label:'Apex Trader',       desc:'Futures prop evaluation',        color:'#ff6b00'},
-    {id:'topstep',   label:'TopstepTrader',     desc:'Futures & forex funded',         color:'#00ff88'},
-    {id:'fundednext',label:'FundedNext',        desc:'Stellar & Express challenges',   color:'#ffcc00'},
-    {id:'trueff',    label:'True Forex Funds',  desc:'Fast-track funded accounts',     color:'#00d4ff'},
-  ],
-  broker: [
-    {id:'oanda',     label:'OANDA',             desc:'Forex & CFD broker',             color:'#00d4ff'},
-    {id:'ig',        label:'IG Markets',        desc:'Spread betting & CFDs',          color:'#bb00ff'},
-    {id:'td365',     label:'Trading 365',       desc:'MT4/MT5 live accounts',          color:'#ff6b00'},
-    {id:'ic',        label:'IC Markets',        desc:'Raw spread ECN broker',          color:'#00ff88'},
-    {id:'pepperstone',label:'Pepperstone',      desc:'Low latency ECN execution',      color:'#ffcc00'},
-  ],
-  platform: [
-    {id:'tradingview',label:'TradingView',      desc:'Chart alerts & webhooks',        color:'#00d4ff'},
-    {id:'tradovate',  label:'Tradovate',        desc:'Futures trading platform',       color:'#bb00ff'},
-    {id:'mt4',        label:'MetaTrader 4',     desc:'EA signals & account mirror',    color:'#ff6b00'},
-    {id:'mt5',        label:'MetaTrader 5',     desc:'EA signals & account mirror',    color:'#00ff88'},
-    {id:'ctrader',    label:'cTrader',          desc:'cBots & live account sync',      color:'#ffcc00'},
-    {id:'binance',    label:'Binance',          desc:'Crypto spot & futures API',      color:'#ffcc00'},
-    {id:'twelvedata', label:'Twelve Data',      desc:'Live forex & market data API',   color:'#00d4ff'},
-  ]
-};
-
-let connections = JSON.parse((window._loadSecret ? window._loadSecret('tf_connections','') : localStorage.getItem('tf_connections')) || '{}');
-let pendingConn = null;
-
-function saveConnections(){
-  const val = JSON.stringify(connections);
-  if(window._storeSecret) window._storeSecret('tf_connections', val); else localStorage.setItem('tf_connections', val);
-}
-
-function updateConnectBtn(){
-  try{
-    const count = Object.keys(connections).length;
-    const badge = document.getElementById('connect-count');
-    if(badge){ if(count > 0){ badge.style.display='flex'; badge.textContent=count; } else { badge.style.display='none'; } }
-    const btn = document.getElementById('connectBtn');
-    if(btn){ if(count > 0){ btn.style.borderColor='var(--neon)'; btn.style.boxShadow='0 0 12px rgba(0,255,136,0.25)'; } else { btn.style.borderColor=''; btn.style.boxShadow=''; } }
-  }catch(e){}
-}
-
-function buildConnList(tab){
-  const items = CONN_DATA[tab];
-  const el = document.getElementById('conn-'+tab+'-list');
-  el.innerHTML = items.map(it => {
-    const on = !!connections[it.id];
-    const abbr = it.label.split(' ').map(w=>w[0]).join('').slice(0,4);
-    return `<div class="conn-item ${on?'connected':''}" id="ci-${it.id}">
-      <div class="conn-logo" style="color:${it.color};border-color:${it.color}33">${abbr}</div>
-      <div class="conn-info">
-        <div class="conn-name">${it.label}</div>
-        <div class="conn-desc">${it.desc}</div>
-      </div>
-      <div class="conn-status ${on?'on':'off'}">
-        <div class="conn-dot ${on?'on':'off'}"></div>
-        ${on?'LIVE':'—'}
-      </div>
-      <button class="conn-action ${on?'do-disconnect':'do-connect'}" onclick="event.stopPropagation();${on?`disconnectAccount('${it.id}')`:`openConnForm('${it.id}','${it.label}')`}">
-        ${on?'DISCONNECT':'CONNECT'}
-      </button>
-    </div>`;
-  }).join('');
-}
-
-function buildAllConnLists(){ ['prop','broker','platform'].forEach(buildConnList); }
-
-function openConnectModal(){
-  buildAllConnLists();
-  document.getElementById('conn-form-wrap').style.display='none';
-  document.getElementById('connectModal').classList.add('open');
-}
-
-function closeConnectModal(){
-  document.getElementById('connectModal').classList.remove('open');
-  pendingConn = null;
-}
-
-function switchConnTab(btn, tab){
-  document.querySelectorAll('.conn-tab').forEach(b=>b.classList.remove('active'));
-  btn.classList.add('active');
-  document.querySelectorAll('.conn-panel').forEach(p=>p.style.display='none');
-  document.getElementById('conn-'+tab).style.display='block';
-  document.getElementById('conn-form-wrap').style.display='none';
-}
-
-function openConnForm(id, label){
-  pendingConn = id;
-  document.getElementById('conn-form-title').textContent = 'Connect ' + label;
-  document.getElementById('conn-key-input').value = connections[id]?.key || '';
-  document.getElementById('conn-pass-input').value = '';
-  document.getElementById('conn-form-wrap').style.display='block';
-  document.getElementById('conn-form-wrap').scrollIntoView({behavior:'smooth',block:'nearest'});
-}
-
-function cancelConnForm(){
-  document.getElementById('conn-form-wrap').style.display='none';
-  pendingConn = null;
-}
-
-function saveConnection(){
-  if(!pendingConn) return;
-  const key = document.getElementById('conn-key-input').value.trim();
-  if(!key){ document.getElementById('conn-key-input').style.borderColor='var(--red)'; return; }
-  document.getElementById('conn-key-input').style.borderColor='';
-  connections[pendingConn] = { key, connectedAt: Date.now() };
-  if(pendingConn === 'twelvedata') { tdApiKey = key; if(window._storeSecret) window._storeSecret('tdApiKey', key); else localStorage.setItem('tdApiKey', key); }
-  saveConnections();
-  updateConnectBtn();
-  buildAllConnLists();
-  document.getElementById('conn-form-wrap').style.display='none';
-  pendingConn = null;
-  showConnToast('Connected successfully');
-}
-
-function disconnectAccount(id){
-  delete connections[id];
-  saveConnections();
-  updateConnectBtn();
-  buildAllConnLists();
-  showConnToast('Account disconnected');
-}
+// An old, unused box could save broker keys in this browser without connecting to anything. Clear them out.
+try{ localStorage.removeItem('tf_connections'); }catch(e){}
 
 function showConnToast(msg){
   let t = document.getElementById('conn-toast');
@@ -13489,6 +13322,7 @@ function loadNotifyForm(){
 }
 
 function openNotifyPanel(){
+  if(window.mountAlerts) mountAlerts();
   loadNotifyForm();
   document.getElementById('notifyBackdrop').classList.add('open');
 }
@@ -13986,9 +13820,7 @@ function togglePairTag(){}
 function clearAgentFeed(){ clearMaFeed(); }
 function agentCycle(){}
 
-// Load existing Twelve Data key into connections store
-if(tdApiKey && !connections['twelvedata']){ connections['twelvedata']={key:tdApiKey,connectedAt:Date.now()}; saveConnections(); }
-updateConnectBtn();
+
 
 /* ═══════════════════════════════════════
    KEYBOARD SHORTCUTS
@@ -15756,5 +15588,6 @@ bsgInit();
 </script>
 <script type="module" src="home.js"></script>
 <script type="module" src="lab.js"></script>
+<script type="module" src="today.js"></script>
 </body>
 </html>

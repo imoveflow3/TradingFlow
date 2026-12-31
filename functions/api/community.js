@@ -65,7 +65,7 @@ export async function onRequestPost({ request, env }) {
 
   if (b.do === 'wipe') { // called when somebody deletes their account
     const mine = 'SELECT id FROM bots WHERE uid = ?', touched = (await q('SELECT bot FROM uses WHERE uid = ? UNION SELECT bot FROM likes WHERE uid = ?', uid, uid).all()).results.map(r => r.bot);
-    await db.batch([...['uses', 'likes', 'reports'].flatMap(x => [q(`DELETE FROM ${x} WHERE bot IN (${mine})`, uid), q(`DELETE FROM ${x} WHERE uid = ?`, uid)]), q('DELETE FROM bots WHERE uid = ?', uid), ...touched.flatMap(x => recount(q, x))]);
+    await db.batch([...['uses', 'likes', 'reports'].flatMap(x => [q(`DELETE FROM ${x} WHERE bot IN (${mine})`, uid), q(`DELETE FROM ${x} WHERE uid = ?`, uid)]), q('DELETE FROM bots WHERE uid = ?', uid), q('DELETE FROM outbox WHERE endpoint IN (SELECT endpoint FROM push WHERE uid = ?)', uid), ...['items', 'alerts', 'push'].map(x => q(`DELETE FROM ${x} WHERE uid = ?`, uid)), ...touched.flatMap(x => recount(q, x))]);
     return json({ ok: true });
   }
   if (b.do === 'share') {

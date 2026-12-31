@@ -10,9 +10,9 @@ name: World news snapshot
 
 on:
   schedule:
-    # Every 30 minutes. Markets react faster than that, but the flow meter on
-    # the page re-reads live prices every two minutes independently.
-    - cron: '*/30 * * * *'
+    # Off the busy minutes, because GitHub delays or drops jobs set for :00 and :30.
+    # This file is only the backup: /api/news reads the feeds itself between runs.
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
 
 concurrency:
@@ -52,3 +52,8 @@ jobs:
             git pull --rebase --autostash origin main
             git push
           fi
+
+      # Backup heartbeat: checks practice bots, big news and alerts (functions/api/tick.js)
+      - name: Nudge the site
+        if: always()
+        run: curl -sS -m 40 https://tradingflow.pages.dev/api/tick || true

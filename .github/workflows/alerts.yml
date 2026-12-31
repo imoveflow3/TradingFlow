@@ -73,3 +73,8 @@ jobs:
         with:
           path: .alert-state.json
           key: alert-state-${{ github.run_id }}
+
+      # Backup heartbeat: checks practice bots, big news and alerts (functions/api/tick.js)
+      - name: Nudge the site
+        if: always()
+        run: curl -sS -m 40 https://tradingflow.pages.dev/api/tick || true

@@ -6,6 +6,7 @@ import { makeBot } from './rules.js';
 import { mount as mountCreate, edit as editBot } from './create.js';
 import { START, LIST, nm, TF, cost0, bars, series, pool, money, signed, year, GRADE, curveSvg } from './botkit.js';
 import { esc, fmt, pct, dirClass } from './viz.js';
+import { step, soon } from './sync.js';
 
 const $ = id => document.getElementById(id), lab = $('lab'), body = $('lab-body'), stage = $('lab-stage');
 const wide = () => innerWidth > 1000;
@@ -19,16 +20,17 @@ const scoreSym = k => ({ SPX500: '^GSPC', NAS100: '^NDX' })[k] || YAHOO_SYM[k];
 
 // ─── STATE ───────────────────────────────────────────────────
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } if (/^tf_(my_bots|practice_bots|lab_(cfg|cost|setup))$/.test(k)) soon(); };
 let tab = 'scan', botId = 'trend', job = 0, last = null;
-const cfgs = load('tf_lab_cfg', {});
-// Bots people made themselves, saved in this browser
+let cfgs = load('tf_lab_cfg', {});
+// Bots people made themselves, saved here and in their account (sync.js)
 let mine = load('tf_my_bots', []), made = mine.map(makeBot);
 const ALL = () => [...made, ...BOTS];
 const botOf = id => botById(id) || made.find(b => b.id === id) || BOTS[0];
 // A practice bot keeps its own copy, so editing or deleting the original never changes it
 const runBot = x => x.mine ? makeBot(x.mine) : botOf(x.bot);
 function saveMine(rec) {
+  rec = { ...rec, at: Date.now() / 1000 | 0 }; soon();
   const i = mine.findIndex(m => m.id === rec.id); if (i < 0) mine.unshift(rec); else mine[i] = rec; mine = mine.slice(0, 20); made = mine.map(makeBot);
   try { localStorage.setItem('tf_my_bots', JSON.stringify(mine)); } catch { try { localStorage.setItem('tf_my_bots', JSON.stringify(mine.map(({ pics, ...m }) => m))); showToast('Saved without its pictures. This browser is out of space.', 'r'); } catch { showToast('This browser would not save the bot.', 'r'); } }
 }
@@ -72,8 +74,16 @@ function handoff() {
   if (g.bot) botId = g.bot; if (g.tab === 'make') editBot(g.edit ? mine.find(m => m.id === g.edit) : null);
   tab = g.tab; lab.hidden = false; if (g.k) go(g.k, g.tf); else open(tab); return true;
 }
+// Another device changed something: use the new copy
+addEventListener('tf-synced', () => {
+  mine = load('tf_my_bots', []); made = mine.map(makeBot); practice = load('tf_practice_bots', []); cfgs = load('tf_lab_cfg', {});
+  if (!lab.hidden && tab === 'bots') bots();
+});
+// The home page asks how the practice bots did
+window.labCatchUp = async () => { let open = 0; await pool([...practice], 3, async x => { const r = await catchUp(x); if (r?.open) open++; }); return { open }; };
 // The chart page calls this whenever the market or timeframe changes
 window.labMarket = () => {
+  if ($('page-chart').classList.contains('active')) step('market');
   if (handoff()) return;
   if (lab.hidden) { const t = load('tf_lab_open', null); if (wide() && t !== '' && $('page-chart').classList.contains('active')) open(['scan', 'bots', 'make', 'test'].includes(t) ? t : 'scan'); return; }
   open(tab);
@@ -89,6 +99,8 @@ async function score(k) {
   const day = raw['1d'], src = raw['60m'] || day, v = verdictOf(comp.composite);
   return { k, results, lean: comp.composite, verdict: v, side: v === 'NEUTRAL' ? '' : comp.composite > 0 ? 'up' : 'down', plan: v === 'NEUTRAL' ? null : buildPlan(src, comp.composite), src };
 }
+// The other markets come from the saved board: one request, not six for each market
+const board = () => fetch('/api/board').then(r => r.json()).then(b => (b.rows || []).filter(r => Date.now() - r.at < 1800e3).map(r => ({ ...r, side: r.verdict === 'NEUTRAL' ? '' : r.lean > 0 ? 'up' : 'down' })));
 const words = r => !r.side ? 'No clear direction' : (r.verdict.includes('STRONG') ? 'Strongly ' : 'Leaning ') + r.side;
 const gauge = v => `<span class="lb-lean"><i class="${v > .15 ? 'up' : v < -.15 ? 'down' : ''}" style="left:${50 + Math.min(0, v) * 50}%;width:${Math.max(2, Math.abs(v) * 50)}%"></i></span>`;
 function advice(r) {
@@ -134,7 +146,8 @@ async function scan() {
     else if (done) $('lb-sig').innerHTML = fail('No bot has a new signal on this timeframe.');
   };
   await one.catch(() => {});
-  await pool(LIST, 4, async m => { if (!live()) return; const [r, s] = await Promise.all([score(m).catch(() => null), freshSignals(m, tf).catch(() => [])]); if (r) rows.push(r); sig.push(...s); draw(false); });
+  step('scan'); rows.push(...await board().catch(() => [])); draw(false); const have = new Set(rows.map(r => r.k));
+  await pool(LIST, 4, async m => { if (!live()) return; const [r, s] = await Promise.all([have.has(m) ? null : fetch('/api/board?k=' + m).then(r => r.ok ? r.json() : null).catch(() => null), freshSignals(m, tf).catch(() => [])]); if (r?.k) rows.push({ ...r, side: r.verdict === 'NEUTRAL' ? '' : r.lean > 0 ? 'up' : 'down' }); sig.push(...s); draw(false); });
   draw(true);
 }
 body.addEventListener('click', e => {
@@ -159,7 +172,7 @@ function startPractice(id) {
   const c = cfg(id);
   if (!fits(botOf(id))) { showToast(`${botOf(id).name} needs a shorter timeframe.`, 'r'); return; }
   practice.unshift({ id: Date.now().toString(36), bot: id, mine: botOf(id).mine && { id, spec: botOf(id).mine.spec }, cfg: c, k: currentPair, tf: currentTF, cost: costOf(currentPair), risk: setup().risk, at: Date.now() / 1000 | 0, from: Date.now() / 1000 - TF[currentTF][1] | 0, done: [] });
-  countUse(botOf(id)); save('tf_practice_bots', practice); showToast(`${botOf(id).name} is now practicing on ${nm(currentPair)}`, 'g'); open('bots');
+  step('practice'); countUse(botOf(id)); save('tf_practice_bots', practice); showToast(`${botOf(id).name} is now practicing on ${nm(currentPair)}`, 'g'); open('bots');
 }
 async function catchUp(x) {
   // Replays every candle since the last look, so nothing is missed while the page was closed
@@ -171,7 +184,7 @@ async function catchUp(x) {
 }
 async function bots() {
   const id = ++job, k = currentPair, tf = currentTF;
-  body.innerHTML = `${practice.length ? `<section><h3>Your practice bots</h3><p class="lb-sub">Pretend money, real prices. They catch up on every trade they missed each time you open this.</p>${practice.map(x => `<article class="lb-run" id="run-${x.id}" style="--m1:${(window.money(x.k) || ['#4fc3ff'])[0]}">${runCard(x)}</article>`).join('')}</section>` : ''}
+  body.innerHTML = `${practice.length ? `<section><h3>Your practice bots</h3><p class="lb-sub">Pretend money, real prices. They catch up on every trade they missed each time you open this, on any device you sign in on. <button class="lb-link" onclick="openNotifyPanel()">Get alerts</button></p>${practice.map(x => `<article class="lb-run" id="run-${x.id}" style="--m1:${(window.money(x.k) || ['#4fc3ff'])[0]}">${runCard(x)}</article>`).join('')}</section>` : ''}
     <section><h3>Your own bots</h3>${made.length ? made.map(b => `<article class="lb-bot"><span class="lb-draw">${b.mine.pics?.[0] ? `<img src="${esc(b.mine.pics[0])}" alt="">` : setupSvg(b.draw)}</span><div><h4>${esc(b.name)}</h4><p>${esc(b.rule())}</p><div class="lb-acts">${fits(b) ? `<button class="lb-btn go" data-test="${b.id}">Backtest</button><button class="lb-btn" data-start="${b.id}">Practice</button>` : '<small>Needs a shorter timeframe.</small>'}<button class="lb-btn" data-edit="${b.id}">Edit</button>${b.mine.from ? '' : `<a class="lb-btn" href="community.html#share=${b.id}">Share</a>`}<button class="lb-btn" data-drop="${b.id}">Delete</button></div></div></article>`).join('') : '<p class="lb-sub">Describe how you trade or show it a picture, and it becomes a bot you can test.</p>'}<div class="lb-acts"><button class="lb-btn${made.length ? '' : ' go'}" data-edit="">Make your own bot</button><a class="lb-btn" href="community.html">Find bots people shared</a></div></section>
     <section><h3>Pick a bot</h3><p class="lb-sub">Each follows one fixed rule. Test it on past prices before you let it practice on ${esc(nm(k))}.</p>
     ${BOTS.map(b => `<article class="lb-bot"><span class="lb-draw">${setupSvg(b.draw)}</span><div><h4>${b.name}${UPGRADES[b.id] ? '<span class="lb-up">Upgraded</span>' : ''}</h4><p>${b.rule(cfg(b.id).p)}</p><div class="lb-acts">${fits(b) ? `<button class="lb-btn go" data-test="${b.id}">Backtest</button><button class="lb-btn" data-start="${b.id}">Practice</button>` : `<small>Needs the 1, 5 or 15 minute chart.</small>`}</div></div></article>`).join('')}</section>`;
@@ -236,7 +249,7 @@ async function result() {
   let d; try { d = await series(k, tf, true); } catch { if (id === job) { showStage(false); out.innerHTML = fail(`Past prices for ${esc(nm(k))} did not load. Try again in a minute.`); } return; }
   if (id !== job) return;
   const r = run(d, b, c, { cost: costOf(k) }), s = stats(r.trades, d, { start: START, risk }), [title, why, tone] = GRADE[s.grade];
-  last = { d, r, s, k, tf, b };
+  last = { d, r, s, k, tf, b }; step('test');
   const cell = (l, v, cls = '') => `<div><dt>${l}</dt><dd class="${cls}">${v}</dd></div>`;
   out.innerHTML = `<section class="lb-res"><p class="lb-sub">${esc(nm(k))}, ${TF[tf][2]} candles, ${year(d.t[0])} to ${year(d.t.at(-1))}</p>
       <div class="lb-verdict ${tone}"><b>${title}</b><p>${why(s)}</p></div>

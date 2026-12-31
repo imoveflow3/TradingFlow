@@ -1,6 +1,5 @@
-// Fills the home page with live numbers. The lean uses the scanner's own maths
-// (engine.js), so home and the scanner never disagree about the rules.
-import { TFS, aggregate, rateTF, compositeOf, verdictOf } from './engine.js';
+// Fills the home page with live numbers. /api/board works the lean out with the
+// scanner's own maths (engine.js), so home and the scanner never disagree.
 import { STOCKS, scoreStock } from './stocks.js';
 import { candles, sparkline, equity, fmt, pct, dirClass, esc } from './viz.js';
 import { startScene } from './home-scene.js';
@@ -30,16 +29,9 @@ const LABEL = { '1W': 'Week', '1D': 'Day', '4H': '4h', '1H': '1h', '15M': '15m',
 const found = {}, quotes = {};
 let picked = null, chosen = false;
 
-async function check(m) {
-  const raw = {};
-  await Promise.all([...new Set(TFS.map(t => t.id))].map(async id => {
-    try { raw[id] = await get(`/api/candles?symbol=${encodeURIComponent(m.sym)}&interval=${id}`); } catch { /* one missing timeframe is fine */ }
-  }));
-  const results = TFS.map(t => ({ tf: t.disp, weight: t.weight, rating: raw[t.id] ? rateTF(t.agg > 1 ? aggregate(raw[t.id], t.agg) : raw[t.id]) : null }));
-  const comp = compositeOf(results), hour = raw['60m'] || raw['1d'];
-  if (!comp || !hour) return null;
-  return { m, results, lean: comp.composite, verdict: verdictOf(comp.composite), hour, hourly: !!raw['60m'] };
-}
+const STALE = 6 * 60e3, byKey = Object.fromEntries(MARKETS.map(m => [m.key, m]));
+const take = r => { const m = byKey[r?.k]; if (!m) return; found[m.key] = { ...r, m }; paint(m); };
+const one = m => get('/api/board?k=' + m.key).then(take);
 
 const side = r => r.verdict === 'NEUTRAL' ? '' : r.lean > 0 ? 'up' : 'down';
 const words = r => !side(r) ? 'No clear direction' : (r.verdict.includes('STRONG') ? 'Strongly ' : 'Leaning ') + side(r);
@@ -97,14 +89,14 @@ async function prices() {
   } catch { /* the lean still shows without today's change */ }
 }
 
+// One request brings every market. Only the ones that have aged are asked for again.
 async function wall() {
-  const queue = [...MARKETS];
-  await Promise.all(Array.from({ length: 5 }, async () => {
-    for (let m; (m = queue.shift());) {
-      const r = await check(m).catch(() => null);
-      if (r) { found[m.key] = r; paint(m); }
-    }
-  }));
+  const { rows } = await get('/api/board').catch(() => ({ rows: [] }));
+  rows.forEach(take);
+  if (rows.length) { summary(); ranges(); }
+  const old = MARKETS.filter(m => !(Date.now() - found[m.key]?.at < STALE)), was = Object.keys(found).length;
+  await Promise.all(Array.from({ length: 4 }, async () => { for (let m; (m = old.shift());) await one(m).catch(() => {}); }));
+  if (!rows.length || Object.keys(found).length > was) ranges();
   summary();
 }
 
@@ -164,20 +156,16 @@ function rangeLabels() {
   const q = quotes['^NDX'];
   if (q) $('s-fin').textContent = `This is the Nasdaq over the last six months, now at ${fmt(q.price, 2)}.`;
 }
-async function ranges() {
-  const from = Date.now() / 1000 - 183 * 86400;
-  const rows = await Promise.all(RANGES.map(async m => {
-    try {
-      const d = await get(`/api/candles?symbol=${encodeURIComponent(m.sym)}&interval=1d`), c = d.c.filter((v, i) => v && d.t[i] > from), lo = Math.min(...c), hi = Math.max(...c);
-      return c.length > 20 ? { v: c.map(v => (v - lo) / (hi - lo || 1)), lo, hi, fmt: v => fmt(v, m.dec) } : null;
-    } catch { return null; }
-  }));
+let flying = false;
+function ranges() {
+  if (flying) return;
+  const rows = RANGES.map(m => { const c = found[m.key]?.day || [], lo = Math.min(...c), hi = Math.max(...c); return c.length > 20 ? { v: c.map(v => (v - lo) / (hi - lo || 1)), lo, hi, fmt: v => fmt(v, m.dec) } : null; });
   // The flight names each range, so it only runs when all six are real
-  if (rows.every(Boolean)) { setRanges(rows); $('s-cap').textContent = 'Every mountain is a real price chart from the last six months.'; }
-  else { $('s-track').classList.add('flat'); $('u-dawn').hidden = true; }
+  if (rows.every(Boolean)) { flying = true; setRanges(rows); $('s-track').classList.remove('flat'); $('u-dawn').hidden = false; $('s-cap').textContent = 'Every mountain is a real price chart from the last six months.'; }
+  else if (Object.keys(found).length > 10 || !Object.keys(found).length) { $('s-track').classList.add('flat'); $('u-dawn').hidden = true; }
 }
 $('s-skip').onclick = () => $('u-deck').scrollIntoView({ behavior: 'auto', block: 'start' });
-ranges(); buildWall(); prices(); wall(); stocks(); calendar(); test();
+buildWall(); prices(); wall(); stocks(); calendar(); test();
 const live = () => !document.hidden && $('page-home').classList.contains('active');
 setInterval(() => { if (live()) prices(); countdown(); }, 60000);
 setInterval(() => { if (live()) wall(); }, 300000);

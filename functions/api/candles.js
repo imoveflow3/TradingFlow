@@ -17,9 +17,12 @@ const RANGE_FOR = {
   '1m': '2d', '5m': '5d', '15m': '1mo', '60m': '3mo', '1d': '1y', '1wk': '5y',
 };
 // ?deep=1 asks for as much history as Yahoo keeps, for the bot backtests.
-const DEEP_FOR = {
+export const DEEP_FOR = {
   '1m': '7d', '5m': '60d', '15m': '60d', '60m': '730d', '1d': '10y', '1wk': '10y',
 };
+// Yahoo sometimes returns nothing at all for a futures contract over a short
+// range (gold: 1m over 2 days, 5m over 5 days) while a longer range works.
+const WIDER = { '1m': ['7d', 2800], '5m': ['1mo', 1400] };
 // Freshness matched to the timeframe: fast TFs cache briefly, slow TFs longer.
 const TTL_FOR = {
   '1m': 25, '5m': 45, '15m': 60, '60m': 120, '1d': 300, '1wk': 600,
@@ -53,24 +56,7 @@ export async function onRequestGet(context) {
   const hit = await cache.match(cacheKey);
   if (hit) return hit;
 
-  const attempts = [];
-  let out = null;
-
-  for (const host of ['query1', 'query2']) {
-    const r = await tryYahoo(host, symbol, interval, range);
-    attempts.push(host + ': ' + r.note);
-    if (r.data) { out = r.data; out.source = 'yahoo/' + host; break; }
-  }
-
-  if (!out && STOOQ_SYMBOL[symbol] && STOOQ_INTERVAL[interval]) {
-    const r = await tryStooq(symbol, interval);
-    attempts.push('stooq: ' + r.note);
-    if (r.data) {
-      out = r.data;
-      out.source = 'stooq';
-      out.sourceNote = 'Yahoo was unreachable — these are Stooq daily bars, which can differ slightly from your broker.';
-    }
-  }
+  const { out, attempts } = await loadCandles(symbol, interval, range);
 
   if (!out) {
     // Serve the stale copy rather than nothing, flagged so the UI can say so.
@@ -84,6 +70,36 @@ export async function onRequestGet(context) {
   resp.headers.set('Cache-Control', `public, max-age=${deep ? Math.max(900, TTL_FOR[interval]) : TTL_FOR[interval]}`);
   context.waitUntil(cache.put(cacheKey, resp.clone()));
   return resp;
+}
+
+/** Prices for one market and timeframe, from whichever source answers first. */
+export async function loadCandles(symbol, interval, range = RANGE_FOR[interval]) {
+  const attempts = [];
+  let out = null;
+  for (const host of ['query1', 'query2']) {
+    const r = await tryYahoo(host, symbol, interval, range);
+    attempts.push(host + ': ' + r.note);
+    if (r.data) { out = r.data; out.source = 'yahoo/' + host; break; }
+    if (r.empty && WIDER[interval] && range !== WIDER[interval][0]) {
+      const [wide, keep] = WIDER[interval], w = await tryYahoo(host, symbol, interval, wide);
+      attempts.push(host + ' ' + wide + ': ' + w.note);
+      if (w.data) {
+        out = w.data; out.source = 'yahoo/' + host;
+        for (const f of ['t', 'o', 'h', 'l', 'c']) out[f] = out[f].slice(-keep);
+        break;
+      }
+    }
+  }
+  if (!out && STOOQ_SYMBOL[symbol] && STOOQ_INTERVAL[interval]) {
+    const r = await tryStooq(symbol, interval);
+    attempts.push('stooq: ' + r.note);
+    if (r.data) {
+      out = r.data;
+      out.source = 'stooq';
+      out.sourceNote = 'Yahoo was unreachable — these are Stooq daily bars, which can differ slightly from your broker.';
+    }
+  }
+  return { out, attempts };
 }
 
 async function tryYahoo(host, symbol, interval, range) {
@@ -109,7 +125,7 @@ async function tryYahoo(host, symbol, interval, range) {
       out.h.push(Math.max(q.high[i] > 0 ? q.high[i] : c, o, c));
       out.l.push(Math.min(q.low[i] > 0 ? q.low[i] : c, o, c));
     }
-    if (out.c.length < 10) return { note: 'thin (' + out.c.length + ' bars)' };
+    if (out.c.length < 10) return { note: 'thin (' + out.c.length + ' bars)', empty: true };
     return { data: out, note: 'ok' };
   } catch (e) {
     return { note: 'fetch failed' };

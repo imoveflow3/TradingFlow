@@ -64,3 +64,8 @@ jobs:
             git commit -m "Update economic calendar snapshot [skip ci]"
             git push
           fi
+
+      # Backup heartbeat: checks practice bots, big news and alerts (functions/api/tick.js)
+      - name: Nudge the site
+        if: always()
+        run: curl -sS -m 40 https://tradingflow.pages.dev/api/tick || true

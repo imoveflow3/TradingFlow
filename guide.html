@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<title>Start here: trading in five steps | TradingFlow</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml"/>
+<link rel="apple-touch-icon" href="icons/apple-180.png"/>
+<link rel="manifest" href="manifest.webmanifest"/>
+<meta property="og:image" content="https://tradingflow.pages.dev/icons/share.jpg"/>
+<meta property="og:image:width" content="1200"/>
+<meta property="og:image:height" content="630"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="theme-color" content="#04101f"/>
+<meta name="description" content="New to trading? Read a chart, test a bot on past prices and practice with pretend money, in five short steps."/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+.gd-prog{display:flex;align-items:center;gap:12px;margin-top:20px;font-size:15px;color:var(--soft)}
+.gd-prog span{display:flex;gap:5px}.gd-prog i{width:30px;height:8px;border-radius:4px;background:var(--panel2)}.gd-prog i.on{background:var(--cyan)}
+.gd{list-style:none;margin-top:34px;display:grid;gap:18px}
+.gd>li{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px 44px;align-items:center;padding:30px 32px;border-radius:18px;background:var(--panel)}
+.gd h2{font-size:24px;font-weight:700;font-stretch:108%;line-height:1.2}
+.gd p{margin-top:10px;max-width:58ch;font-size:17px;line-height:1.55}
+.gd .tf-btn{margin-top:18px}
+.gd .ok{display:none;margin-left:14px;font-size:15px;font-weight:650;color:var(--up)}.gd .done .ok{display:inline}
+.gd figure{min-width:0;padding:18px;border-radius:14px;background:var(--panel2)}
+.gd figure svg{display:block;width:100%;height:auto;max-height:210px}
+.gd text{font:600 14px var(--sans);fill:var(--fg)}
+.gd-lean b,.gd-lean strong{display:block;font-size:19px}.gd-lean strong{margin:4px 0 14px;font-size:17px}
+.gd-bar{position:relative;height:12px;border-radius:6px;background:var(--ink)}.gd-bar i{position:absolute;top:0;bottom:0;border-radius:6px;background:var(--soft)}.gd-bar .up{background:var(--up)}.gd-bar .down{background:var(--down)}
+.gd-ends{display:flex;justify-content:space-between;margin-top:6px;font-size:14px;color:var(--soft)}
+.gd-money{font-size:34px;font-weight:720;font-variant-numeric:tabular-nums}.gd figcaption{margin-top:4px;font-size:15px;line-height:1.45;color:var(--soft)}
+.gd-push{display:flex;gap:14px;align-items:center;padding:16px;border-radius:14px;background:var(--ink)}.gd-push img{width:42px;height:42px;border-radius:10px}.gd-push b,.gd-push span{display:block;font-size:15px;line-height:1.4}.gd-push span{color:var(--soft)}
+.gd-words{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 40px;margin-top:20px}.gd-words dt{font-size:17px;font-weight:700}.gd-words dd{margin-top:4px;font-size:16px;line-height:1.5}
+@media(max-width:860px){.gd>li{grid-template-columns:1fr;padding:22px 20px}.gd-words{grid-template-columns:1fr;gap:18px}}
+</style>
+<link rel="stylesheet" href="ui.css"/>
+</head>
+<body>
+<header class="tf-head" id="tf-head"></header>
+<script src="ui.js"></script>
+<main class="tf-wrap">
+  <h1 class="tf-h1">Start here: five steps, no real money</h1>
+  <p class="tf-lede">You will read a real chart, test a bot on past prices, and let it practice with pretend money. Making an account is free.</p>
+  <div class="gd-prog"><span aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><em id="gd-n" style="font-style:normal"></em></div>
+  <ol class="gd">
+    <li data-s="market"><div><h2>Pick a market and read its candles</h2><p>Each candle is one slice of time. Green means the price went up in that time, red means it went down. The thin line shows how far it stretched before it settled.</p><a class="tf-btn" href="./#chart=XAUUSD" data-go='{"tab":"scan","k":"XAUUSD","tf":"1D"}'>Open the gold chart</a><span class="ok">Done</span></div>
+      <figure><svg viewBox="0 0 340 200" role="img" aria-label="A green candle that opened low and closed high, and a red candle that opened high and closed low"><path d="M100 16v168" stroke="var(--up)" stroke-width="3"/><rect x="80" y="50" width="40" height="100" rx="4" fill="var(--up)"/><path d="M240 16v168" stroke="var(--down)" stroke-width="3"/><rect x="220" y="50" width="40" height="100" rx="4" fill="var(--down)"/><text x="72" y="58" text-anchor="end">Ended</text><text x="72" y="154" text-anchor="end">Started</text><text x="268" y="58">Started</text><text x="268" y="154">Ended</text></svg></figure></li>
+    <li data-s="scan"><div><h2>Scan it to see which way it leans</h2><p>Scan checks seven timeframes, from one minute to one week, and tells you if they agree. It is a way to find charts worth studying. Our own test shows it does not make money by itself.</p><a class="tf-btn" href="./#chart" data-go='{"tab":"scan"}'>Scan a market</a><span class="ok">Done</span></div>
+      <figure id="gd-lean" class="gd-lean"><p style="margin:0">Checking Bitcoin…</p></figure></li>
+    <li data-s="test"><div><h2>Test a bot on past prices</h2><p>A bot follows one fixed rule. This one waits for the price to break a level, come back to it, and bounce. Backtest shows what that rule would have done over years of real prices, losses included.</p><a class="tf-btn" href="./#chart" data-go='{"tab":"test","bot":"retest","k":"SPX500","tf":"1D"}'>Test Break and Retest</a><span class="ok">Done</span></div>
+      <figure data-draw="retest"></figure></li>
+    <li data-s="practice"><div><h2>Let it practice with pretend money</h2><p>Tap Practice on any bot. It trades live prices from then on and starts with $10,000 that is not real. Give it a few weeks before you believe a good result.</p><a class="tf-btn" href="./#chart" data-go='{"tab":"bots"}'>Pick a bot</a><span class="ok">Done</span></div>
+      <figure><div class="gd-money">$10,000</div><figcaption>Pretend money each practice bot starts with. It risks 1% on a trade unless you change it.</figcaption></figure></li>
+    <li data-s="alerts"><div><h2>Turn on alerts</h2><p>Your phone or computer tells you when a practice bot trades, and before big news. On iPhone, add TradingFlow to your Home Screen first. The alerts page shows you how.</p><a class="tf-btn" href="./#alerts">Set up alerts</a><span class="ok">Done</span></div>
+      <figure><div class="gd-push"><img src="icons/icon.svg" alt="" width="42" height="42"><div><b>Big news in 30 minutes</b><span>An example of what you would see.</span></div></div></figure></li>
+  </ol>
+  <section class="tf-sec">
+    <h2 class="tf-h2">Words you will see</h2>
+    <dl class="gd-words">
+      <div><dt>Buy and sell</dt><dd>A buy makes money if the price rises. A sell makes money if it falls.</dd></div>
+      <div><dt>Stop</dt><dd>The price where a losing trade closes itself, so one mistake stays small.</dd></div>
+      <div><dt>Target</dt><dd>The price where a winning trade closes and takes the profit.</dd></div>
+      <div><dt>1R</dt><dd>The amount one trade risks. Winning 2R means you made twice what you risked.</dd></div>
+      <div><dt>Timeframe</dt><dd>How much time one candle covers. 1D means each candle is one day.</dd></div>
+      <div><dt>Support and resistance</dt><dd>Prices where a market has often stopped falling or stopped rising.</dd></div>
+    </dl>
+  </section>
+</main>
+<footer data-tf-foot></footer>
+<script src="setups.js"></script>
+<script type="module">
+let done = {}; try { done = JSON.parse(localStorage.getItem('tf_steps')) || {}; } catch {}
+const items = [...document.querySelectorAll('[data-s]')], n = items.filter(l => done[l.dataset.s]).length;
+items.forEach(l => l.classList.toggle('done', !!done[l.dataset.s]));
+document.querySelectorAll('.gd-prog i').forEach((e, i) => e.classList.toggle('on', i < n));
+document.getElementById('gd-n').textContent = n ? n + ' of 5 done' : 'Five short steps';
+document.querySelectorAll('[data-go]').forEach(a => { a.onclick = () => { try { localStorage.setItem('tf_lab_go', a.dataset.go); } catch {} }; });
+document.querySelectorAll('[data-draw]').forEach(e => { e.innerHTML = window.setupSvg(e.dataset.draw); });
+const box = document.getElementById('gd-lean');
+try {
+  const r = await fetch('/api/board?k=BTCUSD').then(r => r.json()), up = r.lean > 0, s = r.verdict === 'NEUTRAL' ? '' : up ? 'up' : 'down', a = r.results.filter(x => x.rating), same = a.filter(x => Math.sign(x.rating.score) === Math.sign(r.lean)).length;
+  box.innerHTML = `<b>Bitcoin right now</b><strong class="${s && 'tf-' + s}">${!s ? 'No clear direction' : (r.verdict.includes('STRONG') ? 'Strongly ' : 'Leaning ') + s}</strong><div class="gd-bar"><i class="${s}" style="left:${50 + Math.min(0, r.lean) * 50}%;width:${Math.max(2, Math.abs(r.lean) * 50)}%"></i></div><div class="gd-ends"><span>Down</span><span>${same} of ${a.length} timeframes agree</span><span>Up</span></div>`;
+} catch { box.innerHTML = '<p style="margin:0">Live prices did not load. The Scan button still works.</p>'; }
+</script>
+</body>
+</html>

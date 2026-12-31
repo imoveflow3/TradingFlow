@@ -9,18 +9,16 @@
 // Responses cached 10 minutes at the edge; a stale cached copy is served if
 // every upstream fails, so a transient outage doesn't blank the UI.
 
+import { FEEDS, fetchFeed, fetchQuotes, assemble, asResults } from '../../news-make.js';
+
 const CACHE_TTL = 600;
 const MAX_ITEMS = 8;
 const MAX_LEN = 200;
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)';
 
-// The world snapshot is read straight from the repo rather than from this
-// deployment's own files. Those commits land every 30 minutes and carry
-// [skip ci] so Cloudflare does not spend a build on each one — the free tier
-// allows 500 builds a month and this job alone would ask for about 1,400.
-// Reading from raw keeps the data current without rebuilding the site.
+// The snapshot is read from the repo, not this deployment: its commits carry
+// [skip ci] so Cloudflare does not spend a build on each one.
 const RAW_BASE = 'https://raw.githubusercontent.com/imoveflow3/TradingFlow/main';
-const WORLD_TTL = 600;
 
 export async function onRequestGet(context) {
   const url = new URL(context.request.url);
@@ -65,44 +63,47 @@ export async function onRequestGet(context) {
   return resp;
 }
 
-// Aggregated world news, built by tools/news-build.mjs in GitHub Actions.
-// Order: the repo's current copy, then whatever shipped with this deployment,
-// then the stale edge copy.
-async function worldNews(context, url) {
-  const cache = caches.default;
-  const cacheKey = new Request(url.origin + '/api/news?feed=world');
-  const hit = await cache.match(cacheKey);
-  if (hit) return hit;
-
-  const attempts = [];
-  let payload = null;
-
-  for (const [label, src] of [['raw', RAW_BASE + '/data/news.json'], ['bundled', url.origin + '/data/news.json']]) {
+// Aggregated world news. tools/news-build.mjs makes a snapshot in GitHub Actions,
+// but GitHub runs that job hours late, so the site also reads the feeds itself.
+// The newest version is kept in the database and refreshed after the reply is sent.
+const FRESH = 15 * 60e3;
+async function snapshot(origin) {
+  for (const [label, src] of [['raw', RAW_BASE + '/data/news.json'], ['bundled', origin + '/data/news.json']]) {
     try {
-      const res = await fetch(src, { headers: { 'User-Agent': UA } });
-      if (!res.ok) { attempts.push(label + ': HTTP ' + res.status); continue; }
-      const body = await res.json();
-      if (!Array.isArray(body?.articles)) { attempts.push(label + ': unexpected shape'); continue; }
-      payload = body;
-      payload.servedFrom = label;
-      attempts.push(label + ': ok');
-      break;
-    } catch (e) {
-      attempts.push(label + ': fetch failed');
-    }
+      const res = await fetch(src, { headers: { 'User-Agent': UA } }), body = res.ok && await res.json();
+      if (Array.isArray(body?.articles)) return { ...body, servedFrom: label };
+    } catch (e) { /* try the next one */ }
   }
+  return null;
+}
+const kept = async db => { const r = db && await db.prepare("SELECT body, at FROM board WHERE k = 'news'").first().catch(() => null); return r && r.body !== '{}' ? { ...JSON.parse(r.body), at: r.at } : null; };
 
-  if (!payload) {
-    const stale = await cache.match(new Request(cacheKey.url), { ignoreMethod: true });
-    if (stale) return stale;
-    return json({ error: 'news snapshot unavailable', attempts }, 502);
+/** Reads the feeds again if the saved copy has aged. Feeds that refuse us keep their last stories. */
+export async function topUp(db, origin) {
+  const now = Date.now(); if (!db) return false;
+  await db.prepare("INSERT OR IGNORE INTO board (k, body, at) VALUES ('news', '{}', 0)").run();
+  const got = await db.prepare("UPDATE board SET at = ? WHERE k = 'news' AND at < ?").bind(now, now - FRESH).run(); if (!got.meta.changes) return false;
+  const [had, snap, quotes, ...live] = await Promise.all([kept(db), snapshot(origin), fetchQuotes(), ...FEEDS.map(f => fetchFeed(f, 8000))]);
+  const good = live.filter(r => r.items.length);
+  // Too few feeds answered: a newer snapshot is better than pretending this is fresh
+  const base = !had || (snap && snap.fetchedAt > had.fetchedAt) ? snap : had;
+  if (good.length < 3 && !(base && base !== had)) return false;
+  const out = assemble([...live, ...asResults(had), ...asResults(snap)], Object.keys(quotes).length ? quotes : base?.quotes || {});
+  out.stats.feeds = live.map(r => ({ name: r.feed.name, note: r.note, items: r.items.length || (out.articles.some(a => a.source === r.feed.name) ? 1 : 0) }));
+  if (good.length < 3) out.fetchedAt = base.fetchedAt;
+  if (!out.articles.length) return false;
+  await db.prepare("UPDATE board SET body = ? WHERE k = 'news'").bind(JSON.stringify(out)).run(); return true;
+}
+
+async function worldNews(context, url) {
+  const db = context.env.DB; let saved = await kept(db);
+  if (!saved || Date.now() - saved.at > FRESH) {
+    const work = topUp(db, url.origin).catch(e => console.log('news top-up', e?.message));
+    // Nobody has been here for a while: wait for the fresh copy instead of showing an old one
+    if (!saved || Date.now() - saved.fetchedAt > 45 * 60e3) { await work; saved = await kept(db) || saved; } else context.waitUntil(work);
   }
-
-  payload.attempts = attempts;
-  const resp = json(payload);
-  resp.headers.set('Cache-Control', `public, max-age=${WORLD_TTL}`);
-  context.waitUntil(cache.put(cacheKey, resp.clone()));
-  return resp;
+  const payload = saved || await snapshot(url.origin); if (!payload) return json({ error: 'news snapshot unavailable' }, 502);
+  const resp = json(payload); resp.headers.set('Cache-Control', 'public, max-age=60'); return resp;
 }
 
 async function tryFeed(feedUrl) {

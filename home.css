@@ -130,3 +130,18 @@ body:has(#page-home.active) .tf-head .tf-icon-btn{display:none}
   .u-end{padding:56px 20px}
 }
 #u-deck{scroll-margin-top:0}
+
+/* Today: your next step, or what changed while you were away */
+.u-today{display:grid;grid-template-columns:1fr auto;gap:20px 32px;align-items:center;margin-bottom:64px;padding:26px 28px;border:1px solid color-mix(in srgb,var(--cyan) 45%,var(--line));border-radius:18px;background:linear-gradient(120deg,rgba(18,86,110,.85),rgba(6,30,54,.95) 62%)}
+.u-today[hidden]{display:none}
+.u-today h2{font-size:clamp(20px,2vw,25px);font-weight:700;line-height:1.25}
+.u-today p{margin-top:8px;max-width:62ch;font-size:16.5px;line-height:1.5;color:#d5ecf5}
+.u-today ul{margin-top:12px;list-style:none;font-size:15px;line-height:1.5}
+.u-today li span{color:var(--soft)}
+.td-act{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px 18px}
+.td-act .quiet{background:rgba(4,26,48,.74);border-color:rgba(170,240,245,.6);color:var(--fg)}
+.td-all{padding:12px 0;color:var(--fg);font-size:15px;text-underline-offset:4px}
+.td-dots{display:inline-flex;gap:5px;margin-left:6px;vertical-align:middle}
+.td-dots i{width:20px;height:7px;border-radius:4px;background:rgba(170,220,240,.28)}
+.td-dots i.on{background:var(--cyan)}
+@media(max-width:768px){.u-today{grid-template-columns:1fr;margin-bottom:48px;padding:22px 20px}.td-act{justify-content:flex-start}}

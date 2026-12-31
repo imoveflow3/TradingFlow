@@ -1,6 +1,7 @@
 // The Community page: find bots people shared, see how they did, share your own.
 // The list and the counts come from functions/api/community.js. Results are never
 // stored or typed in: this file runs each bot on real past prices as you look at it.
+import { start, soon } from './sync.js';
 import { botById, defaults, run, stats } from './bots.js';
 import { STYLES, describeExit, makeBot } from './rules.js';
 import { START, LIST, nm, TF, cost0, series, money, signed, year, GRADE, curveSvg } from './botkit.js';
@@ -8,10 +9,10 @@ import { esc } from './viz.js';
 
 const $ = id => document.getElementById(id), body = $('cm-body'), dlg = $('cm-dlg'), draw = window.setupSvg;
 firebase.initializeApp({ apiKey: 'AIzaSyCtbtIlVVR0gX-KORkdiR6xo4ea4ucVbw0', authDomain: 'tradingflow-ad756.firebaseapp.com', projectId: 'tradingflow-ad756', appId: '1:198560326062:web:2fc6fa027140fc7451683f' });
-const auth = firebase.auth(); let user = null, owner = false;
+const auth = firebase.auth(); start(auth); let user = null, owner = false;
 
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); if (k === 'tf_my_bots' || k === 'tf_nick') soon(); return true; } catch { return false; } };
 const mine = () => load('tf_my_bots', []);
 let toastT; const toast = t => { const el = $('cm-toast'); (dlg.open ? dlg : document.body).append(el); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 4200); };
 const plural = (n, a, b) => `${n.toLocaleString('en-US')} ${n === 1 ? a : b}`;
