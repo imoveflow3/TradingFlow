@@ -187,7 +187,7 @@ async function ride() {
   riding = true; const box = document.querySelector('.s-chase');
   try {
     const [{ startChase, steepest, dress }, clothes] = await (parts ||= fetchChase());
-    const drop = steepest(rows); if (!drop) { riding = false; return; }
+    const drop = steepest(rows, innerWidth <= 768); if (!drop) { riding = false; return; }
     const day = t => new Date(t * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), m = byKey[drop.k], hour = rows.find(r => r.k === drop.k).hour;
     $('s-cap').textContent = `Example short on ${plain[m.key] || m.short}’s real price drop, ${day(drop.from)} to ${day(drop.to)}, marked afterward. The robot is a cartoon: most bots lost money in our tests.`;
     dress(clothes); const c = await startChase(box); await c.course(hour, drop); hero(c); requestAnimationFrame(() => { box.classList.add('on'); setTimeout(() => { const v = box.querySelector('video'); if (v) { v.pause(); URL.revokeObjectURL(v.src); v.remove(); } }, 600); });
