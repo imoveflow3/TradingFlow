@@ -175,11 +175,12 @@ function ranges() {
   else if (Object.keys(found).length > 10 || !Object.keys(found).length) { $('s-track').classList.add('flat'); fly(rows.filter(Boolean)); }
 }
 // The trade he is riding, on the real candles. The marker moves with him, so a level fills in here as he drops through it on the hill
-function tradeCard(el, c, m, when) {
-  const t = c.trade(), name = esc(plain[m.key] || m.short), note = 'The robot is a cartoon: most bots lost money in our tests.';
-  if (!t) { el.innerHTML = `<p>The hill is ${name}’s real price drop, ${when}. ${note}</p>`; return; }
+// Returns the function that moves the marker to a candle
+function tradeCard(el, t, m, when) {
+  const name = esc(plain[m.key] || m.short), note = 'The robot is a cartoon: most bots lost money in our tests.';
+  if (!t) { el.innerHTML = `<p>The hill is ${name}’s real price drop, ${when}. ${note}</p>`; return () => {}; }
   const last = t.tps.length, rows = [{ v: t.stop, name: 'SL' }, { ...t.entry, name: 'Entry' }, ...t.tps.map((q, k) => ({ ...q, name: `TP ${k + 1}`, tp: true }))];
-  el.innerHTML = `<div class="c-say"><b>${name}, hourly</b><span>${when}</span><strong></strong></div><canvas role="img" aria-label="${name} fell from ${fmt(t.entry.v, m.dec)} to ${fmt(t.tps.at(-1).v, m.dec)}, ${when}. A short from the top reached ${last} take-profit level${last > 1 ? 's' : ''} before its stop at ${fmt(t.stop, m.dec)}."></canvas><p>Example short, marked on real prices afterward. ${note}</p>`; el.classList.add('chart');
+  el.innerHTML = `<div class="c-say"><b>${name}, hourly</b><span>${when}</span><strong></strong></div><canvas role="img" aria-label="${name} fell from ${fmt(t.entry.v, m.dec)} to ${fmt(t.tps.at(-1).v, m.dec)}, ${when}. A short from the top reached ${last} take-profit level${last > 1 ? 's' : ''} before its stop at ${fmt(t.stop, m.dec)}."></canvas><p>Example short, marked on real prices afterward. ${note}</p>`;
   const cv = el.querySelector('canvas'), x = cv.getContext('2d'), say = el.querySelector('strong'), { o, h, l, c: cl } = t.cut, hi = Math.max(...h, t.stop), lo = Math.min(...l), UP = '#20c98a', DN = '#ff5470'; let w = 0, hh = 0, back = null, front = null, spots = [];
   const paint = (g, bright) => { const Y = v => 5 + (hi - v) / (hi - lo) * (hh - 10), side = g.side, step = (w - side) / t.n; g.x.globalAlpha = bright ? 1 : .34; for (let i = 0; i < t.n; i++) { const px = (i + .5) * step, a = Y(o[i]), b = Y(cl[i]); g.x.fillStyle = cl[i] >= o[i] ? UP : DN; g.x.fillRect(px - .5, Y(h[i]), 1, Y(l[i]) - Y(h[i])); g.x.fillRect(px - step * .33, Math.min(a, b), step * .66, Math.max(1, Math.abs(a - b))); } };
   const size = () => {
@@ -199,25 +200,26 @@ function tradeCard(el, c, m, when) {
     x.fillStyle = '#fff'; x.strokeStyle = '#06182c'; x.lineWidth = 2; x.beginPath(); x.arc(px, py, 5, 0, 7); x.fill(); x.stroke();
     if (now !== told) { told = now; say.textContent = now; say.classList.toggle('won', won); }
   };
-  let at = t.n; new ResizeObserver(() => { size(); draw(at); }).observe(cv); size(); c.each = q => { draw(at = q); }; draw(at);
+  let at = 0; new ResizeObserver(() => { size(); draw(at); }).observe(cv); size(); draw(at); return q => draw(at = q);
 }
 // The chase: a robot snowboarding down the cleanest real drop on the board, and the first thing on the page.
 // A still (chase.webp) is there at once and a clip of it (chase.mp4, started in index.html) plays within moments. The live one is built meanwhile and takes over.
 const here = !!$('s-open').clientWidth, lite = navigator.connection?.saveData, fetchChase = () => Promise.all([import('./chase.js'), fetch('crew.bin?v=3').then(r => { if (!r.ok) throw Error('crew ' + r.status); return r.arrayBuffer(); })]);
+if (lite) $('s-cap').hidden = true;
 let parts = here && !lite ? fetchChase() : null, riding = false, waiting = null; parts?.catch(() => {});
 async function ride() {
   const rows = Object.values(found).filter(r => r.hourly !== false && r.hour?.o).map(r => ({ k: r.m.key, hour: r.hour }));
   if (riding || !rows.length || lite) return;
   // On another page of the site: wait until they come home
   if (!$('s-open').clientWidth) { waiting ||= new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); waiting = null; ride(); } }); waiting.observe($('s-open')); return; }
-  riding = true; const box = document.querySelector('.s-chase');
+  riding = true; const box = document.querySelector('.s-chase'); let tell = null;
   try {
-    const [{ startChase, steepest, dress }, clothes] = await (parts ||= fetchChase());
+    const [{ startChase, steepest, trade, dress }, clothes] = await (parts ||= fetchChase());
     const drop = steepest(rows); if (!drop) { riding = false; return; }
-    dress(clothes); const c = await startChase(box); await c.course(rows.find(r => r.k === drop.k).hour, drop); hero(c); requestAnimationFrame(() => { box.classList.add('on'); setTimeout(() => { const v = box.querySelector('video'); if (v) { v.pause(); URL.revokeObjectURL(v.src); v.remove(); } }, 600); });
-    const day = t => new Date(t * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), m = byKey[drop.k];
-    tradeCard($('s-cap'), c, m, `${day(drop.from)} to ${day(drop.to)}`);
-  } catch (e) { console.warn('chase', e.message); box.querySelector('canvas')?.remove(); }
+    const day = t => new Date(t * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), m = byKey[drop.k], hour = rows.find(r => r.k === drop.k).hour;
+    tell = tradeCard($('s-cap'), trade(hour, drop), m, `${day(drop.from)} to ${day(drop.to)}`);
+    dress(clothes); const c = await startChase(box); await c.course(hour, drop); c.each = tell; if (matchMedia('(prefers-reduced-motion:reduce)').matches) tell(Infinity); hero(c); requestAnimationFrame(() => { box.classList.add('on'); setTimeout(() => { const v = box.querySelector('video'); if (v) { v.pause(); URL.revokeObjectURL(v.src); v.remove(); } }, 600); });
+  } catch (e) { console.warn('chase', e.message); tell?.(Infinity); box.querySelector('canvas')?.remove(); }
 }
 buildWall(); prices(); wall(); stocks(); calendar(); test();
 const live = () => !document.hidden && $('page-home').classList.contains('active');
