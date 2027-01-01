@@ -39,15 +39,10 @@ body:has(#page-home.active) .tf-head .tf-icon-btn{display:none}
 .s-fin{position:absolute;z-index:5;left:0;right:0;top:clamp(30px,8vh,80px);padding:0 20px;text-align:center;opacity:0;visibility:hidden}
 .s-fin h2{font-size:clamp(25px,4vw,54px);font-weight:750;line-height:1.15;text-wrap:balance;text-shadow:0 0 40px rgba(70,235,200,.55)}
 .s-fin p{margin:14px auto 22px;font-size:clamp(17px,1.5vw,20px);line-height:1.45;color:#d5ecf5;text-wrap:balance}
-/* The trade he is riding: a strip under the chase, never on top of it */
-.s-top{--strip:88px}
-.s-top .s-stage{height:calc(var(--stage) - var(--strip));min-height:460px}
-.s-cap{display:grid;grid-template-columns:auto minmax(0,1fr) 250px;column-gap:28px;align-items:center;box-sizing:border-box;height:var(--strip);max-width:1280px;margin:0 auto;padding:8px 24px;color:#c5d9e8}
-.s-top{background:#06182c}.s-cap[hidden]{display:none}
-.s-cap canvas{display:block;width:100%;height:72px}
-.s-cap .c-say{display:grid;font-size:13.5px;line-height:1.35;white-space:nowrap}.s-cap b{font-weight:700;color:#fff}
-.s-cap strong{order:-1;min-width:9em;font-size:18px;font-weight:750;line-height:1.3;color:#fff}.s-cap strong.won{color:#2bffa6}
-.s-cap p{font-size:12.5px;line-height:1.4}.s-cap p:only-child{grid-column:1/-1;text-align:center;font-size:14px}
+/* One line about the ride, under the chase, never on top of it */
+.s-top{--strip:32px;background:#06182c}
+.s-top .s-stage{height:calc(var(--stage) - var(--strip));min-height:480px}
+.s-cap{display:grid;place-items:center;box-sizing:border-box;height:var(--strip);margin:0;padding:0 16px;font-size:12.5px;line-height:1.3;text-align:center;text-wrap:balance;color:#c5d9e8}.s-cap[hidden]{display:none}
 /* No flight when motion is off, or when the screen is too short to hold it */
 @media(prefers-reduced-motion:reduce),(max-height:560px){.s-track{height:auto!important}}
 @media(max-height:560px){.s-stage{min-height:360px}#page-home .s-stage h1{font-size:clamp(30px,7vw,64px);top:24px}.s-copy{top:calc(clamp(30px,7vw,64px) + 34px)}.s-top{--strip:0px}.s-top .s-stage{min-height:360px}.s-cap{display:none}}
@@ -130,11 +125,7 @@ body:has(#page-home.active) .tf-head .tf-icon-btn{display:none}
   .s-track{height:calc(var(--stage) + 130vh)}
   @supports(height:1svh){.s-top,.s-track{--stage:calc(100svh - 53px - var(--tabs))}}
   .u-act{flex-direction:column;align-self:stretch;gap:10px;max-width:340px;width:100%;margin-left:auto;margin-right:auto}
-  .s-top{--strip:134px}
-  .s-cap{grid-template-columns:minmax(0,1fr);align-content:center;row-gap:4px;padding:6px 16px}
-  .s-cap canvas{height:74px}
-  .s-cap .c-say{display:flex;gap:8px;align-items:baseline;font-size:12.5px}.s-cap strong{order:0;flex:1;min-width:0;text-align:right;font-size:14px}
-  .s-cap p{font-size:11.5px;line-height:1.3}
+  .s-top{--strip:40px}.s-cap{font-size:11px;padding:0 10px}
   .s-mk{top:9%}
   .u-in{padding:0 14px}
   .u-tick{grid-template-columns:repeat(2,minmax(0,1fr))}

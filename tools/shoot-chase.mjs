@@ -3,7 +3,7 @@
 import { writeFileSync, mkdtempSync, rmSync } from 'fs'; import { createRequire } from 'module'; import { tmpdir } from 'os'; import { join } from 'path'; import { spawn } from 'child_process'; import { fileURLToPath } from 'url';
 const { chromium } = createRequire(process.cwd() + '/')('playwright-core'), port = process.argv[2] || 8797, frames = +(process.argv[3] || 70), long = +(process.argv[4] || 270), BLEND = 24, out = n => fileURLToPath(new URL('../' + n, import.meta.url));
 const b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu'] });
-await Promise.all([['chase', 1600, 700, 1.6, .74, 1280, 560, 29], ['chase-phone', 390, 520, 2.2, .72, 540, 720, 28]].map(async ([name, w, h, dpr, q, vw, vh, crf]) => {
+await Promise.all([['chase', 1600, 760, 1.6, .74, 1280, 608, 29], ['chase-phone', 390, 600, 2.2, .72, 540, 830, 28]].map(async ([name, w, h, dpr, q, vw, vh, crf]) => {
   const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: dpr }), dir = mkdtempSync(join(tmpdir(), 'chase-')), save = (f, s) => { const d = Buffer.from(s.split(',')[1], 'base64'); writeFileSync(f, d); return Math.round(d.length / 1024) + ' KB'; }; await p.goto(`http://localhost:${port}/privacy.html`);
   await p.evaluate(async ([frames, q, vw, vh]) => {
     document.body.innerHTML = '<div id="b" style="position:fixed;inset:0"></div>'; const { startChase, steepest, dress } = await import('/chase.js'); dress(await (await fetch('/crew.bin')).arrayBuffer());
