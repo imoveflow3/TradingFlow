@@ -1,5 +1,5 @@
 // The home page chase: a robot snowboards down a real price drop, picking up cash, with a masked crew and their huskies behind him.
-// The candles are real hours. The snow he rides follows their average, so the hill is the chart.
+// The snow he rides follows the average of real hourly prices, so the hill is the chart. The only candles are the ones he uses.
 import { T, RoundedBoxGeometry, canvasTex, makeRider, makeBoard, makeSled, makeDog, fuse, outdoors } from './cast.js';
 export { dress } from './cast.js';
 
@@ -30,12 +30,11 @@ export async function startChase(box, { crew = 3, fine = .0155, act = 2 } = {}) 
   const m4 = new T.Matrix4(), q0 = new T.Quaternion(), qa = new T.Quaternion(), eu = new T.Euler(), sc = V(1, 1, 1), at = V(0, 0, 0), NO = V(0, 0, 0);
 
   // ── The hill. It repeats: where one copy of the chart ends, the next starts at the same height
-  let Y = [], B = [], n = 0, LEN = 1, DROP = 0, TOP = 0, LOW_Y = 0, stood = -1, grow = () => {}, react = () => {}, ready = false;
+  let Y = [], n = 0, LEN = 1, DROP = 0, TOP = 0, LOW_Y = 0, ready = false;
   const curve = (A, f) => { const i = Math.floor(f), t = f - i, v = j => A[mod(j, n)] - Math.floor(j / n) * DROP, a = v(i - 1), b = v(i), c = v(i + 1), d = v(i + 2); return b + .5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))); }, high = x => curve(Y, x / STEP);
   const across = z => z < -4 ? -.34 * (-4 - z) ** 1.4 : z > 2.2 ? -.13 * (z - 2.2) ** 1.6 : 0;
   const lump = (x, z) => { const u = x / LEN * TAU, far = clamp((Math.abs(z) - 1) / 3); return (Math.sin(u * 9 + z * .8) * .07 + Math.sin(u * 23 - z * 1.7) * .035) * far + Math.sin(u * 61 + z * 5) * .008 + Math.sin(u * 97 - z * 9) * .005; };
-  // Behind the run the snow climbs to the foot of every candle, so they stand in it
-  const ground = (x, z) => { const a = high(x); return (z < -1.35 ? mix(a, clamp(curve(B, x / STEP - .5), a - .9, a + 3.4), ease((-1.35 - z) / 1.35)) : a) + across(z) + lump(x, z); };
+  const ground = (x, z) => high(x) + across(z) + lump(x, z);
   const hill = new T.Group(), parts = []; scene.add(hill);
   const speck = canvasTex(256, 256, (c, w) => { c.fillStyle = '#808080'; c.fillRect(0, 0, w, w); for (let i = 0; i < 5200; i++) { const v = 70 + Math.random() * 130; c.fillStyle = `rgba(${v},${v},${v},.5)`; c.fillRect(Math.random() * w, Math.random() * w, 1 + Math.random() * 2, 1 + Math.random() * 2); } }, false); speck.wrapS = speck.wrapT = T.RepeatWrapping;
   const snowM = new T.MeshLambertMaterial({ color: '#d6e5fb', emissive: '#2c4f86', emissiveIntensity: .42, bumpMap: speck, bumpScale: 1.8, vertexColors: true }), rampM = snowM.clone(), capM = new T.MeshStandardMaterial({ color: '#e9f3ff', roughness: .8 }); rampM.vertexColors = false;
@@ -49,38 +48,25 @@ export async function startChase(box, { crew = 3, fine = .0155, act = 2 } = {}) 
   const iceM = new T.MeshStandardMaterial({ roughness: .12, metalness: .08, envMapIntensity: 1.5 }), wickM = new T.MeshStandardMaterial({ roughness: .35, metalness: .3 });
   // The candles are lit from inside, and the light lands on the snow around them
   const lit = (mat, k) => { mat.onBeforeCompile = q => { q.fragmentShader = q.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * ${k.toFixed(2)};`); }; }; lit(iceM, .3); lit(wickM, .6);
-  const haloM = new T.MeshBasicMaterial({ map: canvasTex(128, 128, c => { const f = c.createRadialGradient(64, 64, 0, 64, 64, 64); f.addColorStop(0, 'rgba(255,255,255,.55)'); f.addColorStop(.4, 'rgba(255,255,255,.2)'); f.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = f; c.fillRect(0, 0, 128, 128); }), transparent: true, opacity: .6, blending: T.AdditiveBlending, depthWrite: false, fog: false }), haloG = new T.PlaneGeometry(1, 1);
-  const UPC = new T.Color('#00b56b'), DNC = new T.Color('#e5143c'), UPH = new T.Color('#08ff8a'), DNH = new T.Color('#ff3a4e');
+  const UPC = new T.Color('#00b56b'), DNC = new T.Color('#e5143c'), DNH = new T.Color('#ff3a4e');
   function course(d, drop) {
     hill.traverse(o => o.geometry?.dispose()); hill.clear(); parts.length = 0; n = drop.n; LEN = n * STEP;
-    const cut = k => d[k].slice(drop.a, drop.a + n), o = cut('o'), h = cut('h'), l = cut('l'), c = cut('c'), whole = c[0] - c[n - 1], line = c.map((v, i) => v + whole * i / n);
+    const cut = k => d[k].slice(drop.a, drop.a + n), c = cut('c'), whole = c[0] - c[n - 1], line = c.map((v, i) => v + whole * i / n);
     // The average is taken around the loop so the join is smooth, then stretched to a slope he can ride, like zooming a chart
     const soft = line.map((_, i) => { let s = 0, w = 0; for (let j = -4; j <= 4; j++) { const k = 5 - Math.abs(j); s += line[mod(i + j, n)] * k; w += k; } return s / w - whole * i / n; });
     let k = FALL * LEN / whole, big = 0; for (let i = 1; i < n; i++) big = Math.max(big, (soft[i - 1] - soft[i]) * k / STEP, (soft[i] - soft[i - 1]) * k / STEP * 1.8); if (big > .52) k *= .52 / big;
-    const y = v => (v - soft[0]) * k; Y = soft.map(y); DROP = whole * k; B = o.map((v, i) => y(Math.min(v, c[i])) + LIFT + .1); TOP = Math.max(...h.map(y)) + LIFT; LOW_Y = Math.min(...Y);
+    const y = v => (v - soft[0]) * k; Y = soft.map(y); DROP = whole * k; TOP = Math.max(...Y) + LIFT; LOW_Y = Math.min(...Y);
     const NX = Math.round(LEN / .3), zs = []; for (let z = -11; z <= 14.01; z += Math.abs(z) < 2.6 ? .26 : .7) zs.push(z); const NZ = zs.length, P = new Float32Array((NX + 1) * NZ * 3), U = new Float32Array((NX + 1) * NZ * 2), I = [];
     for (let i = 0; i <= NX; i++) for (let j = 0; j < NZ; j++) { const x = i / NX * LEN, z = zs[j], q = i * NZ + j; P.set([x, ground(x, z), z], q * 3); U.set([x * .55, z * .55], q * 2); if (i < NX && j < NZ - 1) I.push(q, q + 1, q + NZ, q + 1, q + NZ + 1, q + NZ); }
-    const tint = new Float32Array(P.length), white = new T.Color('#fff'), tc = new T.Color(); for (let i = 0; i < P.length; i += 3) { const u = P[i] / STEP - .5, k = Math.round(u), j = mod(k, n), e = Math.exp(-((u - k) ** 2) * 3 - ((P[i + 2] + 2.7) / 1.25) ** 2); tc.copy(white).lerp(c[j] >= o[j] ? UPC : DNC, e * .62); tint.set([tc.r, tc.g, tc.b], i); }
+    const tint = new Float32Array(P.length).fill(1);
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('color', new T.BufferAttribute(tint, 3)); g.setAttribute('uv', new T.BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
     { const N = g.attributes.normal; for (let j = 0; j < NZ; j++) { const b = NX * NZ + j, q = V(N.getX(j) + N.getX(b), N.getY(j) + N.getY(b), N.getZ(j) + N.getZ(b)).normalize(); N.setXYZ(j, q.x, q.y, q.z); N.setXYZ(b, q.x, q.y, q.z); } }
     // The face of the mountain below the run. Only the far view sees it
     const FX = 154, FZ = 16, fp = [], fu = [], ft = [], fi = []; for (let i = 0; i <= FX; i++) for (let j = 0; j <= FZ; j++) { const x = i / FX * LEN, u = x / LEN * TAU, k = j / FZ, rib = (Math.sin(u * 7 + k * 2.4) * 1.5 + Math.sin(u * 17 - k * 5) * .8 + Math.sin(u * 37 + k * 9) * .35) * Math.min(1, k * 3); fp.push(x, ground(x, 14) - k * 46 + rib * .5, 14 + k * 20 + rib); fu.push(x * .55, j * 1.5); ft.push(mix(.97, .3, k ** .7), mix(.99, .5, k ** .7), mix(1, .82, k ** .7)); if (i < FX && j < FZ) { const q = i * (FZ + 1) + j; fi.push(q, q + 1, q + FZ + 1, q + 1, q + FZ + 2, q + FZ + 1); } }
     const face = new T.BufferGeometry(); face.setAttribute('position', new T.Float32BufferAttribute(fp, 3)); face.setAttribute('uv', new T.Float32BufferAttribute(fu, 2)); face.setAttribute('color', new T.Float32BufferAttribute(ft, 3)); face.setIndex(fi); face.computeVertexNormals();
     paper.len.value = LEN; paper.cell.value.set(STEP * 4, Math.max(2, (TOP - LOW_Y) / 7)); paper.off.value.set(0, 0);
-    const bodyG = new RoundedBoxGeometry(1, 1, 1, 1, .05), capG = new T.SphereGeometry(1, 16, 5, 0, TAU, 0, Math.PI / 2), wickG = new T.CylinderGeometry(.035, .035, 1, 10);
-    // Every copy of the hill shares one set of candles. From far away they stand taller, so they read as a chart
-    const made = [[bodyG, iceM, n], [wickG, wickM, n], [capG, capM, n * 2], [haloG, haloM, n]].map(([g2, m, k]) => new T.InstancedMesh(g2, m, k)), [body, wick, cap, halo] = made; stood = -1;
-    for (let i = 0; i < n; i++) { const col = c[i] >= o[i] ? UPC : DNC; [body, wick, halo].forEach(q => q.setColorAt(i, col)); }
-    // One candle: f is how far away the view is, b stretches it upward for a moment
-    const put = (i, f, b) => { const up = 1 + f * (W > 768 ? 1.1 : .35), wide = mix(1.02, 1.3, f) * (1 - b * .1), x = i * STEP + STEP / 2, a = y(o[i]) + LIFT, e = y(c[i]) + LIFT, low = Math.min(a, e), tall = Math.max(.1, Math.max(mix(.12, .5, f), Math.abs(a - e) * up) + b * .8 * up), top = low + tall, z = -3.1 - (i * 7 % 3) * .12, hi = top + (y(h[i]) + LIFT - Math.max(a, e)) * up, lo = y(l[i]) + LIFT, t = 1 + f * 2;
-      m4.compose(at.set(x, low + tall / 2, z), q0, sc.set(wide, tall, .72)); body.setMatrixAt(i, m4); m4.compose(at.set(x, (hi + lo) / 2, z), q0, sc.set(t, Math.max(.05, hi - lo), t)); wick.setMatrixAt(i, m4);
-      m4.compose(at.set(x, low + tall / 2, z - .5), q0, sc.set(2.9, tall + 1.9, 1)); halo.setMatrixAt(i, m4); m4.compose(at.set(x, top - .015, z), q0, sc.set(.535 * wide, .13 + (i * 5 % 4) * .025, .39)); cap.setMatrixAt(i * 2, m4); m4.compose(at.set(x, hi - .02, z), q0, sc.setScalar(.075 * t)); cap.setMatrixAt(i * 2 + 1, m4); }, fresh = () => made.forEach(q => { q.instanceMatrix.needsUpdate = true; });
-    grow = f => { if (Math.abs(f - stood) < .004 && f !== 0 && f !== 1 || f === stood) return; stood = f; for (let i = 0; i < n; i++) put(i, f, 0); fresh(); }; grow(1);
-    // The chart feels him go by: each candle springs up and lights as he passes it
-    const awake = new Uint8Array(n); react = f => { let any = false; for (let i = 0; i < n; i++) { const t = mod(S.x - i * STEP - STEP / 2, LEN) / SPEED, on = t < 1.6; if (!on && !awake[i]) continue; awake[i] = on ? 1 : 0; any = true; put(i, f, on ? Math.sin(t * 13) * Math.exp(-t * 3) : 0); const up = c[i] >= o[i]; tc.copy(up ? UPC : DNC).lerp(up ? UPH : DNH, on ? Math.exp(-t * 3.4) * .85 * Math.min(1, t * 20) : 0); body.setColorAt(i, tc); wick.setColorAt(i, tc); } if (any) { fresh(); body.instanceColor.needsUpdate = wick.instanceColor.needsUpdate = true; } };
     for (let copy = -1; copy < 3; copy++) {
       const part = new T.Group(); part.position.set(copy * LEN, -copy * DROP, 0); hill.add(part); parts.push(part); const s = new T.Mesh(g, snowM); s.receiveShadow = true; s.frustumCulled = false; s.renderOrder = 2; part.add(s); part.face = new T.Mesh(face, snowM); part.face.frustumCulled = false; part.face.renderOrder = 2; part.add(part.face);
-      made.forEach((q, i) => { const o2 = new T.InstancedMesh(q.geometry, q.material, q.count); o2.instanceMatrix = q.instanceMatrix; o2.instanceColor = q.instanceColor; o2.frustumCulled = false; if (i < 3) { o2.renderOrder = 1; o2.castShadow = true; } o2.receiveShadow = i === 0; part.add(o2); });
     }
     restart(); ready = true;
   }
@@ -357,7 +343,7 @@ export async function startChase(box, { crew = 3, fine = .0155, act = 2 } = {}) 
     // On the steepest part the sled is high above him, so the camera gives them more room
     S.sep = mix(S.sep ?? 0, clamp(((pack[4].y ?? S.y) - S.y - 1.8) / 2.4), Math.min(1, dt * 2.5)); D0 = (wide ? 19 : 22) * (1 + S.sep * .32); const D1 = Math.max((TOP - LOW_Y + 3) / (wide ? .42 : .36), LEN * 1.04 / cam.aspect) / (2 * Math.tan(cam.fov * Math.PI / 360)), D = D0 * (D1 / D0) ** Z, f = (D - D0) / (D1 - D0), n1 = 1 - f; far = D / D0; F.set(mix(eye.x, C.x, f), mix(eye.y, C.y, f), 0);
     if (wide) { cam.position.set(F.x + (-1.5 + sw * 1.2) * n1 + px * 2.4 * far, F.y + mix(2.7, D1 * .11, f) + j, D + sw * 2.1 * n1); look.set(F.x + (-3.3 + sw * .3) * n1, F.y + .1, 0); } else { cam.position.set(F.x + (9 + sw * .6) * n1, F.y + mix(3.3, D1 * .11, f) + j, D + sw * 1.2 * n1); look.set(F.x - 2.9 * n1, F.y - .1, 0); }
-    paper.zoom.value = f; grow(f); react(f); scene.fog.near = 24 + (D - 16); scene.fog.far = 82 + (D - 16) * 2.2; spray.o.material.size = spray.size * far ** .6; flakes.o.material.size = flakes.size * far ** .85;
+    paper.zoom.value = f; scene.fog.near = 24 + (D - 16); scene.fog.far = 82 + (D - 16) * 2.2; spray.o.material.size = spray.size * far ** .6; flakes.o.material.size = flakes.size * far ** .85;
     const reach = LEN * .5 + (wide ? 7 : 9), lo = F.x - Math.min((wide ? 31 : 35) * far, mix(99, reach, f)), hi2 = F.x + Math.min(28 * far, mix(99, reach, f)); parts.forEach(o => { o.visible = o.position.x < hi2 && o.position.x + LEN > lo; o.face.visible = Z > 0 && cam.aspect < 1.6; });
     const odo = F.x + S.off, ps = mix(1, 2.5, f), ws = mix(1, 1.9, f); peaks.scale.setScalar(ps); woods.forEach(g => g.scale.setScalar(ws)); peaks.position.set(F.x - mod(odo * .1, PW) * ps, F.y - 2.6 * ps, -44); woods[0].position.set(F.x - mod(odo * .3, FW) * ws, F.y - 2.5 * ws, -27); woods[1].position.set(F.x - mod(odo * .52 + 40, FW) * ws, F.y - 3.6 * ws, -16); heaven.uniforms.t.value = clock; heaven.uniforms.asp.value = W / H; heaven.uniforms.sx.value = odo * .0022; heaven.uniforms.top.value = wide ? .515 : .425;
     peaks.children.forEach(o => { const x = (peaks.position.x - F.x) / ps + o.position.x, r = 66 * Math.max(1, far * .6 / ps); o.visible = x < r && x + PW > -r; }); woods.forEach(g => g.children.forEach(o => { const x = (g.position.x - F.x) / ws + o.position.x, r = 52 * Math.max(1, far * .7 / ws); o.visible = x < r && x + FW > -r; }));
