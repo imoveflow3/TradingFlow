@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<title>My Bots | TradingFlow</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml"/>
+<link rel="apple-touch-icon" href="icons/apple-180.png"/>
+<link rel="manifest" href="manifest.webmanifest"/>
+<meta property="og:image" content="https://tradingflow.pages.dev/icons/share.jpg"/>
+<meta property="og:image:width" content="1200"/>
+<meta property="og:image:height" content="630"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="theme-color" content="#04101f"/>
+<meta name="description" content="See every trading bot you have running: its balance, the trades it is in right now and what it did while you were away. Pretend money, real prices."/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet"/>
+<style>*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}</style>
+<link rel="stylesheet" href="lab.css"/>
+<link rel="stylesheet" href="mybots.css"/>
+<link rel="stylesheet" href="ui.css"/>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+</head>
+<body>
+<header class="tf-head" id="tf-head"><div id="tf-head-end"><a class="tf-btn small" id="mb-join" href="./?next=mybots" hidden>Sign up</a></div></header>
+<script src="ui.js"></script>
+<main class="mb">
+  <div class="mb-head"><div><h1 class="tf-h1">My Bots</h1><p id="mb-lede">Pretend money, real prices.</p></div><button class="tf-btn" data-new>Start a bot</button></div>
+  <aside class="mb-eg" id="mb-eg" hidden></aside>
+
+  <section class="mb-deck" aria-label="All bots together">
+    <div class="mb-main">
+      <div class="mb-sum"><div><span id="mb-l">All bots together</span><b id="mb-net">…</b><small id="mb-tot"></small></div>
+        <div class="mb-range" role="group" aria-label="How far back"><button data-span="1">Day</button><button data-span="7">Week</button><button data-span="30">Month</button><button data-span="0" aria-pressed="true">All</button></div></div>
+      <div class="mb-line"><canvas id="mb-line" role="img" aria-label="Profit and loss over time"></canvas><p id="mb-tip" hidden></p></div>
+    </div>
+    <div class="mb-side"><h2 id="mb-since-h">Since you were last here</h2><p id="mb-since"></p><dl id="mb-stats"></dl></div>
+  </section>
+
+  <section id="mb-open-s"><div class="mb-h"><h2 class="tf-h2">In a trade right now</h2><p id="mb-live" role="status"></p></div><div id="mb-open"></div></section>
+  <section><div class="mb-h"><h2 class="tf-h2">Running</h2><p id="mb-count"></p></div><div class="mb-grid" id="mb-runs"></div></section>
+  <section id="mb-hist-s"><div class="mb-h"><h2 class="tf-h2">Finished trades</h2><select class="mb-sel" id="mb-who" aria-label="Show trades from"></select></div><div id="mb-hist"></div></section>
+  <section id="mb-own-s"><div class="mb-h"><h2 class="tf-h2">Bots you made</h2><button class="lb-btn" data-make>Make a bot</button></div><div class="mb-own" id="mb-own"></div></section>
+  <section class="mb-foot"><div id="al-box" class="mb-al"></div><div class="mb-race"><h3>Race them in Bot Battles</h3><p>Share a bot and it joins the next weekly race on the Community page, on real prices with pretend money.</p><a class="lb-btn" href="community.html#battle">See this week’s race</a></div></section>
+</main>
+<dialog class="mb-dlg" id="mb-dlg" aria-labelledby="mb-dt"></dialog>
+<div class="mb-toast" id="mb-toast" role="status" hidden></div>
+<footer data-tf-foot></footer>
+<script src="setups.js"></script>
+<script type="module" src="mybots.js"></script>
+</body>
+</html>

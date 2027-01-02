@@ -5,6 +5,7 @@ import { start, soon } from './sync.js';
 import { botById, defaults, run, stats } from './bots.js';
 import { STYLES, describeExit, makeBot } from './rules.js';
 import { START, LIST, nm, TF, cost0, series, money, signed, year, GRADE, curveSvg } from './botkit.js';
+import { mountBattle } from './battle.js';
 import { esc } from './viz.js';
 
 const $ = id => document.getElementById(id), body = $('cm-body'), dlg = $('cm-dlg'), draw = window.setupSvg;
@@ -212,11 +213,22 @@ $('cm-q').oninput = () => { clearTimeout(typing); typing = setTimeout(search, 28
   hero.addEventListener('pointermove', e => add(e, 2), { passive: true }); hero.addEventListener('pointerdown', e => add(e, 24), { passive: true });
 })();
 
+// ─── BOT BATTLES ─────────────────────────────────────────────
+// TradingFlow's bots, the 24 most used shared ones, and your own unshared ones, which only you see
+async function racers() {
+  const r = await api('?sort=used'), all = r.error ? HOUSE : r.bots.filter(b => !b.hidden), have = new Set(all.map(b => b.id)); all.forEach(b => { if (!rows.has(b.id)) rows.set(b.id, b); });
+  const list = [...HOUSE.filter(h => !have.has(h.id)), ...all].map(b => ({ ...b, by: b.own ? 'You' : 'by ' + b.nick }));
+  return [...list, ...mine().filter(m => !m.from && !m.shared && m.spec?.rules?.length).slice(0, 5).map(m => ({ id: m.id, name: m.spec.name, spec: m.spec, by: 'Yours, only you see it', priv: 1 }))];
+}
+const battle = mountBattle($('battle'), { entries: racers, open: detail, enter: () => $('cm-share').click() });
+let racing = false; const begin = new IntersectionObserver(([e]) => { if (e.isIntersecting) { begin.disconnect(); racing = true; battle.load(); } }, { rootMargin: '300px' });
+addEventListener('tf-synced', () => { if (racing) battle.load(); });
+
 // ─── START ───────────────────────────────────────────────────
-function route() { const [k, v] = location.hash.slice(1).split('='); if (k === 'bot' && v) detail(v); else if (k === 'share') { show('mine'); if (user) shareForm(v); } }
+function route() { const [k, v] = location.hash.slice(1).split('='); if (k === 'bot' && v) detail(v); else if (k === 'share') { show('mine'); if (user) shareForm(v); } else if (k === 'battle') $('battle').scrollIntoView(); }
 let first = true;
 auth.onAuthStateChanged(async u => {
   user = u; $('cm-join').hidden = !!u; if (u) save('tf_user', 1); else localStorage.removeItem('tf_user');
-  const h = first; first = false; show(view); if (h && !(u && await pickUp())) route();
+  const h = first; first = false; if (h) begin.observe($('battle')); show(view); if (h && !(u && await pickUp())) route();
 });
 addEventListener('hashchange', route);

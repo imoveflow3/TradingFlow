@@ -6855,7 +6855,7 @@ function activePage(){
 }
 const PAGE_KEY = {'page-home':'home','page-chart':'chart','page-firms':'strategies','page-agent':'bots'};
 // Community sends people here to sign up, then gets them back
-let _backTo = { community: 'community.html', join: 'join.html', news: 'news.html', picks: 'picks.html', guide: 'guide.html', strategy: 'strategy.html', home: './' }[new URLSearchParams(location.search).get('next')] || '';
+let _backTo = { community: 'community.html', mybots: 'mybots.html', join: 'join.html', news: 'news.html', picks: 'picks.html', guide: 'guide.html', strategy: 'strategy.html', home: './' }[new URLSearchParams(location.search).get('next')] || '';
 function goPage(id){
   if(_backTo && _authUser){ location.href = _backTo; return; }
   if(id === 'page-news'){ location.href = 'news.html'; return; }

@@ -4,6 +4,14 @@ import { rollup } from './bots.js';
 
 export const START = 10000;
 export const LIST = ['EURUSD', 'GBPUSD', 'USDJPY', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD', 'EURGBP', 'EURJPY', 'GBPJPY', 'XAUUSD', 'BTCUSD', 'SPX500', 'NAS100'];
+// Every market on the chart, in the same groups as its picker in index.html
+export const MARKETS = {
+  'Currencies': 'EURUSD GBPUSD USDJPY USDCHF AUDUSD USDCAD NZDUSD EURGBP EURJPY GBPJPY EURAUD EURCAD EURCHF EURNZD GBPAUD GBPCAD GBPCHF GBPNZD AUDJPY AUDCAD AUDCHF AUDNZD CADJPY CADCHF CHFJPY NZDJPY NZDCAD NZDCHF USDMXN USDZAR USDSEK USDNOK USDSGD'.split(' '),
+  'Crypto': 'BTCUSD ETHUSD SOLUSD XRPUSD DOGEUSD ADAUSD BNBUSD LTCUSD LINKUSD AVAXUSD'.split(' '),
+  'Metals and oil': 'XAUUSD XAGUSD USOIL'.split(' '),
+  'Indexes': 'SPX500 NAS100 DJI30 US2000'.split(' '),
+  'Stocks': 'AAPL MSFT NVDA TSLA AMZN GOOGL META AMD NFLX PLTR COIN GME SPY QQQ'.split(' '),
+};
 const NAMES = { XAUUSD: 'Gold', XAGUSD: 'Silver', USOIL: 'Oil', BTCUSD: 'Bitcoin', ETHUSD: 'Ethereum', SOLUSD: 'Solana', XRPUSD: 'XRP', DOGEUSD: 'Dogecoin', ADAUSD: 'Cardano', BNBUSD: 'BNB', LTCUSD: 'Litecoin', LINKUSD: 'Chainlink', AVAXUSD: 'Avalanche', SPX500: 'S&P 500', NAS100: 'Nasdaq', DJI30: 'Dow Jones', US2000: 'Russell 2000 fund', AAPL: 'Apple', MSFT: 'Microsoft', NVDA: 'Nvidia', TSLA: 'Tesla', AMZN: 'Amazon', GOOGL: 'Google', META: 'Meta', NFLX: 'Netflix', PLTR: 'Palantir', COIN: 'Coinbase', GME: 'GameStop', SPY: 'S&P 500 fund', QQQ: 'Nasdaq 100 fund' };
 const SYM = { XAUUSD: 'HL:GOLD', XAGUSD: 'HL:SILVER', USOIL: 'HL:CL', NAS100: 'HL:XYZ100', SPX500: 'HL:SP500', DJI30: '^DJI', US2000: 'IWM' };
 export const isCoin = k => /^(BTC|ETH|SOL|XRP|DOGE|ADA|BNB|LTC|LINK|AVAX)USD$/.test(k), isFx = k => /^[A-Z]{6}$/.test(k) && !isCoin(k) && !/^XA/.test(k);

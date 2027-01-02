@@ -8,6 +8,7 @@ import { mount as mountCreate, edit as editBot } from './create.js';
 import { START, LIST, nm, TF, cost0, dec, isFx, slow, bars, series, pool, money, signed, year, GRADE, curveSvg } from './botkit.js';
 import { esc, fmt, pct, dirClass, lean } from './viz.js';
 import { step, soon } from './sync.js';
+import { MAX, runBot, newRun, settle, keep } from './practice.js';
 import { TradeBoxes } from './boxes.js';
 
 const $ = id => document.getElementById(id), lab = $('lab'), body = $('lab-body'), stage = $('lab-stage');
@@ -28,8 +29,6 @@ let cfgs = load('tf_lab_cfg', {});
 let mine = load('tf_my_bots', []), made = mine.map(makeBot);
 const ALL = () => [...made, ...BOTS];
 const botOf = id => botById(id) || made.find(b => b.id === id) || BOTS[0];
-// A practice bot keeps its own copy, so editing or deleting the original never changes it
-const runBot = x => x.mine ? makeBot(x.mine) : botOf(x.bot);
 function saveMine(rec) {
   rec = { ...rec, at: Date.now() / 1000 | 0 }; soon();
   const i = mine.findIndex(m => m.id === rec.id); if (i < 0) mine.unshift(rec); else mine[i] = rec; mine = mine.slice(0, 20); made = mine.map(makeBot);
@@ -70,6 +69,7 @@ function handoff() {
   const g = load('tf_lab_go', null); if (!g || !$('page-chart').classList.contains('active')) return false;
   localStorage.removeItem('tf_lab_go'); mine = load('tf_my_bots', []); made = mine.map(makeBot);
   if (g.bot) botId = g.bot; if (g.tab === 'make') editBot(g.edit ? mine.find(m => m.id === g.edit) : g.draft || null);
+  if (g.show) { watching = g.show; hideBoxes = false; }
   tab = ''; save('tf_lab_open', g.tab); if (g.k) go(g.k, g.tf); else open(g.tab); return true;
 }
 // Another device changed something: use the new copy
@@ -175,19 +175,16 @@ async function countUse(b) {
   try { await fetch('/api/community', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await user.getIdToken() }, body: JSON.stringify({ do: 'use', id }) }); } catch { /* the count can wait */ }
 }
 function startPractice(id) {
-  if (practice.length >= 12) { showToast('You can run 12 practice bots. Stop one first.', 'r'); return; }
+  if (practice.length >= MAX) { showToast('You can run 12 practice bots. Stop one first.', 'r'); return; }
   const c = cfg(id);
   if (!fits(botOf(id))) { showToast(`${botOf(id).name} needs a shorter timeframe.`, 'r'); return; }
-  practice.unshift({ id: Date.now().toString(36), bot: id, mine: botOf(id).mine && { id, spec: botOf(id).mine.spec }, cfg: c, k: currentPair, tf: currentTF, cost: costOf(currentPair), risk: setup().risk, at: Date.now() / 1000 | 0, from: Date.now() / 1000 - TF[currentTF][1] | 0, done: [] });
+  practice.unshift(newRun(botOf(id), currentPair, currentTF, { cfg: c, cost: costOf(currentPair), risk: setup().risk }));
   step('practice'); countUse(botOf(id)); save('tf_practice_bots', practice); watching = practice[0].id; hideBoxes = false; showToast(`${botOf(id).name} is now practicing on ${nm(currentPair)}`, 'g'); open('bots'); top(); showBoxes(true);
 }
 async function catchUp(x) {
-  // Replays every candle since the last look, so nothing is missed while the page was closed
-  // Daily bots and the 200-candle trend need a long run-up to match the backtest
-  let d = await series(x.k, x.tf, slow(x.tf) || x.cfg.trend); if (d.t[60] > x.from) d = await series(x.k, x.tf, true);
-  const r = run(d, runBot(x), x.cfg, { cost: x.cost, from: x.from }), cur = practice.find(y => y.id === x.id); if (!cur) return null;
-  if (r.trades.length) { cur.done.push(...r.trades.filter(t => !cur.done.some(o => o.t === t.t)).map(({ t, xt, dir, entry, exit, r, why }) => ({ t, xt, dir, entry, exit, r, why }))); cur.from = r.trades.at(-1).next; save('tf_practice_bots', practice); }
-  return { open: r.open, price: d.c.at(-1), d };
+  const got = await settle(x), cur = practice.find(y => y.id === x.id); if (!cur) return null;
+  if (keep(cur, got)) save('tf_practice_bots', practice);
+  return got;
 }
 // ─── PRACTICE BOTS, DRAWN ON THE LIVE CHART ──────────────────
 // Green is where the bot takes profit, red is where it gives up. Faded boxes came before you started it.
@@ -226,7 +223,7 @@ addEventListener('tf-candles', () => showBoxes()); addEventListener('tf-price', 
 
 async function bots() {
   const id = ++job, k = currentPair, tf = currentTF;
-  body.innerHTML = `${practice.length ? `<section><h3>Your practice bots</h3><p class="lb-sub">Pretend money, real prices. They catch up on every trade they missed each time you open this, on any device you sign in on. <button class="lb-link" onclick="openNotifyPanel()">Get alerts</button></p><div class="lb-grid">${practice.map(x => `<article class="lb-run" id="run-${x.id}" style="--m1:${(window.money(x.k) || ['#4fc3ff'])[0]}">${runCard(x)}</article>`).join('')}</div></section>` : ''}
+  body.innerHTML = `${practice.length ? `<section><h3>Your practice bots</h3><p class="lb-sub">Pretend money, real prices. They catch up on every trade they missed each time you open this, on any device you sign in on. <button class="lb-link" onclick="openNotifyPanel()">Get alerts</button> <a href="mybots.html">See them all in My Bots</a></p><div class="lb-grid">${practice.map(x => `<article class="lb-run" id="run-${x.id}" style="--m1:${(window.money(x.k) || ['#4fc3ff'])[0]}">${runCard(x)}</article>`).join('')}</div></section>` : ''}
     <section><h3>Your own bots</h3>${made.length ? '<div class="lb-grid">' + made.map(b => `<article class="lb-bot"><span class="lb-draw">${b.mine.pics?.[0] ? `<img src="${esc(b.mine.pics[0])}" alt="">` : setupSvg(b.draw)}</span><div><h4>${esc(b.name)}</h4><p>${esc(b.rule())}</p><div class="lb-acts">${fits(b) ? `<button class="lb-btn go" data-test="${b.id}">Backtest</button><button class="lb-btn" data-start="${b.id}">Practice</button>` : '<small>Needs a shorter timeframe.</small>'}<button class="lb-btn" data-edit="${b.id}">Edit</button>${b.mine.from ? '' : `<a class="lb-btn" href="community.html#share=${b.id}">Share</a>`}<button class="lb-btn" data-drop="${b.id}">Delete</button></div></div></article>`).join('') + '</div>' : '<p class="lb-sub">Describe how you trade or show it a picture, and it becomes a bot you can test.</p>'}<div class="lb-acts"><button class="lb-btn${made.length ? '' : ' go'}" data-edit="">Make your own bot</button><a class="lb-btn" href="community.html">Find bots people shared</a></div></section>
     <section><h3>Pick a bot</h3><p class="lb-sub">Each follows one fixed rule. Test it on past prices before you let it practice on ${esc(nm(k))}.</p>
     <div class="lb-grid">${BOTS.map(b => `<article class="lb-bot"><span class="lb-draw">${setupSvg(b.draw)}</span><div><h4>${b.name}${UPGRADES[b.id] ? '<span class="lb-up">Upgraded</span>' : ''}</h4><p>${b.rule(cfg(b.id).p)}</p><div class="lb-acts">${fits(b) ? `<button class="lb-btn go" data-test="${b.id}">Backtest</button><button class="lb-btn" data-start="${b.id}">Practice</button>` : `<small>Needs the 1, 5 or 15 minute chart.</small>`}</div></div></article>`).join('')}</div></section>`;
