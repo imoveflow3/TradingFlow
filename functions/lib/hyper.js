@@ -64,8 +64,9 @@ export async function hyperCandles(sym, interval, deep, older, now = Date.now() 
     // Futures sit a little above or below this price, so the old candles are moved by that gap, the usual way to join two contracts
     const at = new Map(o.t.map((t, i) => [t, o.c[i]])), key = t => daily ? Math.floor((t + nyOffset(t)) / DAY) * DAY : t, gaps = [];
     old.t.forEach((t, i) => { const c = at.get(key(t)); if (c) gaps.push(c / old.c[i]); });
-    const g = gaps.sort((a, b) => a - b)[gaps.length >> 1], n = old.t.findIndex(t => key(t) >= o.t[0]), cut = n < 0 ? old.t.length : n;
-    if (g) { o.t = [...old.t.slice(0, cut).map(key), ...o.t]; for (const f of ['o', 'h', 'l', 'c']) o[f] = [...old[f].slice(0, cut).map(v => +(v * g).toPrecision(8)), ...o[f]]; }
+    const g = gaps.sort((a, b) => a - b)[gaps.length >> 1], keep = []; // a candle with no height is a holiday, not a day of trading
+    for (let i = 0; i < old.t.length && key(old.t[i]) < o.t[0]; i++) if (!daily || old.h[i] > old.l[i]) keep.push(i);
+    if (g) { o.t = [...keep.map(i => key(old.t[i])), ...o.t]; for (const f of ['o', 'h', 'l', 'c']) o[f] = [...keep.map(i => +(old[f][i] * g).toPrecision(8)), ...o[f]]; }
   }
   o.price = o.c.at(-1);
   return o;
