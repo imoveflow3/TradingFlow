@@ -5,8 +5,10 @@ export { dress } from './cast.js';
 
 const STEP = 1.75, BARS = 44, FALL = .34, LIFT = .7, MID = .86, TAU = Math.PI * 2, SPEED = 15, RAMP = 3.2, DOGS = [[3.95, .3], [3.9, -.3], [2.5, .32], [2.55, -.32]], BIG = 1.22;
 const V = (x, y, z) => new T.Vector3(x, y, z), mix = (a, b, k) => a + (b - a) * k, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = v => { v = clamp(v); return v * v * (3 - 2 * v); }, mod = (a, n) => ((a % n) + n) % n;
-// The show, in order. He rides green candles and breaks red ones. rail: slides along a row of candles. pump: rides a row up as it grows out of the snow. jump: off a ramp. break: two red candles, then a ramp
-const SHOW = [['rail', 'out', 'slide'], ['jump', 'cork'], ['pump', 'double'], ['break', 'super'], ['rail', 'spin', 'press'], ['jump', 'spin2'], ['pump', 'cork'], ['jump', 'method'], ['rail', 'flip', 'back'], ['break', 'front']];
+// The show, in order. Every move is something he does to a candle.
+// rail: slides along a row of green candles. pump: rides a row up as it grows out of the snow. break: smashes two red ones. pogo: bounces across three that stand on their wicks like springs.
+// wall: rides up the faces of a bank of candles. grind: slides a whole candlestick lying on its side, wick, body, wick, and it turns from red to green. vault: a tall one bows to him, he grabs its wick and it throws him. slice: cuts two in half in the air
+const SHOW = [['rail', 'out', 'slide'], ['vault', 'double'], ['pogo', 'cork'], ['wall', 'spin'], ['grind', 'flip'], ['slice', 'spin2'], ['pump', 'double'], ['break', 'super'], ['pogo', 'front'], ['vault', 'method'], ['rail', 'spin', 'press'], ['wall', 'cork'], ['slice', 'spin'], ['grind', 'out', 'back'], ['pump', 'cork']];
 const AIR = { spin: 1.05, spin2: 1.3, flip: 1.15, front: 1.15, cork: 1.25, double: 1.4, method: 1.15, super: 1.25, out: .85 };
 
 /** The cleanest fall among some markets' hourly candles: { k, a, n, from, to, pct } or null. */
@@ -15,16 +17,6 @@ export function steepest(rows, small = false) { // small: a shorter run, so the 
     for (let a = 0; a + n <= d.c.length; a += 2) { const w = d.c.slice(a, a + n), v = (w[0] - w.at(-1)) / (Math.max(...w) - Math.min(...w) || 1); if (!best || v > best.v) best = { k, a, n, v, from: d.t[a], to: d.t[a + n - 1], pct: (w.at(-1) / w[0] - 1) * 100 }; } }
     if (best?.v > .25) return best; }
   return null;
-}
-
-/** The hill as a trade: a short from the top, with take-profit levels it really reached and a stop above every high on the way. Marked afterward, on real prices.
-    { cut: {o,h,l,c}, n, entry: { i, v }, stop, tps: [{ i, v }] } where i is the candle that first touched the level */
-export function trade(d, drop) {
-  const n = drop.n, cut = Object.fromEntries(['o', 'h', 'l', 'c'].map(k => [k, d[k].slice(drop.a, drop.a + n)])), { h, l, c } = cut; let e = 1; for (let i = 1; i < n * .4; i++) if (c[i] > c[e]) e = i;
-  const low = Math.min(...l.slice(e + 1)), room = c[e] - low, tps = [], touch = k => { const v = c[e] - room * k; return { k, v, i: l.findIndex((q, j) => j > e && q <= v) }; }, last = touch(.94);
-  // Up to three levels, far enough apart in time and price to read one by one
-  for (let k = .28; k < .8 && tps.length < 2; k += .03) { const q = touch(k), was = tps.at(-1) || { i: e, k: 0 }; if (q.i - was.i >= 7 && last.i - q.i >= 7 && k - was.k >= .2) tps.push(q); } if (last.i - e >= 5) tps.push(last);
-  if (!tps.length) return null; return { cut, n, entry: { i: e, v: c[e] }, tps, stop: Math.max(...h.slice(e + 1, tps.at(-1).i + 1), c[e]) + room * .07 };
 }
 
 /** Built in small steps with a breath between them, so the page never freezes while it gets ready. */
@@ -38,7 +30,7 @@ export async function startChase(box, { crew = 3, fine = .0155, act = 2 } = {}) 
   const m4 = new T.Matrix4(), q0 = new T.Quaternion(), qa = new T.Quaternion(), eu = new T.Euler(), sc = V(1, 1, 1), at = V(0, 0, 0), NO = V(0, 0, 0);
 
   // ── The hill. It repeats: where one copy of the chart ends, the next starts at the same height
-  let Y = [], B = [], n = 0, LEN = 1, DROP = 0, TOP = 0, LOW_Y = 0, stood = -1, grow = () => {}, ready = false;
+  let Y = [], B = [], n = 0, LEN = 1, DROP = 0, TOP = 0, LOW_Y = 0, stood = -1, grow = () => {}, react = () => {}, ready = false;
   const curve = (A, f) => { const i = Math.floor(f), t = f - i, v = j => A[mod(j, n)] - Math.floor(j / n) * DROP, a = v(i - 1), b = v(i), c = v(i + 1), d = v(i + 2); return b + .5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))); }, high = x => curve(Y, x / STEP);
   const across = z => z < -4 ? -.34 * (-4 - z) ** 1.4 : z > 2.2 ? -.13 * (z - 2.2) ** 1.6 : 0;
   const lump = (x, z) => { const u = x / LEN * TAU, far = clamp((Math.abs(z) - 1) / 3); return (Math.sin(u * 9 + z * .8) * .07 + Math.sin(u * 23 - z * 1.7) * .035) * far + Math.sin(u * 61 + z * 5) * .008 + Math.sin(u * 97 - z * 9) * .005; };
@@ -58,7 +50,7 @@ export async function startChase(box, { crew = 3, fine = .0155, act = 2 } = {}) 
   // The candles are lit from inside, and the light lands on the snow around them
   const lit = (mat, k) => { mat.onBeforeCompile = q => { q.fragmentShader = q.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * ${k.toFixed(2)};`); }; }; lit(iceM, .3); lit(wickM, .6);
   const haloM = new T.MeshBasicMaterial({ map: canvasTex(128, 128, c => { const f = c.createRadialGradient(64, 64, 0, 64, 64, 64); f.addColorStop(0, 'rgba(255,255,255,.55)'); f.addColorStop(.4, 'rgba(255,255,255,.2)'); f.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = f; c.fillRect(0, 0, 128, 128); }), transparent: true, opacity: .6, blending: T.AdditiveBlending, depthWrite: false, fog: false }), haloG = new T.PlaneGeometry(1, 1);
-  const UPC = new T.Color('#00b56b'), DNC = new T.Color('#e5143c');
+  const UPC = new T.Color('#00b56b'), DNC = new T.Color('#e5143c'), UPH = new T.Color('#08ff8a'), DNH = new T.Color('#ff3a4e');
   function course(d, drop) {
     hill.traverse(o => o.geometry?.dispose()); hill.clear(); parts.length = 0; n = drop.n; LEN = n * STEP;
     const cut = k => d[k].slice(drop.a, drop.a + n), o = cut('o'), h = cut('h'), l = cut('l'), c = cut('c'), whole = c[0] - c[n - 1], line = c.map((v, i) => v + whole * i / n);
@@ -79,16 +71,18 @@ export async function startChase(box, { crew = 3, fine = .0155, act = 2 } = {}) 
     // Every copy of the hill shares one set of candles. From far away they stand taller, so they read as a chart
     const made = [[bodyG, iceM, n], [wickG, wickM, n], [capG, capM, n * 2], [haloG, haloM, n]].map(([g2, m, k]) => new T.InstancedMesh(g2, m, k)), [body, wick, cap, halo] = made; stood = -1;
     for (let i = 0; i < n; i++) { const col = c[i] >= o[i] ? UPC : DNC; [body, wick, halo].forEach(q => q.setColorAt(i, col)); }
-    grow = f => { if (Math.abs(f - stood) < .004 && f !== 0 && f !== 1 || f === stood) return; stood = f; const up = 1 + f * (W > 768 ? 1.1 : .35), wide = mix(1.02, 1.3, f);
-      for (let i = 0; i < n; i++) { const x = i * STEP + STEP / 2, a = y(o[i]) + LIFT, b = y(c[i]) + LIFT, low = Math.min(a, b), tall = Math.max(mix(.12, .5, f), Math.abs(a - b) * up), top = low + tall, z = -3.1 - (i * 7 % 3) * .12, hi = top + (y(h[i]) + LIFT - Math.max(a, b)) * up, lo = y(l[i]) + LIFT, t = 1 + f * 2;
-        m4.compose(at.set(x, low + tall / 2, z), q0, sc.set(wide, tall, .72)); body.setMatrixAt(i, m4); m4.compose(at.set(x, (hi + lo) / 2, z), q0, sc.set(t, Math.max(.05, hi - lo), t)); wick.setMatrixAt(i, m4);
-        m4.compose(at.set(x, low + tall / 2, z - .5), q0, sc.set(2.9, tall + 1.9, 1)); halo.setMatrixAt(i, m4); m4.compose(at.set(x, top - .015, z), q0, sc.set(.535 * wide, .13 + (i * 5 % 4) * .025, .39)); cap.setMatrixAt(i * 2, m4); m4.compose(at.set(x, hi - .02, z), q0, sc.setScalar(.075 * t)); cap.setMatrixAt(i * 2 + 1, m4); }
-      made.forEach(q => { q.instanceMatrix.needsUpdate = true; }); }; grow(1);
+    // One candle: f is how far away the view is, b stretches it upward for a moment
+    const put = (i, f, b) => { const up = 1 + f * (W > 768 ? 1.1 : .35), wide = mix(1.02, 1.3, f) * (1 - b * .1), x = i * STEP + STEP / 2, a = y(o[i]) + LIFT, e = y(c[i]) + LIFT, low = Math.min(a, e), tall = Math.max(.1, Math.max(mix(.12, .5, f), Math.abs(a - e) * up) + b * .8 * up), top = low + tall, z = -3.1 - (i * 7 % 3) * .12, hi = top + (y(h[i]) + LIFT - Math.max(a, e)) * up, lo = y(l[i]) + LIFT, t = 1 + f * 2;
+      m4.compose(at.set(x, low + tall / 2, z), q0, sc.set(wide, tall, .72)); body.setMatrixAt(i, m4); m4.compose(at.set(x, (hi + lo) / 2, z), q0, sc.set(t, Math.max(.05, hi - lo), t)); wick.setMatrixAt(i, m4);
+      m4.compose(at.set(x, low + tall / 2, z - .5), q0, sc.set(2.9, tall + 1.9, 1)); halo.setMatrixAt(i, m4); m4.compose(at.set(x, top - .015, z), q0, sc.set(.535 * wide, .13 + (i * 5 % 4) * .025, .39)); cap.setMatrixAt(i * 2, m4); m4.compose(at.set(x, hi - .02, z), q0, sc.setScalar(.075 * t)); cap.setMatrixAt(i * 2 + 1, m4); }, fresh = () => made.forEach(q => { q.instanceMatrix.needsUpdate = true; });
+    grow = f => { if (Math.abs(f - stood) < .004 && f !== 0 && f !== 1 || f === stood) return; stood = f; for (let i = 0; i < n; i++) put(i, f, 0); fresh(); }; grow(1);
+    // The chart feels him go by: each candle springs up and lights as he passes it
+    const awake = new Uint8Array(n); react = f => { let any = false; for (let i = 0; i < n; i++) { const t = mod(S.x - i * STEP - STEP / 2, LEN) / SPEED, on = t < 1.6; if (!on && !awake[i]) continue; awake[i] = on ? 1 : 0; any = true; put(i, f, on ? Math.sin(t * 13) * Math.exp(-t * 3) : 0); const up = c[i] >= o[i]; tc.copy(up ? UPC : DNC).lerp(up ? UPH : DNH, on ? Math.exp(-t * 3.4) * .85 * Math.min(1, t * 20) : 0); body.setColorAt(i, tc); wick.setColorAt(i, tc); } if (any) { fresh(); body.instanceColor.needsUpdate = wick.instanceColor.needsUpdate = true; } };
     for (let copy = -1; copy < 3; copy++) {
       const part = new T.Group(); part.position.set(copy * LEN, -copy * DROP, 0); hill.add(part); parts.push(part); const s = new T.Mesh(g, snowM); s.receiveShadow = true; s.frustumCulled = false; s.renderOrder = 2; part.add(s); part.face = new T.Mesh(face, snowM); part.face.frustumCulled = false; part.face.renderOrder = 2; part.add(part.face);
       made.forEach((q, i) => { const o2 = new T.InstancedMesh(q.geometry, q.material, q.count); o2.instanceMatrix = q.instanceMatrix; o2.instanceColor = q.instanceColor; o2.frustumCulled = false; if (i < 3) { o2.renderOrder = 1; o2.castShadow = true; } o2.receiveShadow = i === 0; part.add(o2); });
     }
-    deal = trade(d, drop); clear(); mark(); restart(); ready = true;
+    restart(); ready = true;
   }
 
   // ── The cast
@@ -180,14 +174,33 @@ export async function startChase(box, { crew = 3, fine = .0155, act = 2 } = {}) 
       const r = { name: 'ride', how, x0, x1: x0 + L, top, s0 }, count = Math.round(L / 1.12), d = L / count; plans.push(r); for (let i = 0; i < count; i++) lay(x0 + (i + .5) * d, r, d, !rail);
       return fly(name, r.x1, high(r.x1) + top(1), AIR[name], rail ? .75 + AIR[name] * .4 : 2.2, s0);
     }
+    if (kind === 'pogo') { // three candles on springy wicks, each higher than the last
+      let x0 = from + 9 + gap, y0 = high(x0); [1.4, 1.95, 2.5].forEach((up, i) => { const time = i ? .5 : .3, x1 = x0 + SPEED * time * .92, mid = x1 + .7, gy = high(mid), ty = gy + up, p = fly(i ? 'boing' : 'hop', x0, y0, time, i ? 1.2 : .8, 0, ty), q = prop('pogo', mid, gy, { w: 1, h: 1.15, d: .84, wr: 1.9, top: up, t: up, tv: 0 });
+        if (i === 1) p.s1 = -TAU; if (i === 2) p.f1 = 1; plans.push({ name: 'ride', how: 'pogo', q, x0: x1, x1: x1 + 1.4, s0: 0, top: s => ty - .42 * Math.sin(Math.PI * s) - high(x1 + 1.4 * s) }); x0 = x1 + 1.4; y0 = ty; }); return fly(name, x0, y0, AIR[name], 1.5);
+    }
+    if (kind === 'wall') { // a bank of candles leaning back. He rides up across their faces
+      const N = 11, d = 1.24, x0 = from + 8 + gap, L = N * d - .6, top = s => 1.5 * Math.sin(Math.PI * .58 * s); for (let i = 0; i < N; i++) prop('wall', x0 + (i + .3) * d, high(x0 + (i + .3) * d) - .35, { z: -.34, w: 1.1, h: 2.15 + i * .07 + (i * 37 % 10) * .07, d: .34, up: .35 + (i * 53 % 10) * .07, wr: 1.5, c: i % 3 === 1 ? 0 : 1, g: 0 });
+      plans.push({ name: 'ride', how: 'wall', x0, x1: x0 + L, s0: 0, top }); return fly(name, x0 + L, high(x0 + L) + top(1), AIR[name], 1.5);
+    }
+    if (kind === 'grind') { // one huge candlestick on its side
+      const x0 = from + 9 + gap, time = .3, X = x0 + SPEED * time * .92, L = 13.4, W0 = 4.2, s0 = how === 'back' ? -Math.PI / 2 : Math.PI / 2, drop2 = high(X + L) - high(X), line = s => high(X) + drop2 * s; let lift = .3; for (let s = 0; s <= 1; s += .05) lift = Math.max(lift, high(X + L * s) - line(s) + (s * L > W0 - .3 && s * L < L - W0 + .3 ? .36 : .14));
+      const r = s => { const u = s * L; return .1 + .34 * (ease((u - W0 + .75) / .7) - ease((u - L + W0) / .6)); }, q = prop('grind', X + L / 2, line(.5) + lift, { w: .86, h: (L - W0 * 2) / Math.cos(Math.atan(drop2 / L)), d: .86, up: W0, dn: W0, wr: 2.4, rz: Math.atan(drop2 / L) - Math.PI / 2, c: 0 });
+      fly('hop', x0, high(x0), time, .8, 0, line(0) + lift + r(0)).s1 = s0; plans.push({ name: 'ride', how: 'grind', q, x0: X, x1: X + L, s0, top: s => line(s) + lift + r(s) - high(X + L * s) }); return fly(name, X + L, line(1) + lift + r(1), AIR[name], 1.5 + AIR[name] * .35, s0);
+    }
+    if (kind === 'vault') { // his hands hold the tip of the wick, so the candle swings over as he goes
+      const x0 = from + 9 + gap, time = .32, X = x0 + SPEED * time * .92, R = POLE; let a0 = -1.1, xp = 0, gy = 0; for (; a0 < -.5; a0 += .04) { xp = X + .4 - R * Math.sin(a0); gy = high(xp); if (gy + R * Math.cos(a0) - HANG > high(X) + .45) break; }
+      const a1 = .32, L = R * (Math.sin(a1) - Math.sin(a0)), ty = s => gy + R * Math.cos(Math.asin(clamp(Math.sin(a0) + s * L / R, -1, 1))) - HANG, q = prop('vault', xp, gy, { w: .74, h: 1.9, d: .6, wr: 1.9, a: 0, a0, av: 0, free: false });
+      fly('hop', x0, high(x0), time, .5, 0, ty(0)).q = q; plans.push({ name: 'ride', how: 'vault', q, x0: X, x1: X + L, s0: 0, top: s => ty(s) - high(X + L * s) }); return fly(name, X + L, ty(1), AIR[name] + .1, 1);
+    }
     const x0 = from + RAMP + (kind === 'break' ? 18 : 11) + gap, p = fly(name, x0, high(x0) + lip(1), AIR[name], 1.05 + AIR[name] * .68); if (kind === 'break') { stand(from + 6); stand(from + 12); }
     const r = ramps[rampI++ % ramps.length]; r.position.set(x0, high(x0) - .02, 0); r.rotation.z = Math.atan(slope(x0 - RAMP / 2)); p.ramp = r;
+    if (kind === 'slice') { p.side = true; [.33, .66].forEach(s => { const x = mix(x0, p.x1, s), gy = high(x) - .2; prop('slice', x, gy, { w: 1.02, d: .84, h: mix(p.y0, p.y1, s) + 4 * p.h * s * (1 - s) + 1.45 - gy, up: .75, wr: 1.3, c: 0 }); }); }
     if (name === 'super') for (let i = 0; i < 6; i++) { const s = .36 + i * .055; drop(1, mix(x0, p.x1, s) + 1, mix(p.y0, p.y1, s) + 4 * p.h * s * (1 - s) + .7 + (i % 2) * .16, .1); }
     return p;
   }
 
   // ── Candles he rides. Their tops line up under his board, each lights up as he crosses it and throws out its money
-  const RN = 64, stepO = new T.InstancedMesh(new RoundedBoxGeometry(1, 1, 1, 2, .05), iceM, RN), rides = Array.from({ length: RN }, () => ({ on: false, x: 0, y: 0, h: 1, a: 0, d: 1, g: 1, lit: 0, paid: false, grow: false })), rc = new T.Color(), RIDE = new T.Color('#008f4f'), HOT = new T.Color('#00f07c'); let rideI = 0; stepO.castShadow = stepO.receiveShadow = true; stepO.frustumCulled = false; for (let i = 0; i < RN; i++) stepO.setColorAt(i, UPC); scene.add(stepO);
+  const RN = 64, stepO = new T.InstancedMesh(new RoundedBoxGeometry(1, 1, 1, 2, .05), iceM, RN), rides = Array.from({ length: RN }, () => ({ on: false, x: 0, y: 0, h: 1, a: 0, d: 1, g: 1, lit: 0, paid: false, grow: false })), rc = new T.Color(), RIDE = new T.Color('#008f4f'), HOT = new T.Color('#00d670'); let rideI = 0; stepO.castShadow = stepO.receiveShadow = true; stepO.frustumCulled = false; for (let i = 0; i < RN; i++) stepO.setColorAt(i, UPC); scene.add(stepO);
   const over2 = (r, x) => high(x) + r.top(clamp((x - r.x0) / (r.x1 - r.x0)));
   function lay(x, r, d, grow) { const q = rides[rideI = (rideI + 1) % RN], y = over2(r, x); q.on = true; q.x = x; q.y = high(x) - .5; q.h = y - q.y; q.a = (over2(r, x + d / 2) - over2(r, x - d / 2)) / d; q.d = d; q.grow = grow; q.g = grow ? 0 : 1; q.lit = 0; q.paid = false; }
   function carry(dt) {
@@ -199,6 +212,38 @@ export async function startChase(box, { crew = 3, fine = .0155, act = 2 } = {}) 
   }
   // Money he has earned: thrown up around him, then pulled into the pack
   function pay(n, x, y, z, wide = 1, odd = 0) { for (let k = 0; k < n; k++) { const kind = (k + odd) % 2; drop(kind, x + .3, y + k * .06, z); const m = money[kind * MN + nextOf[kind]]; m.got = .001; m.long = .62 + k * .04; if (n > 1) m.v.set(S.v + (Math.random() - .3) * 7, 3.8 + Math.random() * 3, (Math.random() - .6) * 7 * wide); else m.v.set(S.v - 3.2, 5 + Math.random() * 1.6, -1.4 - Math.random()); } }
+
+  // ── Candles he plays with. Each has a body and a wick, and moves in its own way
+  const matM = new T.MeshStandardMaterial({ roughness: .5, metalness: 0, envMapIntensity: .35 }); lit(matM, .34);
+  const PN = 48, propB = new T.InstancedMesh(new RoundedBoxGeometry(1, 1, 1, 3, .05), matM, PN), propW = new T.InstancedMesh(new T.CylinderGeometry(.04, .04, 1, 12), wickM, PN), props = Array.from({ length: PN }, () => ({ on: false, x: 0, y: 0 })), POLE = 5.1, HANG = 1.4, LEAN = .61, GOLD = new T.Color('#ffc53d'); let propI = 0; for (let i = 0; i < PN; i++) { propB.setColorAt(i, UPC); propW.setColorAt(i, UPC); } [propB, propW].forEach(o => { o.castShadow = true; o.frustumCulled = false; scene.add(o); }); propB.receiveShadow = true;
+  function prop(kind, x, y, more) { const q = props[propI = (propI + 1) % PN]; for (const k in q) delete q[k]; return Object.assign(q, { on: true, kind, x, y, z: 0, w: 1, h: 1, d: .8, up: 0, dn: 0, wr: 1, rx: 0, rz: 0, c: 1, lit: 0, g: 1, was: false }, more); }
+  const sparks = (x, y, z, k) => { while (k-- > 0) { const b = bits[bitI = (bitI + 1) % BN]; b.t = .25 + Math.random() * .35; b.s = .035 + Math.random() * .05; b.g = y; b.p.set(x, y, z); b.v.set(S.v * (.1 + Math.random() * .6), 1 + Math.random() * 4.5, (Math.random() - .3) * 5); b.r.set(0, 0, Math.random() * 6); b.w.set(0, 0, 9); bitO.setColorAt(bitI, GOLD); } bitO.instanceColor.needsUpdate = true; };
+  function play(dt, ride) {
+    props.forEach((q, i) => {
+      if (q.on && q.x < S.x - 40) q.on = false; if (!q.on) { m4.makeScale(0, 0, 0); propB.setMatrixAt(i, m4); propW.setMatrixAt(i, m4); return; }
+      const d = q.x - S.x, mine = ride?.q === q, left = q.was && !mine; q.was = mine; let { w, h, up, dn, rx, rz } = q, x = q.x, y = q.y, z = q.z; // x, y, z end up at the middle of the body
+      if (q.kind === 'pogo') {
+        if (mine) { q.t = S.y - q.y; q.tv = 0; q.lit = 1; } else { if (left) { q.tv = 7; pay(5, q.x, q.y + q.t, 0); puff(q.x, q.y + .1, 0, 30, 1, 3.2, 2.4, .5); } q.tv += ((q.top - q.t) * 420 - q.tv * 7) * dt; q.t += q.tv * dt; }
+        w *= 1 + (q.top - q.t) * .28; y = q.y + q.t - h / 2; dn = Math.max(.05, q.t - h + .5); up = mine ? 0 : .7 * ease((Math.abs(d) - 1.6) / 2.2);
+      } else if (q.kind === 'wall') {
+        if (d < 10 && q.g < 1) { if (!q.g) puff(q.x, q.y + .4, -.3, 12, 1, 3, 2, .5); q.g = Math.min(1, q.g + dt * 3.6); } if (d < 0 && !q.hit) { q.hit = true; if (ride?.how === 'wall') { q.lit = 1; pay(1, q.x - .3, S.y + .3, -.6, 1, i); } } if (q.hit) q.c += (1 - q.c) * Math.min(1, dt * 9);
+        const u = q.g - 1, k = Math.max(.01, 1 + 2.2 * u ** 3 + 1.2 * u * u) * (1 + q.lit * .07); h *= k; up *= k; rx = -LEAN; y += Math.cos(LEAN) * h / 2 - Math.sin(LEAN) * q.d / 2; z += -Math.sin(LEAN) * h / 2 - Math.cos(LEAN) * q.d / 2;
+      } else if (q.kind === 'grind') {
+        if (mine) { const s = clamp((S.x - ride.x0) / (ride.x1 - ride.x0)); q.c = ease((s - .46) * 7); q.lit = .35; sparks(S.x - .1, S.y + .02, .1, 5); const k = Math.floor(s * 7); if (k !== q.k) { q.k = k; pay(1, S.x - .5, S.y + .3, -.3, 1, k); } if (s > .68 && !q.won) { q.won = true; q.lit = 1; pay(5, S.x, S.y + .4, 0); } }
+      } else if (q.kind === 'vault') {
+        if (mine) { q.a = Math.asin(clamp((S.x + .4 - q.x) / POLE, -1, 1)); q.lit = Math.max(q.lit, .5); } else if (left) { q.free = true; q.av = 2.6; q.lit = 1; pay(8, S.x, S.y + .5, 0); } else if (q.free) { q.av += (-q.a * 55 - q.av * 2.4) * dt; q.a += q.av * dt; } else if (d < 15) q.a = q.a0 * ease((15 - d) / 7);
+        rz = -q.a; const r = .55 + h / 2; x += Math.sin(q.a) * r; y += Math.cos(q.a) * r; up = POLE - r - h / 2; dn = 1;
+      } else if (q.kind === 'slice') {
+        if (d < .35 && !q.cut) { q.cut = true; const at2 = clamp(S.y + .35 - q.y, .6, h - .5), side = i % 2 ? 1 : -1; prop('half', q.x, q.y + at2 + (h - at2) / 2, { z: q.z, w, h: h - at2, d: q.d, up, wr: q.wr, c: 0, v: V(S.v * .5, 4.2, side * 3.4), wx: side * 3.2, wz: -3.4, life: 2, lit: .6 }); q.h = h = at2; q.up = up = 0; q.lit = .8; S.bash = .6; shake = Math.max(shake, .03); pay(5, S.x, S.y + .5, 0); for (let k = 0; k < 16; k++) { const b = bits[bitI = (bitI + 1) % BN]; b.t = .6 + Math.random() * .5; b.s = .05 + Math.random() * .12; b.g = q.y; b.p.set(q.x + Math.random() - .5, q.y + at2, (Math.random() - .5) * .8); b.v.set(S.v * (.4 + Math.random() * .5), 1 + Math.random() * 3, (Math.random() - .5) * 6); b.r.set(1, 2, 3); b.w.set(9, 7, 11); bitO.setColorAt(bitI, DNC); } bitO.instanceColor.needsUpdate = true; }
+        y += h / 2;
+      } else if (q.kind === 'half') {
+        q.v.y -= 11 * dt; q.x += q.v.x * dt; q.y += q.v.y * dt; q.z += q.v.z * dt; q.rx += q.wx * dt; q.rz += q.wz * dt; const gy = ground(q.x, q.z) + q.d * .4; if (q.y < gy) { if (q.v.y < -2) puff(q.x, gy, q.z, 18, 2, 2.4, 1.4, .5); q.y = gy; q.v.y *= -.3; q.v.x *= .6; q.v.z *= .5; q.wx *= .5; q.wz *= .5; } q.life -= dt; if (q.life <= 0) { q.on = false; } const k = clamp(q.life * 3); w *= k; h *= k; up *= k; x = q.x; y = q.y; z = q.z; rx = q.rx; rz = q.rz;
+      }
+      if (!mine) q.lit *= Math.exp(-dt * 2.6); qa.setFromEuler(eu.set(rx, 0, rz)); m4.compose(at.set(x, y, z), qa, sc.set(w, h, q.d * Math.min(1, w / q.w + .001))); propB.setMatrixAt(i, m4);
+      at.set(0, (up - dn) / 2, 0).applyQuaternion(qa); at.x += x; at.y += y; at.z += z; m4.compose(at, qa, sc.set(q.wr, h + up + dn, q.wr)); propW.setMatrixAt(i, m4); rc.copy(DNC).lerp(RIDE, clamp(q.c)).lerp(q.c > .5 ? HOT : DNH, clamp(q.lit) * .7); propB.setColorAt(i, rc); propW.setColorAt(i, rc);
+    });
+    [propB, propW].forEach(o => { o.instanceMatrix.needsUpdate = o.instanceColor.needsUpdate = true; });
+  }
 
   // ── Candles right across his line. He goes straight through them, and the money inside gets pulled into his pack
   const GN = 14, BN = 420, gateB = new T.InstancedMesh(new RoundedBoxGeometry(1, 1, 1, 3, .06), iceM, GN), gateC = new T.InstancedMesh(new T.SphereGeometry(1, 20, 8, 0, TAU, 0, Math.PI / 2), capM, GN), gateW = new T.InstancedMesh(new T.CylinderGeometry(.04, .04, 1, 10), wickM, GN), bitM = new T.MeshStandardMaterial({ roughness: .14, metalness: .1, envMapIntensity: 1.7 }); lit(bitM, .28);
@@ -221,8 +266,8 @@ export async function startChase(box, { crew = 3, fine = .0155, act = 2 } = {}) 
   // ── The line everyone takes: wide turns on the open snow, dead straight over the jumps
   const open = x => { let k = 1; for (const p of plans) { const d = x < p.x0 - RAMP - .4 ? p.x0 - RAMP - .4 - x : x > p.x1 + .8 ? x - p.x1 - .8 : 0; k = Math.min(k, ease(d / 6)); } return k; };
   const path = x => open(x) * 1.15 * Math.sin((x + S.off) * .33), turnAt = (x, f = path) => (f(x + .2) - f(x - .2)) / .4, bendAt = (x, f = path) => (f(x + .5) - 2 * f(x) + f(x - .5)) / .25;
-  // The sled and dogs swing round beside the candles he rides
-  const trail = x => { let k = 0; for (const p of plans) if (p.name === 'ride') k = Math.max(k, ease((x - p.x0 + 7) / 6.5) * (1 - ease((x - p.x1 - .5) / 7))); return path(x) + k * 1.6; };
+  // The sled and dogs swing round beside the candles he is using
+  const trail = x => { let k = 0; for (const p of plans) if (p.name === 'ride' || p.side) k = Math.max(k, ease((x - p.x0 + 7) / 6.5) * (1 - ease((x - p.x1 - .5) / 7))); return path(x) + k * 1.6; };
   // Anything heavy on the hill: rides the snow, flies off the ramps and comes down under its own weight
   const heavy = () => ({ y: null, vy: 0, a: 0, air: 0, fly: false, flew: false, hit: 0 }), pack = Array.from({ length: 5 }, heavy);
   function fall(o, x, dt) {
@@ -232,46 +277,19 @@ export async function startChase(box, { crew = 3, fine = .0155, act = 2 } = {}) 
     o.air += ((o.fly ? 1 : 0) - o.air) * Math.min(1, dt * 12); o.a += ((o.fly ? Math.atan2(o.vy, S.v) * .7 : Math.atan(vg / S.v)) - o.a) * Math.min(1, dt * 14); return o;
   }
 
-  // ── The trade, drawn on the hill: a line at the entry and at each take-profit. He drops through each one, it lights up, says so, and pays
-  let deal = null, marks = []; await document.fonts?.load('800 80px Archivo').catch(() => {});
-  const beam = canvasTex(256, 64, c => { const g = c.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.42, 'rgba(255,255,255,.16)'); g.addColorStop(.46, 'rgba(255,255,255,1)'); g.addColorStop(.54, 'rgba(255,255,255,1)'); g.addColorStop(.58, 'rgba(255,255,255,.16)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 256, 64); c.globalCompositeOperation = 'destination-in'; const f = c.createLinearGradient(0, 0, 256, 0); f.addColorStop(0, 'rgba(0,0,0,0)'); f.addColorStop(.1, '#000'); f.addColorStop(.75, '#000'); f.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = f; c.fillRect(0, 0, 256, 64); });
-  const tag = (text, hit) => { const t = canvasTex(640, 160, (c, w, h) => { c.font = '800 84px Archivo, system-ui, sans-serif'; const tw = c.measureText(text).width, all = tw + 84 + (hit ? 88 : 0), x = (w - all) / 2; c.fillStyle = hit ? '#12e08a' : 'rgba(5,20,40,.9)'; c.beginPath(); c.roundRect(x, 12, all, h - 24, 34); c.fill(); if (!hit) { c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 5; c.stroke(); } c.fillStyle = hit ? '#04231a' : '#fff'; c.textBaseline = 'middle'; c.fillText(text, x + 42 + (hit ? 88 : 0), h / 2 + 5); if (hit) { c.strokeStyle = '#04231a'; c.lineWidth = 15; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(x + 44, 82); c.lineTo(x + 66, 104); c.lineTo(x + 104, 56); c.stroke(); } }); t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; return t; };
-  const flat = (map, blending = T.NormalBlending) => new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, fog: false, toneMapped: false, blending }), LINE = new T.PlaneGeometry(1, 1);
-  function mark() {
-    marks.forEach(q => { [q.line, q.tag].forEach(o => { scene.remove(o); o.material.dispose(); }); [q.wait, q.done].forEach(t => t.dispose()); }); marks = []; if (!deal) return;
-    [{ ...deal.entry, wait: 'Short entry', done: 'Short open' }, ...deal.tps.map((q, k) => ({ ...q, wait: `TP ${k + 1}`, done: `TP ${k + 1} hit`, pays: true }))].forEach(q => {
-      const x = q.i * STEP + STEP / 2, m = { x, y: high(x) + 1, pays: q.pays, was: 0, wait: tag(q.wait, false), done: tag(q.done, !!q.pays) }; m.line = new T.Mesh(LINE, flat(beam)); m.tag = new T.Mesh(LINE, flat(m.wait)); m.line.renderOrder = 6; m.tag.renderOrder = 9; m.line.frustumCulled = m.tag.frustumCulled = false; scene.add(m.line, m.tag); marks.push(m);
-    });
-  }
-  // Signs stay below the buttons on the page
-  let roof = 0; const spot = new T.Vector3(), clear = () => { const t = box.parentElement?.querySelector('.s-copy'); roof = t ? t.getBoundingClientRect().bottom - box.getBoundingClientRect().top + 8 : H * .45; };
-  const under = o => { const px = H / 2 / (Math.tan(cam.fov * Math.PI / 360) * cam.position.distanceTo(o.position)), top = (1 - spot.copy(o.position).project(cam).y) / 2 * H - o.scale.y / 2 * px; if (top < roof) o.position.y -= (roof - top) / px; };
-  const WAIT = new T.Color('#e9fbff'), WON = new T.Color('#2bffa6');
-  function levels() {
-    const size = (W > 768 ? 1 : 1.35) * far ** (W > 768 ? .72 : .62), mid = mix(S.x + 2, C.x, Z), past = q => S.x - q.x - Math.round((mid - q.x) / LEN) * LEN, fresh = Math.min(...marks.map(past).filter(d => d >= 0)); // the newest sign takes over from the one before it
-    for (const q of marks) {
-      const k = Math.round((mid - q.x) / LEN), x = q.x + k * LEN, y = q.y - k * DROP, d = S.x - x, near = Z > .01 || (d > -16 && d < 26); q.line.visible = q.tag.visible = near; if (d >= 0 && q.was < 0 && d < 3 && q.pays) { pay(18, S.x, S.y + .4, .1, 1.2); shake = Math.max(shake, .03); } q.was = d; if (!near) continue;
-      const hit = d >= 0, flash = hit ? Math.exp(-d / 4) : 0, grow = 1 + (hit && q.pays ? Math.sin(Math.PI * clamp(d / 5)) * .35 : 0), edge = clamp((LEN / 2 - Math.abs(x - mid)) / 2.5 + Z * .4);
-      // From far away each line runs the width of the chart
-      q.line.position.set(mix(x + 5.2, C.x, Z), y, -.95); q.line.scale.set(mix(14.5, LEN * 1.25, Z), (.5 + flash * 1.1) * far ** .8, 1); q.line.material.color.copy(hit && q.pays ? WON : WAIT); q.line.material.opacity = (hit ? .95 : .8) * edge;
-      // The sign waits on the line, then rides along for a second so there is time to read it, just behind him where the money does not cover it. In the far view it stays on its line
-      const ahead = mix(2.6, 2.1 * size, Z), back = W > 768 ? 3.7 : 2.7, stay = q.pays ? 19 : 9, go = (clamp(d, ahead + back, Math.max(stay, ahead + back)) - ahead - back) * (1 - Z), half = LEN * .51 - 1.4 * size, tx0 = x + ahead + go, tx = Math.abs(x - C.x) < LEN / 2 ? mix(tx0, clamp(tx0, C.x - half, C.x + half), Z) : tx0, lift = ease(d / 2.6) * (1 - Z); q.tag.position.set(tx, mix(mix(y + .55 * size, Math.max(y + .55 * size, high(tx) + (W > 768 ? 5 : 4.2)), Z), high(tx) + 2.95, lift), mix(-.8, 2.6, Z)); q.tag.quaternion.copy(cam.quaternion); q.tag.scale.set(2.72 * size * grow, .68 * size * grow, 1); under(q.tag); q.tag.material.map = hit ? q.done : q.wait; q.tag.material.opacity = mix(clamp((d + 16) / 4) * (1 - clamp((d - stay) / 5)) * (d > fresh ? 1 - clamp(fresh / 1.5) : 1), 1, Z) * edge;
-    }
-  }
-
   // ── Motion
-  const S = { low: 9, x: 0, y: 0, th: 0, hit: 0, gap: 7.3, slow: 1, v: SPEED, off: 0, bash: 0 }; let clock = 0, shake = 0;
-  // ── Two views. Far: the whole mountain, held still like a chart while he rides it top to bottom. Near: the tricks. Far on every third run, and first of all
+  const S = { low: 9, x: 0, y: 0, th: 0, hit: 0, gap: 7.3, slow: 1, v: SPEED, off: 0, bash: 0, w: 0, grip: 0 }; let clock = 0, shake = 0;
+  // ── Two views. Far: the whole mountain, held still like a chart while he rides it top to bottom. Near: the tricks. Far first, then about a third of the time
   const C = V(0, 0, 0); let lap = 0, zp = 1, Z = 1, far = 1, big = 1, D0 = 19; // Z: 0 near, 1 far. far: how many times farther than near. big: the cast grows a little in the far view so you can follow them
-  function direct(dt) { const K = Math.max(1, Math.round(77 / LEN)), k = lap % (K * 2), want = k < K - 1 || k === K * 2 - 1 && S.x > LEN * .9 || k === K - 1 && S.x < LEN * .82, home = k === K * 2 - 1 ? 1.5 : .5, cx = LEN * home, cy = (TOP + LOW_Y) / 2 - (home > 1 ? DROP : 0); if (zp === 0) C.set(cx, cy, 0); else if (want) { const e = 1 - Math.exp(-dt * 3.2); C.x += (cx - C.x) * e; C.y += (cy - C.y) * e; } zp = clamp(zp + (want ? dt : -dt) / 1.5); Z = ease(zp); big = 1 + Z * (W > 768 ? .8 : 1.5); }
+  function direct(dt) { const K = Math.max(1, Math.round(77 / LEN)), N = K * 3, k = lap % N, want = k < K - 1 || k === N - 1 && S.x > LEN * .9 || k === K - 1 && S.x < LEN * .82, home = k === N - 1 ? 1.5 : .5, cx = LEN * home, cy = (TOP + LOW_Y) / 2 - (home > 1 ? DROP : 0); if (zp === 0) C.set(cx, cy, 0); else if (want) { const e = 1 - Math.exp(-dt * 3.2); C.x += (cx - C.x) * e; C.y += (cy - C.y) * e; } zp = S.near ? 0 : clamp(zp + (want ? dt : -dt) / 1.5); Z = ease(zp); big = 1 + Z * (W > 768 ? .8 : 1.5); }
   const slope = x => (high(x + .3) - high(x - .3)) / .6;
   const spring = (k, d) => { let v = null, u = 0; return (to, dt) => { if (v === null) v = to; u += ((to - v) * k - u * d) * dt; v += u * dt; return v; }; }, sC = spring(150, 16), sL = spring(70, 12), sH = spring(50, 11), sRoll = spring(40, 9), sArm = Array.from({ length: 6 }, () => spring(90, 13)), sCrew = Array.from({ length: 3 }, () => spring(60, 7)), sLean = spring(30, 9);
-  function restart() { S.x = 8; S.off = 0; lap = 0; zp = Z = 1; first = true; C.set(LEN / 2, (TOP + LOW_Y) / 2, 0); plans = []; showI = act; gates.forEach(q => { q.on = false; }); rides.forEach(q => { q.on = false; }); bits.forEach(q => { q.t = 0; }); money.forEach(q => { q.x = -1e6; }); tracks.forEach(t => t.clear()); let e = S.x - 4; while (e < S.x + 48) e = plan(e).x1; S.th = Math.atan(slope(S.x)); pack.forEach(o => { o.y = null; }); knots.forEach(k => k.set(S.x, high(S.x) + 1.3, 0)); }
-  function wrap() { const dy = DROP; S.x -= LEN; S.off += LEN; lap++; C.x -= LEN; C.y += dy; { const o = paper.off.value, q = paper.cell.value; o.set(mod(o.x + LEN, q.x), mod(o.y - dy, q.y)); } pack.forEach(o => { o.y += dy; }); plans.forEach(p => { p.x0 -= LEN; p.x1 -= LEN; if (p.name !== 'ride') { p.y0 += dy; p.y1 += dy; } }); rides.forEach(q => { q.x -= LEN; q.y += dy; }); ramps.forEach(r => { r.position.x -= LEN; r.position.y += dy; }); money.forEach(q => { q.x -= LEN; q.y += dy; }); sp.forEach(q => { q.p.x -= LEN; q.p.y += dy; }); gates.forEach(q => { q.x -= LEN; q.y += dy; }); bits.forEach(q => { q.p.x -= LEN; q.p.y += dy; q.g += dy; }); S.to += dy; knots.forEach(q => { q.x -= LEN; q.y += dy; }); tracks.forEach(t => t.shift(-LEN)); eye.x -= LEN; eye.y += dy; }
+  function restart() { S.x = 8; S.off = 0; lap = 0; zp = Z = 1; first = true; C.set(LEN / 2, (TOP + LOW_Y) / 2, 0); plans = []; showI = act; gates.forEach(q => { q.on = false; }); rides.forEach(q => { q.on = false; }); props.forEach(q => { q.on = false; }); S.w = S.grip = 0; bits.forEach(q => { q.t = 0; }); money.forEach(q => { q.x = -1e6; }); tracks.forEach(t => t.clear()); let e = S.x - 4; while (e < S.x + 48) e = plan(e).x1; S.th = Math.atan(slope(S.x)); pack.forEach(o => { o.y = null; }); knots.forEach(k => k.set(S.x, high(S.x) + 1.3, 0)); }
+  function wrap() { const dy = DROP; S.x -= LEN; S.off += LEN; lap++; C.x -= LEN; C.y += dy; { const o = paper.off.value, q = paper.cell.value; o.set(mod(o.x + LEN, q.x), mod(o.y - dy, q.y)); } pack.forEach(o => { o.y += dy; }); plans.forEach(p => { p.x0 -= LEN; p.x1 -= LEN; if (p.name !== 'ride') { p.y0 += dy; p.y1 += dy; } }); rides.forEach(q => { q.x -= LEN; q.y += dy; }); props.forEach(q => { q.x -= LEN; q.y += dy; }); ramps.forEach(r => { r.position.x -= LEN; r.position.y += dy; }); money.forEach(q => { q.x -= LEN; q.y += dy; }); sp.forEach(q => { q.p.x -= LEN; q.p.y += dy; }); gates.forEach(q => { q.x -= LEN; q.y += dy; }); bits.forEach(q => { q.p.x -= LEN; q.p.y += dy; q.g += dy; }); S.to += dy; knots.forEach(q => { q.x -= LEN; q.y += dy; }); tracks.forEach(t => t.shift(-LEN)); eye.x -= LEN; eye.y += dy; }
 
   function step(dt) {
     // Time stretches a little at the top of each trick, and he picks up speed where the hill is steep
-    const up0 = plans.find(q => S.x >= q.x0 && S.x < q.x1); S.slow += ((up0 && up0.name !== 'hop' && up0.name !== 'ride' ? .9 : 1) - S.slow) * Math.min(1, dt * 5); dt *= S.slow; S.v += (SPEED * (1 + clamp(-slope(S.x) * .4 - .1, -.12, .14)) - S.v) * Math.min(1, dt * 1.5);
+    const up0 = plans.find(q => S.x >= q.x0 && S.x < q.x1); S.slow += ((up0 && up0.name !== 'hop' && up0.name !== 'boing' && up0.name !== 'ride' ? .9 : 1) - S.slow) * Math.min(1, dt * 5); dt *= S.slow; S.v += (SPEED * (1 + clamp(-slope(S.x) * .4 - .1, -.12, .14)) - S.v) * Math.min(1, dt * 1.5);
     clock += dt; S.x += S.v * dt; if (S.x > LEN) wrap(); direct(dt); if (plans[0] && S.x > plans[0].x1 + 24) plans.shift(); while ((plans.at(-1)?.x1 ?? S.x) < S.x + 48) plan(plans.at(-1)?.x1 ?? S.x);
     const now = plans.find(q => S.x >= q.x0 && S.x < q.x1), ride = now?.name === 'ride' ? now : null, p = ride ? null : now, s = now ? (S.x - now.x0) / (now.x1 - now.x0) : 0, on = ride ? Math.min(ease(s * 9), 1) : 0, how = ride?.how, t = p?.name, was = S.air; S.air = p; const next = plans.find(q => q.x0 > S.x && q.name !== 'ride'), near = next ? next.x0 - S.x : 9;
     if (p) { S.y = mix(p.y0, p.y1, s) + 4 * p.h * s * (1 - s); S.th = mix(p.a, p.b, ease(s)); }
@@ -280,15 +298,17 @@ export async function startChase(box, { crew = 3, fine = .0155, act = 2 } = {}) 
     S.hit = Math.max(0, S.hit - dt * 2.6); S.bash = Math.max(0, S.bash - dt * 3); let brace = 0; gates.forEach((q, i) => { if (!q.on) return; const d = q.x - S.x; if (d < 1) smash(q, i); else if (d < 3.2) brace = Math.max(brace, ease((3.2 - d) / 2)); }); brace = Math.max(brace, S.bash); const tuck = p ? Math.sin(Math.PI * clamp(s * 1.03)) : 0, turn = ease((s - .08) / .8), carve = now ? 0 : clamp(bendAt(S.x) * -9.5, -1, 1), z = path(S.x), yaw = -Math.atan(turnAt(S.x));
     const mid = Math.sin(Math.PI * turn), rolls = { spin: [-1, 0], spin2: [-2, 0], out: [-1, 0], flip: [0, 1], front: [0, -1], cork: [-1, 1], double: [0, 2] }[t] || [0, 0];
     // Turning: he hops on sideways, holds it along the candles, and keeps turning the same way as he leaves
-    const from2 = ride ? ride.s0 : p ? p.s0 : 0, spin = t === 'hop' ? (p.s1 || 0) * ease(s) : ride ? from2 : p ? mix(from2, rolls[0] * TAU * (from2 > 0 ? -1 : 1), turn) - (t === 'method' ? tuck * .75 : 0) : 0, press = how === 'press' ? Math.sin(Math.PI * clamp(s * 1.02)) ** .5 : 0;
-    const flip = rolls[1] * turn * TAU - (t === 'super' ? 1.3 * ease(tuck * 1.25) : 0) + press * .24, roll = sRoll(carve * -.36 - (t === 'method' ? tuck * .5 : 0), dt) + (t === 'cork' ? mid * .55 : 0); S.y += press * .13; rider.rotation.set(0, yaw, S.th + flip, 'YZX'); const cy = MID * big; rider.scale.setScalar(big); rider.position.set(S.x - Math.sin(S.th) * cy, S.y + Math.cos(S.th) * cy, z); spinner.rotation.set(roll, spin, 0); board.root.rotation.z = p ? Math.sin(Math.PI * clamp(s / .3)) * .16 : 0;
+    const from2 = ride ? ride.s0 : p ? p.s0 : 0, spin = t === 'hop' || t === 'boing' ? (p.s1 || 0) * ease(s) : ride ? from2 : p ? mix(from2, rolls[0] * TAU * (from2 > 0 ? -1 : 1), turn) - (t === 'method' ? tuck * .75 : 0) : 0, press = how === 'press' ? Math.sin(Math.PI * clamp(s * 1.02)) ** .5 : 0;
+    const flip = (rolls[1] * turn + (p?.f1 || 0) * ease(s)) * TAU - (t === 'super' ? 1.3 * ease(tuck * 1.25) : 0) + press * .24, roll = sRoll(carve * -.36 - (t === 'method' ? tuck * .5 : 0), dt) + (t === 'cork' ? mid * .55 : 0) + (S.w += ((how === 'wall' ? 1 : 0) - S.w) * Math.min(1, dt * 11)) * (Math.PI / 2 - LEAN); S.y += press * .13; rider.rotation.set(0, yaw, S.th + flip, 'YZX'); const cy = MID * big; rider.scale.setScalar(big); { const tip = S.w * (Math.PI / 2 - LEAN); rider.position.set(S.x - Math.sin(S.th) * cy, S.y + Math.cos(S.th) * cy * Math.cos(tip), z + cy * Math.sin(tip) - S.w * (.34 + (S.y - high(S.x)) * Math.tan(LEAN))); } play(dt, ride); spinner.rotation.set(roll, spin, 0); board.root.rotation.z = p ? Math.sin(Math.PI * clamp(s / .3)) * .16 : 0;
     // Him. Knees soak up the landing; he keeps looking back at the sled
     const back = (Math.sin(clock * .9) > .55 && !now && brace < .1) || how === 'back', cr = Math.min(1.12, sC(Math.min(1.05, .42 + S.hit * .45 + (ride ? .12 : 0) + tuck * (t === 'super' ? -.4 : t === 'method' ? .85 : rolls[1] ? .8 : .45) + (near < 2.6 && !p ? .35 : 0) + brace * .3 + Math.abs(carve) * .1), dt)), lean = sL(p ? .04 : .09 + brace * .14 + (near < 2.6 ? .05 : 0), dt), lift = tuck * (t === 'super' ? 0 : .24), foot = board.H + lift, hl = .86 - cr * .4; S.low = Math.min(S.low, hl); board.root.position.y = -MID + board.H + lift; const up = Math.sin(S.th) * (now ? 0 : .55);
     const hip = V(up * hl * .8 - .01 + lean * .2, foot + hl, -.09 - cr * .12), chest = V(hip.x + up * .35 + lean, hip.y + .455 - cr * .06, hip.z + .1 + cr * .2), grab = (t === 'method' || t === 'spin2' || t === 'cork') && tuck > .25;
     const A = grab ? [[chest.x - .5, chest.y + .36, -.05], [.2, foot + .03, .2]] : t === 'super' && tuck > .2 ? [[chest.x - .22, chest.y + .52, .14], [chest.x + .12, chest.y + .64, .2]] : ride ? [[chest.x - .54, chest.y + .16 + Math.sin(clock * 7) * .05, .1], [chest.x + .5, chest.y + .24 - Math.sin(clock * 7) * .05, .22]] : rolls[1] ? [[chest.x - .3, chest.y - .28, .3], [chest.x + .3, chest.y - .28, .32]] : p ? [[chest.x - .52, chest.y + .06 + tuck * .16, .08], [chest.x + .53, chest.y + .04 + tuck * .22, .18]] : [[mix(chest.x - .5, chest.x + .3, brace), mix(chest.y - .14 + carve * .1, chest.y + .2, brace), mix(.1, .3, brace)], [mix(chest.x + .5, chest.x + .42, brace), mix(chest.y - .04 - carve * .1, chest.y + .06, brace), .24]];
     const hands = [0, 1].map(i => V(sArm[i * 3](A[i][0], dt), sArm[i * 3 + 1](A[i][1], dt) + Math.cos(clock * 2.9 + i) * .015, sArm[i * 3 + 2](A[i][2], dt)));
+    // Both hands on the tip of the wick
+    { const q = how === 'vault' ? ride.q : t === 'hop' && p.q && s > .45 ? p.q : null; S.grip += ((q ? 1 : 0) - S.grip) * Math.min(1, dt * 24); if (q) S.pole = q; if (S.grip > .02 && S.pole) { rider.updateMatrixWorld(true); [.05, .34].forEach((e, i) => { const r = POLE - e; bot.root.worldToLocal(at.set(S.pole.x + Math.sin(S.pole.a) * r, S.pole.y + Math.cos(S.pole.a) * r, 0)); hands[1 - i].lerp(at, S.grip); }); } }
     bot.pose({ hip, chest, turn: .42, hipTurn: .12, look: [sH(back ? -1.05 : p ? .35 : .72, dt), .06 + tuck * .2, -up * .2], hands, feet: [V(-.27, foot, 0), V(.27, foot, 0)], footTurn: [-.12, .3], knees: [V(-.4, 0, 1), V(.45, 0, 1)] });
-    if (ride) puff(S.x - .3, S.y + .02, .2, 5, 5, 1.8, 2.4, .3); else if (!p) { const e = Math.abs(carve); puff(S.x - .4, S.y + .02, z + Math.sign(carve) * .13, 4 + (e * 10 | 0), 3.4, 1.5 + e * 2.8, Math.sign(carve) * (.5 + e * 2.6), .14); }
+    if (how === 'vault' || how === 'grind') ; else if (how === 'wall') puff(S.x - .3, S.y + .05, rider.position.z - .6, 6, 4, 2.4, 3, .2); else if (ride) puff(S.x - .3, S.y + .02, .2, 5, 5, 1.8, 2.4, .3); else if (!p) { const e = Math.abs(carve); puff(S.x - .4, S.y + .02, z + Math.sign(carve) * .13, 4 + (e * 10 | 0), 3.4, 1.5 + e * 2.8, Math.sign(carve) * (.5 + e * 2.6), .14); }
     tracks[0].add(S.x - .5, path(S.x - .5), !now);
 
     // The sled swings through the same turns. The dogs close in, then he gets away again
@@ -318,7 +338,7 @@ export async function startChase(box, { crew = 3, fine = .0155, act = 2 } = {}) 
     // Scarf
     bot.torso.updateWorldMatrix(true, false); const neck = V(0, .54, -.05).applyMatrix4(bot.torso.matrixWorld), sp3 = sg.attributes.position; knots[0].copy(neck); for (let k = 1; k < SN; k++) { const a = knots[k - 1], b = knots[k], w = clock * 11 - k * .75; at.set(a.x - 1, a.y + .32 + Math.sin(w) * .42, a.z - .12 + Math.cos(w * .8) * .3).sub(a).normalize().multiplyScalar(.062 * big).add(a); b.lerp(at, .55); b.sub(a).setLength(.062 * big).add(a); } for (let k = 0; k < SN; k++) { const q = knots[k], w = (.055 + k * .0015) * big, tw = Math.sin(clock * 6 - k * .4) * .5; sp3.setXYZ(k * 2, q.x, q.y + w * Math.cos(tw), q.z + w * Math.sin(tw)); sp3.setXYZ(k * 2 + 1, q.x, q.y - w * Math.cos(tw), q.z - w * Math.sin(tw)); } sp3.needsUpdate = true; sg.computeVertexNormals();
 
-    glass(dt); carry(dt); levels(); wind(dt);
+    glass(dt); carry(dt); wind(dt);
     // Money
     money.forEach((q, i) => { const note = i >= MN, o = note ? notes : coins, j = i % MN; let k = 1; if (!q.got && q.x < S.x + .15 && q.x > S.x - 1) { q.got = .001; q.long = .34; q.v.set(SPEED - .6, 2.2 + Math.random(), -.6 - Math.random()); } if (q.got) { q.got += dt; const u = q.got / q.long; if (u >= 1) { q.x = -1e6; q.got = 0; } else { const px = rider.position.x - .15, py = rider.position.y + .35; q.v.y -= 9 * dt; q.x = mix(q.x + q.v.x * dt, px, u * u * .5); q.y = mix(q.y + q.v.y * dt, py, u * u * .5); q.z = mix(q.z + q.v.z * dt, z - .42, Math.min(1, u * 1.6) ** 2 * .4); k = (1.2 + Math.sin(u * Math.PI) * .35) * (1 - u ** 3); } }
       eu.set(note ? Math.sin(clock * 2 + q.s) * .3 : 0, note ? Math.sin(clock * 1.4 + q.s) * .5 : clock * 3.2 + q.x * .5, note ? Math.sin(clock * 1.7 + q.s) * .25 : 0); m4.compose(at.set(q.x, q.y + (q.got ? 0 : Math.sin(clock * 2.4 + q.s) * .03), q.z), qa.setFromEuler(eu), sc.setScalar(k * big)); o.setMatrixAt(j, m4); }); coins.instanceMatrix.needsUpdate = notes.instanceMatrix.needsUpdate = true;
@@ -337,7 +357,7 @@ export async function startChase(box, { crew = 3, fine = .0155, act = 2 } = {}) 
     // On the steepest part the sled is high above him, so the camera gives them more room
     S.sep = mix(S.sep ?? 0, clamp(((pack[4].y ?? S.y) - S.y - 1.8) / 2.4), Math.min(1, dt * 2.5)); D0 = (wide ? 19 : 22) * (1 + S.sep * .32); const D1 = Math.max((TOP - LOW_Y + 3) / (wide ? .42 : .36), LEN * 1.04 / cam.aspect) / (2 * Math.tan(cam.fov * Math.PI / 360)), D = D0 * (D1 / D0) ** Z, f = (D - D0) / (D1 - D0), n1 = 1 - f; far = D / D0; F.set(mix(eye.x, C.x, f), mix(eye.y, C.y, f), 0);
     if (wide) { cam.position.set(F.x + (-1.5 + sw * 1.2) * n1 + px * 2.4 * far, F.y + mix(2.7, D1 * .11, f) + j, D + sw * 2.1 * n1); look.set(F.x + (-3.3 + sw * .3) * n1, F.y + .1, 0); } else { cam.position.set(F.x + (9 + sw * .6) * n1, F.y + mix(3.3, D1 * .11, f) + j, D + sw * 1.2 * n1); look.set(F.x - 2.9 * n1, F.y - .1, 0); }
-    paper.zoom.value = f; grow(f); scene.fog.near = 24 + (D - 16); scene.fog.far = 82 + (D - 16) * 2.2; spray.o.material.size = spray.size * far ** .6; flakes.o.material.size = flakes.size * far ** .85;
+    paper.zoom.value = f; grow(f); react(f); scene.fog.near = 24 + (D - 16); scene.fog.far = 82 + (D - 16) * 2.2; spray.o.material.size = spray.size * far ** .6; flakes.o.material.size = flakes.size * far ** .85;
     const reach = LEN * .5 + (wide ? 7 : 9), lo = F.x - Math.min((wide ? 31 : 35) * far, mix(99, reach, f)), hi2 = F.x + Math.min(28 * far, mix(99, reach, f)); parts.forEach(o => { o.visible = o.position.x < hi2 && o.position.x + LEN > lo; o.face.visible = Z > 0 && cam.aspect < 1.6; });
     const odo = F.x + S.off, ps = mix(1, 2.5, f), ws = mix(1, 1.9, f); peaks.scale.setScalar(ps); woods.forEach(g => g.scale.setScalar(ws)); peaks.position.set(F.x - mod(odo * .1, PW) * ps, F.y - 2.6 * ps, -44); woods[0].position.set(F.x - mod(odo * .3, FW) * ws, F.y - 2.5 * ws, -27); woods[1].position.set(F.x - mod(odo * .52 + 40, FW) * ws, F.y - 3.6 * ws, -16); heaven.uniforms.t.value = clock; heaven.uniforms.asp.value = W / H; heaven.uniforms.sx.value = odo * .0022; heaven.uniforms.top.value = wide ? .515 : .425;
     peaks.children.forEach(o => { const x = (peaks.position.x - F.x) / ps + o.position.x, r = 66 * Math.max(1, far * .6 / ps); o.visible = x < r && x + PW > -r; }); woods.forEach(g => g.children.forEach(o => { const x = (g.position.x - F.x) / ws + o.position.x, r = 52 * Math.max(1, far * .7 / ws); o.visible = x < r && x + FW > -r; }));
@@ -345,7 +365,7 @@ export async function startChase(box, { crew = 3, fine = .0155, act = 2 } = {}) 
   }
   // Sharpness follows the screen, up to what this device can draw smoothly. It never drops below LOW, so it never looks blocky
   let budget = 2.5e6, slow = 0, warm = 30, pace = 1 / 60, trial = null, settled = false, seen = true, last = 0, even = 1 / 60, raf = 0; const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, real = () => devicePixelRatio || 1, LOW = () => Math.min(real(), 1.35), sharp = () => Math.max(LOW(), Math.min(real(), 2, Math.sqrt(budget / (W * H))));
-  const draw = () => { paintSky(); renderer.render(scene, cam); }, fit = () => { W = box.clientWidth; H = box.clientHeight; if (!W || !H) return; cam.aspect = W / H; cam.fov = W > 768 ? 32 : 40; renderer.setPixelRatio(sharp()); renderer.setSize(W, H, false); clear(); if (ready && !raf) { film(0); draw(); } };
+  const draw = () => { paintSky(); renderer.render(scene, cam); }, fit = () => { W = box.clientWidth; H = box.clientHeight; if (!W || !H) return; cam.aspect = W / H; cam.fov = W > 768 ? 32 : 40; renderer.setPixelRatio(sharp()); renderer.setSize(W, H, false); if (ready && !raf) { film(0); draw(); } };
   new ResizeObserver(fit).observe(box); fit();
   // When frames come late, try a little less sharpness, then a lot less. If neither helps (a browser saving battery caps every page at 30), put it back and stop trying
   function tune(dt) {
@@ -356,5 +376,5 @@ export async function startChase(box, { crew = 3, fine = .0155, act = 2 } = {}) 
   function tick(now) { raf = 0; if (!seen || document.hidden) return; const dt = Math.min(.1, (now - last) / 1000 || .016); last = now; even += (dt - even) * .15; if (ready) { const k = Math.max(1, Math.ceil(even / .021)); for (let i = 0; i < k; i++) step(even / k); film(even); draw(); } tune(dt); raf = requestAnimationFrame(tick); }
   const go = () => { if (calm || raf || !seen || document.hidden) return; last = performance.now(); raf = requestAnimationFrame(tick); }; document.addEventListener('visibilitychange', go);
   const run = (k, d = 1 / 60) => { for (let i = 0; i < k; i++) { step(d); film(d); } draw(); };
-  const api = { course: async (d, q) => { course(d, q); if (calm) { run(150); return; } await breathe(); film(0); await renderer.compileAsync(scene, cam); go(); }, show: on => { seen = on; go(); }, run, quiet: k => { for (let i = 0; i < k; i++) step(1 / 60); }, hold: () => { seen = false; }, state: S, plans: () => plans, cam, draw, canvas }; return api;
+  const api = { course: async (d, q) => { course(d, q); if (calm) { run(150); return; } await breathe(); film(0); await renderer.compileAsync(scene, cam); go(); }, show: on => { seen = on; go(); }, run, run1: (k, d = 1 / 60) => { for (let i = 0; i < k; i++) { step(d); film(d); } }, quiet: k => { for (let i = 0; i < k; i++) step(1 / 60); }, hold: () => { seen = false; }, state: S, plans: () => plans, cam, draw, canvas }; return api;
 }
