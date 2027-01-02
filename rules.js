@@ -191,7 +191,7 @@ export function readWords(raw, { px = 0, pip = 0 } = {}) {
   money('target|tp|take profits?|profits?', m => { tp = dist(n(m[1]), m[2]); });
   if (sl) { spec.stopBy = 'pct'; spec.stop = sl; if (tp) spec.target = tp / sl; }
   else if (tp) { spec.stopBy = 'pct'; spec.stop = tp / 2; spec.target = 2; notes.push('You gave a target but no stop, so the stop is half the distance of the target.'); }
-  if (!sl) eat(/\b(?:stop(?: ?loss)?|sl)[^.;,~]{0,14}?(\d+(?:\.\d+)?) ?x? ?atr/, m => { spec.stopBy = 'atr'; spec.stop = n(m[1]); }) || eat(/\b(?:stop(?: ?loss)?|sl)[^.;~]{0,24}?(?:below|under|above|over|behind|at|past|beyond)[^.;,~]{0,34}?(?:lows?|highs?|swings?|wicks?|candles?|structure|support|resistance)(?: of the (?:candle|swing|entry))?/, m => { spec.stopBy = 'swing'; spec.stop = /candle|wick/.test(m[0]) ? 1 : 10; });
+  if (!sl) eat(/\b(?:stop(?: ?loss)?|sl)[^.;,~]{0,14}?(\d+(?:\.\d+)?) ?x? ?atr/, m => { spec.stopBy = 'atr'; spec.stop = n(m[1]); }) || eat(/\b(?:stop(?: ?loss)?|sl)[^.;~]{0,24}?(?:below|under|above|over|behind|at|past|beyond)[^.;,~]{0,34}?(?:lows?|highs?|swings?|wicks?|candles?|bars?|structure|support|resistance)(?: of the (?:candle|swing|entry))?/, m => { spec.stopBy = 'swing'; const c = m[0].match(/(\d+) ?(?:candles?|bars?|lows?|highs?|wicks?)/); spec.stop = c ? +c[1] : /candle|bar|wick/.test(m[0]) ? 1 : 10; });
   eat(/\b(?:close|exit|hold|sell|get out)[^.;,~]{0,20}?(?:after|for|within)[^.;,~]{0,8}? (\d+) ?(?:candles?|bars?|days?|hours?)/, m => { spec.hold = n(m[1]); });
   const only = t.match(/\b(?:only (?:take |do )?(buy|long|sell|short)s?|(buy|long|sell|short)s? only|(?:no|dont|never) (sell|short|buy|long)\w*)/);
   if (only) t = t.replace(only[0], ' ~ ');
@@ -219,7 +219,7 @@ export function readWords(raw, { px = 0, pip = 0 } = {}) {
   } else { spec.rules = got.sell; spec.exit = got.exit; }
   const o = only && (/^(?:no|dont|never)/.test(only[0]) ? (/buy|long/.test(only[3]) ? 'sell' : 'buy') : /buy|long/.test(only[1] || only[2]) ? 'buy' : 'sell');
   spec.side = o || (says.sell && !says.buy && !got.buy.length ? 'sell' : says.buy && !says.sell ? 'buy' : 'both');
-  spec.rules = spec.rules.filter((r, i, a) => !a.slice(i + 1).some(q => q.t === r.t)); // said twice: keep the last
+  spec.rules = spec.rules.filter((r, i, a) => !a.slice(i + 1).some(q => q.t === r.t && (r.t !== 'above' || q.len === r.len))); // said twice: keep the last, but two different averages both count
   if (says.sell && got.buy.length && spec.side === 'both' && !/short/i.test(raw)) notes.push('It reads "sell" as opening a sell trade. If you only meant closing the buy, change Trades to Buys only.');
   if (spec.rules.length > 1) { const steps = /\bthen\b|after that|wait for|followed by|first/.test(raw.toLowerCase()), slow = new Set(['above', 'stack', 'hours', 'rsiOver']); spec.rules.slice(0, -1).forEach(r => { if (steps && !slow.has(r.t)) r.ago = 10; }); if (steps && spec.rules.some(r => r.ago)) notes.push('For steps that happen one after another, the earlier ones count for 10 candles.'); }
   if (spec.target == null && !spec.trail && !spec.exit.length && !spec.hold) notes.push('You gave no target, so it aims for twice what it risks.');

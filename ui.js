@@ -11,16 +11,18 @@
     BTC: ['₿', '#f7931a', '#2e1500'], ETH: ['Ξ', '#8f9bff', '#0e1240'], SOL: ['S', '#b574ff', '#1d0540'],
     XAU: ['Au', '#ffcf40', '#3d2800'], XAG: ['Ag', '#c3ced8', '#1a232b'],
     SPX: ['500', '#85bb65', '#0c2412'], NDX: ['100', '#1fc8d8', '#002a30'], DJI: ['30', '#6c9cf5', '#04163c'], RTY: ['2K', '#a9b7c9', '#111b28'],
-    CL: ['Oil', '#a97b4f', '#1d0f02'], NG: ['Gas', '#62c0ff', '#03243c']
+    CL: ['Oil', '#a97b4f', '#1d0f02'], NG: ['Gas', '#62c0ff', '#03243c'],
+    XRP: ['X', '#8fa3b8', '#0d151d'], DOGE: ['Ð', '#d9b64a', '#2c2100'], ADA: ['₳', '#3f7bff', '#ffffff'], BNB: ['B', '#f3ba2f', '#2b1e00'], LTC: ['Ł', '#b9c2cc', '#1a2230'], LINK: ['L', '#4a78f0', '#ffffff'], AVAX: ['A', '#ee5a5c', '#2a0506'],
+    MXN: ['M$', '#2fa36b', '#ffffff'], ZAR: ['R', '#f0a63a', '#2b1700'], SEK: ['kr', '#3d86d8', '#ffe04a'], NOK: ['kr', '#d8505f', '#ffffff'], SGD: ['S$', '#f0788a', '#36060f']
   };
-  var ALIAS = { NAS100: 'NDX', NQ: 'NDX', SPX500: 'SPX', ES: 'SPX', GSPC: 'SPX', DJI30: 'DJI', YM: 'DJI', GC: 'XAU', GOLD: 'XAU', SILVER: 'XAG', OIL: 'CL', NATGAS: 'NG', SI: 'XAG', DXY: 'USD', '6E': 'EUR', '6B': 'GBP', '6J': 'JPY', '6A': 'AUD', '6C': 'CAD' };
+  var ALIAS = { NAS100: 'NDX', NQ: 'NDX', SPX500: 'SPX', ES: 'SPX', GSPC: 'SPX', DJI30: 'DJI', US2000: 'RTY', USOIL: 'CL', YM: 'DJI', GC: 'XAU', GOLD: 'XAU', SILVER: 'XAG', OIL: 'CL', NATGAS: 'NG', SI: 'XAG', DXY: 'USD', '6E': 'EUR', '6B': 'GBP', '6J': 'JPY', '6A': 'AUD', '6C': 'CAD' };
   function codes(d) {
     d = String(d).toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (ALIAS[d] || M[d]) return [ALIAS[d] || d];
-    var a = d.slice(0, 3), b = d.slice(3);
+    var a = d.slice(0, -3), b = d.slice(-3);
     if (!M[a] || !M[b]) return [];
     // Everything here is priced in dollars, so only real currency pairs show two coins
-    return /^(XAU|XAG|BTC|ETH|SOL)$/.test(a) ? [a] : [a, b];
+    return /^(XAU|XAG|BTC|ETH|SOL|XRP|DOGE|ADA|BNB|LTC|LINK|AVAX)$/.test(a) ? [a] : [a, b];
   }
   window.money = function (d) {
     var c = codes(d); if (!c.length) return null;

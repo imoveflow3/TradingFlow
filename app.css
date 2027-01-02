@@ -6,10 +6,15 @@
 [hidden]{display:none!important}
 
 /* ── Chart ── */
-.ct{position:relative;z-index:40;display:flex;align-items:center;gap:16px;padding:9px 16px;border-bottom:1px solid var(--line);background:var(--ink);flex:none}
+.ct{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:16px;padding:9px 16px;border-bottom:1px solid var(--line);background:var(--ink);flex:none}
 .ct-pair{max-width:190px;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--fg);font-size:16px;font-weight:650}
 .ct-price{font-size:14.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ct-price b{font-size:20px;font-weight:700;margin-right:6px}
+#ct-find{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px 0 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--fg);font-size:17px;cursor:pointer}
+#ct-find b{font-weight:700;white-space:nowrap}#ct-find svg{width:18px;height:18px;color:var(--soft)}@media(hover:hover){#ct-find:hover{border-color:var(--soft)}}
+.ct-b{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 13px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--fg);font-size:14.5px;font-weight:650;white-space:nowrap;cursor:pointer}
+.ct-b svg{width:18px;height:18px}.ct-b[aria-pressed=true]{border-color:transparent;background:var(--blue);color:#06101f}body.light .ct-b[aria-pressed=true]{color:#fff}@media(hover:hover){.ct-b:not([aria-pressed=true]):hover{background:var(--panel2)}}
+.ct-ind{padding:10px;font-size:14px}.ct-ind b{font-weight:600}.ct-ind div{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ct-ind button{min-height:38px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--fg);font-size:14px;font-weight:600;cursor:pointer}.ct-ind button[aria-pressed=true]{border-color:transparent;background:var(--blue);color:#06101f}body.light .ct-ind button[aria-pressed=true]{color:#fff}
 .ct-tfs{display:flex;gap:2px}
 .ct-tf,.layout-btn{min-width:42px;min-height:38px;padding:0 9px;border:0;border-radius:7px;background:none;color:var(--soft);font-size:14px;font-weight:600;cursor:pointer}
 @media(hover:hover){.ct-tf:hover,.layout-btn:hover{color:var(--fg)}}
@@ -117,12 +122,14 @@ body:not(.ct-more) #chart-scroll-content{display:none}
   .ct{flex-wrap:wrap;gap:8px 12px}
 }
 @media(max-width:768px){
-  .ct{padding:6px 12px;gap:6px 8px}
-  .ct-pair{flex:1 1 104px;min-width:0;max-width:none}
+  .ct{position:relative;padding:6px 12px;gap:6px 8px}
+  .ct-fut{display:none}
+  #ct-find{flex:1 1 104px;min-width:0;padding:0 10px}#ct-find b{overflow:hidden;text-overflow:ellipsis}#ct-find svg{margin-left:auto;flex:none}
   .ct-price{flex:none;font-size:14px;white-space:nowrap}.ct-price b{font-size:17px}
   .ct-lay{display:none!important}
   .ct-tfs{order:3;flex:1 1 100%;justify-content:space-between}
-  .ct-tf{flex:1;min-width:0;min-height:42px}
+  .ct-tf{flex:1 1 auto;min-width:0;min-height:42px;padding:0 4px}
+  .ct-b{flex:1;justify-content:center;min-height:44px}
   .ct-end{margin-left:0;order:4;flex:1 1 100%}
   .ct-go{flex:1;justify-content:center}
   .ct-tools summary{min-height:44px}.ct-end .ct-go{min-height:44px}
@@ -163,3 +170,4 @@ body:not(.ct-more) #chart-scroll-content{display:none}
 /* The chart bar wears the color of the market on screen */
 .ct{background:linear-gradient(90deg,color-mix(in srgb,var(--m1) 24%,var(--ink)),var(--ink) 58%);box-shadow:inset 0 3px 0 var(--m1)}
 #ct-coin:empty{display:none}#ct-coin .coins{--coin:32px}
+@media(max-width:380px){.ct-today{display:none}.ct-tf{padding:0 1px;font-size:13px}.ct-b{padding:0 8px}}

@@ -174,10 +174,17 @@ export function stats(trades, d, { start = 10000, risk = 1 } = {}) {
 }
 
 /** Join candles into bigger ones on fixed clock edges, so 4-hour candles never shift. */
+export function barStart(t, tf) {
+  const d = t % 86400 === 82800 ? t + 3600 : t; // currency days are stamped 23:00 in summer
+  if (tf === '1W') return (Math.floor((Math.floor(d / 86400) + 3) / 7) * 7 - 3) * 86400; // weeks start on Monday
+  if (tf === '1MO') { const x = new Date(d * 1000); return Date.UTC(x.getUTCFullYear(), x.getUTCMonth(), 1) / 1000; }
+  return Math.floor(t / 14400) * 14400;
+}
 export function rollup(d, secs) {
+  const at = typeof secs === 'string' ? t => barStart(t, secs) : t => Math.floor(t / secs) * secs;
   const o = { t: [], o: [], h: [], l: [], c: [] };
   d.t.forEach((t, i) => {
-    const b = Math.floor(t / secs) * secs, n = o.t.length - 1;
+    const b = at(t), n = o.t.length - 1;
     if (o.t[n] === b) { o.h[n] = Math.max(o.h[n], d.h[i]); o.l[n] = Math.min(o.l[n], d.l[i]); o.c[n] = d.c[i]; }
     else { o.t.push(b); o.o.push(d.o[i]); o.h.push(d.h[i]); o.l.push(d.l[i]); o.c.push(d.c[i]); }
   });

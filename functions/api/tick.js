@@ -1,9 +1,9 @@
 // GET /api/tick: the site's heartbeat. Checks practice bots, warns before big news,
 // sends waiting alerts, and keeps the price board and news fresh.
 // Safe for anyone to call: it does its work at most once every four minutes and says nothing private.
-import { BOTS, botById, run, rollup } from '../../bots.js';
+import { BOTS, botById, run } from '../../bots.js';
 import { makeBot, clean } from '../../rules.js';
-import { TF, LIST, symOf, nm } from '../../botkit.js';
+import { TF, LIST, symOf, nm, dec, slow, joined } from '../../botkit.js';
 import { fmt } from '../../viz.js';
 import { keys, send } from '../lib/push.js';
 import { loadCandles, DEEP_FOR } from './candles.js';
@@ -12,7 +12,7 @@ import { topUp } from './news.js';
 import { onRequestGet as calendar } from './calendar.js';
 
 const RUNS = 6, SENDS = 20, A_DAY = 20;
-const dec = k => /JPY$/.test(k) ? 3 : k.length === 6 && !/^(BTC|ETH|SOL|XA|SPX|NAS)/.test(k) ? 5 : 2;
+
 const json = o => new Response(JSON.stringify(o), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
 // Alerts are named after the candle that gave the signal. That one is finished, so its time never changes.
@@ -31,11 +31,11 @@ async function bots(db, now) {
     let x, due = now + 3600, mark = r.mark; const jobs = [];
     try {
       x = JSON.parse(r.body); if (!LIST.includes(x.k) && !/^[A-Z0-9]{2,10}$/.test(x.k) || !Object.hasOwn(TF, x.tf)) throw 0;
-      const [iv, secs] = TF[x.tf], deep = x.tf === '1D' || x.cfg?.trend, key = x.k + iv + deep;
+      const [iv, secs] = TF[x.tf], deep = slow(x.tf) || x.cfg?.trend, key = x.k + iv + deep;
       if (!prices.has(key)) prices.set(key, loadCandles(symOf(x.k), iv, deep ? DEEP_FOR[iv] : undefined).then(v => v.out));
-      let d = await prices.get(key); if (!d) throw 0; if (x.tf === '4H') d = rollup(d, secs);
+      let d = await prices.get(key); if (!d) throw 0; d = joined(d, x.tf);
       // Look again just after the next candle closes
-      due = Math.max(now + 240, (Math.floor(now / secs) + 1) * secs + 20);
+      due = Math.min(now + 86400, Math.max(now + 240, (Math.floor(now / secs) + 1) * secs + 20));
       // The first look only notes where things stand, so old trades never arrive as news
       if (mark) for (const n of newsOf(x, d, mark)) jobs.push(db.prepare(`INSERT OR IGNORE INTO alerts (uid, id, title, text, url, at) SELECT ?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM alerts WHERE uid = ? AND at > ?) < ?`).bind(r.uid, n.id, n.title, n.text, './#chart=' + x.k, now, r.uid, now - 86400, A_DAY),
         db.prepare(`INSERT OR IGNORE INTO outbox (endpoint, id, body, at) SELECT p.endpoint, a.id, ?, ? FROM push p JOIN alerts a ON a.uid = p.uid WHERE p.uid = ? AND p.bots = 1 AND a.id = ? AND a.at = ?`).bind(JSON.stringify({ title: n.title, text: n.text, url: './#chart=' + x.k, id: n.id }), now, r.uid, n.id, now));

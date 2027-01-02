@@ -63,14 +63,14 @@ export function mount(el, ctx) {
       <div class="lb-acts"><button class="lb-btn go" id="cr-test"${sp.rules.length ? '' : ' disabled'}>Backtest it</button><button class="lb-btn" id="cr-prac"${sp.rules.length ? '' : ' disabled'}>Practice live</button><button class="lb-btn" id="cr-new">Start over</button></div></section>`
     : `<section><h3>Or tap the picture closest to yours</h3><div class="cr-starts">${STARTS.map(([d, n], i) => `<button data-start-from="${i}"><span class="lb-draw">${ctx.draw(d)}</span>${n}</button>`).join('')}</div></section>`}`;
 
-  const $ = q => el.querySelector(q), set = f => { f(S.spec); S.spec = clean(S.spec); keep(); const y = el.scrollTop; redraw(); el.scrollTop = y; };
+  const $ = q => el.querySelector(q), set = f => { f(S.spec); S.spec = clean(S.spec); keep(); redraw(); };
   $('#cr-text').oninput = e => { S.text = e.target.value; keep(); };
   const file = $('.cr-file input'), add = async files => {
     S.err = ''; for (const f of [...files].filter(f => f.type.startsWith('image/')).slice(0, 3 - S.pics.length)) { try { S.pics.push(await shrink(f, 1000, .72)); } catch { S.err = 'That picture could not be opened. Try a screenshot or a JPG.'; } } keep(); redraw(); };
   if (file) file.onchange = () => add(file.files);
   $('#cr-text').onpaste = e => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); add(f); } };
   el.querySelectorAll('[data-unpic]').forEach(b => { b.onclick = () => { S.pics.splice(+b.dataset.unpic, 1); keep(); redraw(); }; });
-  el.querySelectorAll('[data-start-from]').forEach(b => { b.onclick = () => { const [, name, spec] = STARTS[+b.dataset.startFrom]; Object.assign(S, { spec: clean({ ...spec, name }), notes: [], missed: [], seen: '', err: '' }); keep(); redraw(); el.scrollTo({ top: $('#cr-made').offsetTop - 60 }); }; });
+  el.querySelectorAll('[data-start-from]').forEach(b => { b.onclick = () => { const [, name, spec] = STARTS[+b.dataset.startFrom]; Object.assign(S, { spec: clean({ ...spec, name }), notes: [], missed: [], seen: '', err: '' }); keep(); redraw(); $('#cr-made').scrollIntoView(); }; });
   $('#cr-go').onclick = async () => {
     const text = S.text.trim(), pics = S.pics; S.err = '';
     if (!text && !pics.length) { S.err = 'Write how it should trade, or add a picture first.'; redraw(); return; }
@@ -83,7 +83,7 @@ export function mount(el, ctx) {
     }
     if (got && got === mineGot && !mine.sure) got.notes = ['Some of your wording did not match a rule it knows, so check these closely.', ...got.notes];
     if (got) { const name = S.spec?.name && S.id ? S.spec.name : got.spec.name === 'My bot' ? (RULES[got.spec.rules[0].t].name + ' bot') : got.spec.name; Object.assign(S, got, { spec: { ...got.spec, name } }); }
-    keep(); if (!el.isConnected || !el.querySelector('#cr-text')) return; redraw(); if (got) el.scrollTo({ top: $('#cr-made').offsetTop - 60, behavior: 'smooth' });
+    keep(); if (!el.isConnected || !el.querySelector('#cr-text')) return; redraw(); if (got) $('#cr-made').scrollIntoView({ behavior: 'smooth' });
   };
   if (!sp) return;
   const at = path => path.split('.').reduce((o, k) => o?.[k], S.spec);
@@ -101,6 +101,6 @@ export function mount(el, ctx) {
   el.querySelectorAll('[data-add]').forEach(b => { b.onchange = () => b.value && set(s => s[b.dataset.add].push({ t: b.value })); });
   const store = () => { S.id = S.id || 'my-' + Date.now().toString(36); keep(); ctx.save({ ...S.link, id: S.id, spec: S.spec, text: S.text, pics: S.pics }); return S.id; };
   $('#cr-test').onclick = () => ctx.test(store()); $('#cr-prac').onclick = () => ctx.practice(store());
-  $('#cr-new').onclick = () => { edit(null); redraw(); el.scrollTop = 0; };
+  $('#cr-new').onclick = () => { edit(null); redraw(); el.scrollIntoView(); };
   count();
 }

@@ -4,12 +4,16 @@ import { rollup } from './bots.js';
 
 export const START = 10000;
 export const LIST = ['EURUSD', 'GBPUSD', 'USDJPY', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD', 'EURGBP', 'EURJPY', 'GBPJPY', 'XAUUSD', 'BTCUSD', 'SPX500', 'NAS100'];
-const NAMES = { XAUUSD: 'Gold', XAGUSD: 'Silver', BTCUSD: 'Bitcoin', ETHUSD: 'Ethereum', SOLUSD: 'Solana', SPX500: 'S&P 500', NAS100: 'Nasdaq', DJI30: 'Dow Jones' };
-const SYM = { XAUUSD: 'GC=F', XAGUSD: 'SI=F', NAS100: 'NQ=F', SPX500: 'ES=F', DJI30: 'YM=F', BTCUSD: 'BTC-USD', ETHUSD: 'ETH-USD', SOLUSD: 'SOL-USD' };
+const NAMES = { XAUUSD: 'Gold', XAGUSD: 'Silver', USOIL: 'Oil', BTCUSD: 'Bitcoin', ETHUSD: 'Ethereum', SOLUSD: 'Solana', XRPUSD: 'XRP', DOGEUSD: 'Dogecoin', ADAUSD: 'Cardano', BNBUSD: 'BNB', LTCUSD: 'Litecoin', LINKUSD: 'Chainlink', AVAXUSD: 'Avalanche', SPX500: 'S&P 500', NAS100: 'Nasdaq', DJI30: 'Dow Jones', US2000: 'Russell 2000', AAPL: 'Apple', MSFT: 'Microsoft', NVDA: 'Nvidia', TSLA: 'Tesla', AMZN: 'Amazon', GOOGL: 'Google', META: 'Meta', NFLX: 'Netflix', PLTR: 'Palantir', COIN: 'Coinbase', GME: 'GameStop', SPY: 'S&P 500 fund', QQQ: 'Nasdaq 100 fund' };
+const SYM = { XAUUSD: 'GC=F', XAGUSD: 'SI=F', USOIL: 'CL=F', NAS100: 'NQ=F', SPX500: 'ES=F', DJI30: 'YM=F', US2000: 'RTY=F' };
+export const isCoin = k => /^(BTC|ETH|SOL|XRP|DOGE|ADA|BNB|LTC|LINK|AVAX)USD$/.test(k), isFx = k => /^[A-Z]{6}$/.test(k) && !isCoin(k) && !/^XA/.test(k);
+export const dec = k => /(JPY|XAGUSD)$/.test(k) ? 3 : /^(XRP|DOGE|ADA)USD$/.test(k) ? 5 : /^(LINK|AVAX)USD$/.test(k) ? 3 : isCoin(k) || k === 'XAUUSD' ? 2 : /(MXN|ZAR|SEK|NOK)$/.test(k) ? 4 : isFx(k) ? 5 : 2;
 export const nm = k => NAMES[k] || (/^[A-Z]{6}$/.test(k) ? k.slice(0, 3) + '/' + k.slice(3) : k);
-export const symOf = k => SYM[k] || (k.length === 6 ? k + '=X' : k);
-export const TF = { '1M': ['1m', 60, '1 minute'], '5M': ['5m', 300, '5 minute'], '15M': ['15m', 900, '15 minute'], '1H': ['60m', 3600, '1 hour'], '4H': ['60m', 14400, '4 hour'], '1D': ['1d', 86400, 'daily'] };
-export const cost0 = k => /^(BTC|ETH|SOL)/.test(k) ? .1 : /^XA/.test(k) ? .02 : k.length < 6 ? .02 : .01;
+export const symOf = k => SYM[k] || (isCoin(k) ? k.slice(0, -3) + '-USD' : isFx(k) ? k + '=X' : k);
+export const TF = { '1M': ['1m', 60, '1 minute'], '5M': ['5m', 300, '5 minute'], '15M': ['15m', 900, '15 minute'], '1H': ['60m', 3600, '1 hour'], '4H': ['60m', 14400, '4 hour'], '1D': ['1d', 86400, 'daily'], '1W': ['1d', 604800, 'weekly'], '1MO': ['1d', 2678400, 'monthly'] };
+// Weeks and months are joined from daily candles, so they need the long history
+export const slow = tf => /^1(D|W|MO)$/.test(tf), joined = (d, tf) => /^(4H|1W|1MO)$/.test(tf) ? rollup(d, tf) : d;
+export const cost0 = k => isCoin(k) ? .1 : isFx(k) ? .01 : .02;
 
 const cache = new Map();
 export function bars(sym, iv, deep) {
@@ -18,12 +22,13 @@ export function bars(sym, iv, deep) {
   const p = fetch(`/api/candles?symbol=${encodeURIComponent(sym)}&interval=${iv}${deep ? '&deep=1' : ''}`).then(r => { if (!r.ok) throw new Error(sym + ' ' + r.status); return r.json(); });
   p.catch(() => cache.delete(key)); cache.set(key, { at: Date.now(), p }); return p;
 }
-export async function series(k, tf, deep) { const [iv, secs] = TF[tf], d = await bars(symOf(k), iv, deep); return tf === '4H' ? rollup(d, secs) : d; }
+export async function series(k, tf, deep) { return joined(await bars(symOf(k), TF[tf][0], deep || /^1(W|MO)$/.test(tf)), tf); }
 export async function pool(items, n, f) { const q = [...items]; await Promise.all(Array.from({ length: n }, async () => { for (let x; (x = q.shift()) !== undefined;) await f(x).catch(() => {}); })); }
 
 export const money = v => (v < 0 ? '−$' : '$') + Math.abs(Math.round(v)).toLocaleString('en-US');
 export const signed = (v, d = 1) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(d);
-export const year = t => new Date(t * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+// Daily and longer candles are stamped at midnight in London, so read them on that clock
+export const year = (t, tf) => new Date(t * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', ...(slow(tf) ? { timeZone: 'Europe/London' } : {}) });
 
 // How a result is judged. Keys come from stats() in bots.js.
 export const GRADE = {

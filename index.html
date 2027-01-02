@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
-<meta http-equiv="Content-Security-Policy" content="frame-src 'self' https://tradingflow-ad756.firebaseapp.com https://accounts.google.com https://s.tradingview.com https://www.tradingview.com https://*.tradingview.com; object-src 'none'; base-uri 'self';"/>
+<meta http-equiv="Content-Security-Policy" content="frame-src 'self' https://tradingflow-ad756.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self';"/>
 <title>TradingFlow | Build and test trading bots in plain words</title>
 <script>
 // The home page opens on a clip of the chase, so ask for it before anything else. Fetched whole because iPhones will not stream it from this host
@@ -19,6 +19,9 @@
 <link rel="modulepreload" href="today.js"/>
 <link rel="modulepreload" href="sync.js"/>
 <link rel="modulepreload" href="lab.js"/>
+<link rel="modulepreload" href="boxes.js"/>
+<script type="module" src="draw.js"></script>
+<script type="module" src="find.js"></script>
 <link rel="modulepreload" href="engine.js"/>
 <link rel="modulepreload" href="home-scene.js"/>
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml"/>
@@ -55,8 +58,7 @@ firebase.initializeApp(firebaseConfig);
 const _fbAuth = firebase.auth();
 const _fbDb   = firebase.firestore();
 </script>
-<script defer src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
-<script defer src="https://s3.tradingview.com/tv.js"></script>
+<script defer src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script src="setups.js"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -5152,60 +5154,106 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
     </div>
 
     <!-- ═══ CHART ═══ -->
+    <dialog id="fd" aria-label="Search markets">
+      <div class="fd-top"><input id="fd-q" type="search" role="combobox" aria-expanded="true" aria-controls="fd-list" placeholder="Search euro, gold, Bitcoin, Apple" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"/><button id="fd-x" aria-label="Close search">×</button></div>
+      <div class="fd-g" role="group" aria-label="Kind of market"><button data-g="">All</button><button data-g="Currencies">Currencies</button><button data-g="Crypto">Crypto</button><button data-g="Metals and oil">Metals and oil</button><button data-g="Indexes">Indexes</button><button data-g="Stocks">Stocks</button></div>
+      <ul id="fd-list" role="listbox" aria-label="Markets"></ul>
+    </dialog>
     <div class="page" id="page-chart">
       <!-- ── ABOVE FOLD: fills full viewport height ── -->
       <div id="chart-above-fold">
       <div class="ct">
-        <span id="ct-coin"></span>
-        <select class="ct-pair" aria-label="Market" id="chartPairSelect" onchange="updateChartPair()">
+        <button id="ct-find" aria-haspopup="dialog" title="Search markets"><span id="ct-coin"></span><b id="chartPair">Bitcoin</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
+        <select hidden id="chartPairSelect" aria-label="Market" onchange="updateChartPair()">
             <optgroup label="Currencies">
-              <option value="EURUSD">EUR/USD</option>
-              <option value="GBPUSD">GBP/USD</option>
-              <option value="USDJPY">USD/JPY</option>
-              <option value="USDCHF">USD/CHF</option>
-              <option value="AUDUSD">AUD/USD</option>
-              <option value="USDCAD">USD/CAD</option>
-              <option value="NZDUSD">NZD/USD</option>
-              <option value="GBPJPY">GBP/JPY</option>
-              <option value="EURJPY">EUR/JPY</option>
-              <option value="EURGBP">EUR/GBP</option>
-            </optgroup>
-            <optgroup label="Metals">
-              <option value="XAUUSD">XAU/USD (Gold)</option>
-              <option value="XAGUSD">XAG/USD (Silver)</option>
-            </optgroup>
-            <optgroup label="Indexes">
-              <option value="NAS100">NAS100</option>
-              <option value="SPX500">S&P 500</option>
-              <option value="DJI30">Dow Jones</option>
+              <option value="EURUSD" data-s="EURUSD=X">EUR/USD</option>
+              <option value="GBPUSD" data-s="GBPUSD=X">GBP/USD</option>
+              <option value="USDJPY" data-s="USDJPY=X">USD/JPY</option>
+              <option value="USDCHF" data-s="USDCHF=X">USD/CHF</option>
+              <option value="AUDUSD" data-s="AUDUSD=X">AUD/USD</option>
+              <option value="USDCAD" data-s="USDCAD=X">USD/CAD</option>
+              <option value="NZDUSD" data-s="NZDUSD=X">NZD/USD</option>
+              <option value="EURGBP" data-s="EURGBP=X">EUR/GBP</option>
+              <option value="EURJPY" data-s="EURJPY=X">EUR/JPY</option>
+              <option value="GBPJPY" data-s="GBPJPY=X">GBP/JPY</option>
+              <option value="EURAUD" data-s="EURAUD=X">EUR/AUD</option>
+              <option value="EURCAD" data-s="EURCAD=X">EUR/CAD</option>
+              <option value="EURCHF" data-s="EURCHF=X">EUR/CHF</option>
+              <option value="EURNZD" data-s="EURNZD=X">EUR/NZD</option>
+              <option value="GBPAUD" data-s="GBPAUD=X">GBP/AUD</option>
+              <option value="GBPCAD" data-s="GBPCAD=X">GBP/CAD</option>
+              <option value="GBPCHF" data-s="GBPCHF=X">GBP/CHF</option>
+              <option value="GBPNZD" data-s="GBPNZD=X">GBP/NZD</option>
+              <option value="AUDJPY" data-s="AUDJPY=X">AUD/JPY</option>
+              <option value="AUDCAD" data-s="AUDCAD=X">AUD/CAD</option>
+              <option value="AUDCHF" data-s="AUDCHF=X">AUD/CHF</option>
+              <option value="AUDNZD" data-s="AUDNZD=X">AUD/NZD</option>
+              <option value="CADJPY" data-s="CADJPY=X">CAD/JPY</option>
+              <option value="CADCHF" data-s="CADCHF=X">CAD/CHF</option>
+              <option value="CHFJPY" data-s="CHFJPY=X">CHF/JPY</option>
+              <option value="NZDJPY" data-s="NZDJPY=X">NZD/JPY</option>
+              <option value="NZDCAD" data-s="NZDCAD=X">NZD/CAD</option>
+              <option value="NZDCHF" data-s="NZDCHF=X">NZD/CHF</option>
+              <option value="USDMXN" data-s="USDMXN=X">USD/MXN</option>
+              <option value="USDZAR" data-s="USDZAR=X">USD/ZAR</option>
+              <option value="USDSEK" data-s="USDSEK=X">USD/SEK</option>
+              <option value="USDNOK" data-s="USDNOK=X">USD/NOK</option>
+              <option value="USDSGD" data-s="USDSGD=X">USD/SGD</option>
             </optgroup>
             <optgroup label="Crypto">
-              <option value="BTCUSD" selected>BTC/USD</option>
-              <option value="ETHUSD">ETH/USD</option>
-              <option value="SOLUSD">SOL/USD</option>
+              <option value="BTCUSD" data-s="BTC-USD" selected>Bitcoin</option>
+              <option value="ETHUSD" data-s="ETH-USD">Ethereum</option>
+              <option value="SOLUSD" data-s="SOL-USD">Solana</option>
+              <option value="XRPUSD" data-s="XRP-USD">XRP</option>
+              <option value="DOGEUSD" data-s="DOGE-USD">Dogecoin</option>
+              <option value="ADAUSD" data-s="ADA-USD">Cardano</option>
+              <option value="BNBUSD" data-s="BNB-USD">BNB</option>
+              <option value="LTCUSD" data-s="LTC-USD">Litecoin</option>
+              <option value="LINKUSD" data-s="LINK-USD">Chainlink</option>
+              <option value="AVAXUSD" data-s="AVAX-USD">Avalanche</option>
+            </optgroup>
+            <optgroup label="Metals and oil">
+              <option value="XAUUSD" data-s="GC=F" data-n="Gold futures" data-w="xau metal">Gold</option>
+              <option value="XAGUSD" data-s="SI=F" data-n="Silver futures" data-w="xag metal">Silver</option>
+              <option value="USOIL" data-s="CL=F" data-n="US crude oil futures" data-w="wti energy">Oil</option>
+            </optgroup>
+            <optgroup label="Indexes">
+              <option value="SPX500" data-s="ES=F" data-n="500 big US companies" data-w="spx es us500">S&amp;P 500</option>
+              <option value="NAS100" data-s="NQ=F" data-n="100 big tech-heavy companies" data-w="ndx nq us100">Nasdaq</option>
+              <option value="DJI30" data-s="YM=F" data-n="30 big US companies" data-w="ym us30">Dow Jones</option>
+              <option value="US2000" data-s="RTY=F" data-n="Smaller US companies" data-w="rty">Russell 2000</option>
             </optgroup>
             <optgroup label="Stocks">
-              <option value="AAPL">AAPL (Apple)</option>
-              <option value="MSFT">MSFT (Microsoft)</option>
-              <option value="NVDA">NVDA (nvidia)</option>
-              <option value="TSLA">TSLA (Tesla)</option>
-              <option value="AMZN">AMZN (Amazon)</option>
-              <option value="GOOGL">GOOGL (Google)</option>
-              <option value="META">META (Meta)</option>
+              <option value="AAPL" data-s="AAPL">Apple</option>
+              <option value="MSFT" data-s="MSFT">Microsoft</option>
+              <option value="NVDA" data-s="NVDA">Nvidia</option>
+              <option value="TSLA" data-s="TSLA">Tesla</option>
+              <option value="AMZN" data-s="AMZN">Amazon</option>
+              <option value="GOOGL" data-s="GOOGL">Google</option>
+              <option value="META" data-s="META">Meta</option>
+              <option value="AMD" data-s="AMD">AMD</option>
+              <option value="NFLX" data-s="NFLX">Netflix</option>
+              <option value="PLTR" data-s="PLTR">Palantir</option>
+              <option value="COIN" data-s="COIN">Coinbase</option>
+              <option value="GME" data-s="GME">GameStop</option>
+              <option value="SPY" data-s="SPY">S&amp;P 500 fund</option>
+              <option value="QQQ" data-s="QQQ">Nasdaq 100 fund</option>
             </optgroup>
           </select>
-        <span id="chartPair" hidden>BTC/USD</span>
         <span class="ct-price"><b id="chartPrice">–</b> <span id="chartChange"></span></span>
         <div class="ct-tfs" role="group" aria-label="Timeframe">
-          <button class="ct-tf" onclick="setTF(this,'1M')">1m</button>
-          <button class="ct-tf active" onclick="setTF(this,'5M')">5m</button>
-          <button class="ct-tf" onclick="setTF(this,'15M')">15m</button>
-          <button class="ct-tf" onclick="setTF(this,'1H')">1h</button>
-          <button class="ct-tf" onclick="setTF(this,'4H')">4h</button>
-          <button class="ct-tf" onclick="setTF(this,'1D')">1D</button>
+          <button class="ct-tf" data-tf="1M" onclick="setTF(this,'1M')">1m</button>
+          <button class="ct-tf active" data-tf="5M" onclick="setTF(this,'5M')">5m</button>
+          <button class="ct-tf" data-tf="15M" onclick="setTF(this,'15M')">15m</button>
+          <button class="ct-tf" data-tf="1H" onclick="setTF(this,'1H')">1h</button>
+          <button class="ct-tf" data-tf="4H" onclick="setTF(this,'4H')">4h</button>
+          <button class="ct-tf" data-tf="1D" onclick="setTF(this,'1D')">Day</button>
+          <button class="ct-tf" data-tf="1W" onclick="setTF(this,'1W')">Week</button>
+          <button class="ct-tf" data-tf="1MO" onclick="setTF(this,'1MO')">Month</button>
         </div>
         <div class="ct-end">
-          <div class="ct-lab" role="group" aria-label="Trading tools"><button data-lab="scan" aria-pressed="false">Scan</button><button data-lab="bots" aria-pressed="false">Bots</button><button data-lab="make" aria-pressed="false">Create</button></div>
+          <button id="ct-draw" class="ct-b" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg><span>Draw</span></button>
+          <button id="ct-fs" class="ct-b" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Full screen</span></button>
           <details class="ct-tools">
             <summary>Tools</summary>
             <div class="ct-menu">
@@ -5215,7 +5263,7 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
               <button id="markSetupBtn" onclick="openMarkSetup()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Save this chart with a note</button>
               <button id="soundBtn" onclick="toggleSound()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4zM15.500 8.500a5 5 0 010 7"/></svg>Sound: <span id="sound-label">On</span></button>
               <button id="ctMoreBtn" onclick="showChartMore();this.closest('details').open=false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Ask about this chart</button>
-              <button id="tvBarBtn" onclick="toggleTVBar();this.closest('details').open=false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18M7 14l4-4 3 3 5-6"/></svg><span id="tvBarText">Show indicators and chart styles</span></button>
+              <div class="ct-ind" role="group" aria-label="Lines on the chart"><b>Lines on the chart</b><div><button data-ind="ema9" aria-pressed="false" onclick="toggleIndicator('ema9')">Fast average</button><button data-ind="ema21" aria-pressed="false" onclick="toggleIndicator('ema21')">Slow average</button><button data-ind="ema200" aria-pressed="false" onclick="toggleIndicator('ema200')">200 average</button><button data-ind="bb" aria-pressed="false" onclick="toggleIndicator('bb')">Bands</button><button data-ind="rsi" aria-pressed="false" onclick="toggleIndicator('rsi')">RSI</button></div></div>
               <div class="ct-lay" role="group" aria-label="Charts on screen">Charts on screen
                 <button class="layout-btn active" id="layout-btn-1" onclick="setChartLayout(1)">1</button><button class="layout-btn" id="layout-btn-2" onclick="setChartLayout(2)">2</button><button class="layout-btn" id="layout-btn-4" onclick="setChartLayout(4)">4</button>
               </div>
@@ -5239,19 +5287,6 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
 
       <!-- AI chart view -->
       <div id="ai-chart-view" style="flex:1;display:flex;flex-direction:column;min-height:0;position:relative">
-      <!-- Scan, Bots and Backtest: see lab.js -->
-      <aside id="lab" aria-label="Scan, bots and backtest" hidden>
-        <button id="lab-x" aria-label="Close panel">×</button>
-        <b id="lab-title"></b>
-        <div id="lab-tabs" class="ct-lab"><button data-lab="scan">Scan</button><button data-lab="bots">Bots</button><button data-lab="make">Create</button></div>
-        <div id="lab-slot"></div>
-        <div id="lab-body" tabindex="-1"></div>
-      </aside>
-      <div id="lab-stage" hidden>
-        <div class="lab-bar"><b id="lab-cap"></b><span id="lab-now" aria-live="polite"></span><div><button class="lb-btn go" id="lab-again">Watch it trade</button><button class="lb-btn" id="lab-live">Live chart</button></div></div>
-        <div id="lab-chart"></div>
-      </div>
-
       <!-- ══════════════════════════════════════
            PROP FIRM DEMO ACCOUNT BAR
       ══════════════════════════════════════ -->
@@ -5381,14 +5416,17 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
       </div>
 
         <div id="multi-chart-grid">
-        <!-- Main Chart — TradingView real-time widget -->
+        <!-- Main chart: our own candles, see initChart -->
         <div id="markup-chart-wrap" class="chart-cell">
-          <div id="tv-widget-container" style="position:absolute;inset:0;width:100%;height:100%;z-index:1"></div>
-          <div id="markup-chart" style="display:none"></div>
+          <div id="markup-chart"></div>
           <canvas id="markup-canvas" style="position:absolute;inset:0;pointer-events:none;z-index:2;display:none"></canvas>
-          <canvas id="draw-canvas" style="position:absolute;inset:0;pointer-events:none;z-index:3;display:none"></canvas>
           <div id="markup-legend" style="display:none"></div>
-          <div id="ohlc-info-bar" style="display:none"></div>
+          <div id="dr-bar" role="toolbar" aria-label="Drawing tools" hidden></div>
+          <div id="lab-stage" hidden>
+            <div class="lab-bar"><b id="lab-cap"></b><span id="lab-now" aria-live="polite"></span><div><button class="lb-btn go" id="lab-again">Watch it trade</button><button class="lb-btn" id="lab-live">Live chart</button></div></div>
+            <div id="lab-chart"></div>
+          </div>
+          <div id="ct-say"><div id="ohlc-info-bar"></div><div id="bot-watch" aria-live="polite"></div></div>
           <!-- Strategy Live Overlay (scanning status, bottom-left) -->
           <div id="st-chart-overlay">
             <div class="st-co-strategy" id="st-co-strategy">ORB strategy</div>
@@ -5502,6 +5540,11 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
           </div>
         </div>
         </div><!-- /multi-chart-grid -->
+      <!-- Bots, Create, Scan and Backtest, full width under the chart: see lab.js -->
+      <div id="lab" role="region" aria-label="Your bots">
+        <div id="lab-tabs" role="group" aria-label="Trading tools"><button data-lab="bots" aria-pressed="false">Bots</button><button data-lab="make" aria-pressed="false">Create<span> a bot</span></button><button data-lab="scan" aria-pressed="false">Scan<span> the market</span></button></div>
+        <div id="lab-body" tabindex="-1"></div>
+      </div>
       </div><!-- /ai-chart-view -->
       <!-- ── SCROLL FOR MORE HINT ── -->
       <div id="chart-scroll-hint">
@@ -6578,16 +6621,6 @@ import time; time.sleep(60)  # run for 60 seconds</pre></div>
    ARCADE BACKGROUND ANIMATION
 ═══════════════════════════════════════ */
 /* ═══════════════════════════════════════
-   DRAW CANVAS VARIABLES (declared early to avoid TDZ)
-═══════════════════════════════════════ */
-var drawCanvas = null, drawCtx = null;
-var drawMode     = null;
-var userDrawings = [];
-var _drawInProg  = null;
-var _dcEventsOK  = false;
-var _drawWrap    = null;
-
-/* ═══════════════════════════════════════
    DATA
 ═══════════════════════════════════════ */
 /* ── COMMUNITY STRATEGY LIBRARY DATA ── */
@@ -6812,7 +6845,7 @@ function goPage(id){
 // Menu links and shared URLs: #chart, #chart=EURUSD, #strategies, #bots
 window.tfRoute = function(hash){
   const [key, pair] = String(hash||'').split('=');
-  if(key === 'chart' && pair && BASE_PRICES[pair]){
+  if(key === 'chart' && pair && YAHOO_SYM[pair]){
     const sel = document.getElementById('chartPairSelect');
     if([...sel.options].some(o=>o.value === pair)){ sel.value = pair; currentPair = pair; }
     if(activePage() === 'page-chart'){ updateChartPair(); return; }
@@ -7670,26 +7703,8 @@ function buildPnLChart(){
 /* ═══════════════════════════════════════
    CHART ENGINE + LIVE DATA + AI MARKUP
 ═══════════════════════════════════════ */
-let tvWidget = null, currentTF = '5M', currentPair = 'BTCUSD';
+let currentTF = '5M', currentPair = 'BTCUSD';
 
-/* ══════════════════════════════════════════
-   TRADINGVIEW WIDGET — real-time live chart
-══════════════════════════════════════════ */
-const TV_SYMBOLS = {
-  EURUSD:'OANDA:EURUSD',    GBPUSD:'OANDA:GBPUSD',    USDJPY:'OANDA:USDJPY',
-  USDCHF:'OANDA:USDCHF',    AUDUSD:'OANDA:AUDUSD',    USDCAD:'OANDA:USDCAD',
-  NZDUSD:'OANDA:NZDUSD',    GBPJPY:'OANDA:GBPJPY',    EURJPY:'OANDA:EURJPY',
-  EURGBP:'OANDA:EURGBP',    XAUUSD:'OANDA:XAUUSD', XAGUSD:'OANDA:XAGUSD',
-  NAS100:'CAPITALCOM:US100', SPX500:'CAPITALCOM:US500', DJI30:'CAPITALCOM:US30',
-  BTCUSD:'COINBASE:BTCUSD', ETHUSD:'COINBASE:ETHUSD', SOLUSD:'COINBASE:SOLUSD',
-  AAPL:'NASDAQ:AAPL', MSFT:'NASDAQ:MSFT', NVDA:'NASDAQ:NVDA',
-  TSLA:'NASDAQ:TSLA', AMZN:'NASDAQ:AMZN', GOOGL:'NASDAQ:GOOGL', META:'NASDAQ:META',
-};
-const TV_TF = { '1M':'1','5M':'5','15M':'15','1H':'60','4H':'240','1D':'D' };
-
-// The chart's own toolbar repeats our market and time buttons, so it stays hidden until asked for
-function tvBarOn(){ try{ return localStorage.getItem('tf_tv_bar')==='1'; }catch(e){ return false; } }
-function toggleTVBar(){ try{ localStorage.setItem('tf_tv_bar', tvBarOn()?'0':'1'); }catch(e){} loadTVWidget(currentPair, currentTF); }
 // Chart reading, notes, questions and practice trades sit under the chart and open from Tools
 function showChartMore(id){
   document.body.classList.add('ct-more');
@@ -7698,44 +7713,6 @@ function showChartMore(id){
   if(!id) document.getElementById('ai-chat-input')?.focus({preventScroll:true});
 }
 
-function loadTVWidget(pair, tf){
-  const container = document.getElementById('tv-widget-container');
-  if(!container) return;
-  container.innerHTML = '';
-  const sym = TV_SYMBOLS[pair] || ('FX:'+pair);
-  const interval = TV_TF[tf] || '5';
-  // Detect light/dark mode
-  const theme = document.body.classList.contains('light') ? 'light' : 'dark', full = tvBarOn();
-  document.getElementById('tvBarText').textContent = full ? 'Hide indicators and chart styles' : 'Show indicators and chart styles';
-  try{
-    tvWidget = new TradingView.widget({
-      autosize: true,
-      symbol: sym,
-      interval: interval,
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Etc/UTC',
-      theme: theme,
-      style: '1',
-      locale: 'en',
-      toolbar_bg: theme==='dark' ? '#04101f' : '#f3f6fb',
-      enable_publishing: false,
-      hide_top_toolbar: !full,
-      hide_legend: false,
-      withdateranges: full,
-      allow_symbol_change: false,
-      details: false,
-      hotlist: false,
-      calendar: false,
-      container_id: 'tv-widget-container',
-    });
-    // Update price display from TV widget (best-effort)
-    setLiveSource('TRADINGVIEW LIVE');
-    setLiveBadge('live');
-    hideChartLoader();
-  }catch(e){
-    // TradingView script not loaded yet — retry once
-    setTimeout(()=>loadTVWidget(pair, tf), 800);
-  }
-}
 let aiMarkups = { bos:[], zones:[], choch:[], returnStatus:null, entryReady:false, entry:null, sl:null, tp:null, obs:[], fvgs:[], liquidity:[] };
 let priceLines = [];
 let liveCandles = [];
@@ -7776,15 +7753,7 @@ const TV_INTERVAL = {
 };
 
 // Yahoo Finance ticker map — free real market data, no API key needed
-const YAHOO_SYM = {
-  EURUSD:'EURUSD=X', GBPUSD:'GBPUSD=X', USDJPY:'USDJPY=X',
-  USDCHF:'USDCHF=X', AUDUSD:'AUDUSD=X', USDCAD:'USDCAD=X',
-  NZDUSD:'NZDUSD=X', GBPJPY:'GBPJPY=X', EURJPY:'EURJPY=X',
-  EURGBP:'EURGBP=X', XAUUSD:'GC=F',     XAGUSD:'SI=F',
-  NAS100:'NQ=F',     SPX500:'ES=F',      DJI30:'YM=F',
-  BTCUSD:'BTC-USD',  ETHUSD:'ETH-USD',   SOLUSD:'SOL-USD',
-  AAPL:'AAPL', MSFT:'MSFT', NVDA:'NVDA', TSLA:'TSLA', AMZN:'AMZN', GOOGL:'GOOGL', META:'META',
-};
+const YAHOO_SYM = Object.fromEntries([...document.querySelectorAll('#chartPairSelect option')].map(o=>[o.value, o.dataset.s]));
 const YAHOO_TF = {
   '1M':'1m','5M':'5m','15M':'15m','1H':'1h','4H':'1h','1D':'1d'
 };
@@ -7808,7 +7777,7 @@ const VOLATILITY = {
   BTCUSD:380,ETHUSD:22,SOLUSD:2.8,
   AAPL:1.8, MSFT:2.2, NVDA:3.5, TSLA:6.0, AMZN:2.5, GOOGL:2.0, META:5.0,
 };
-const TF_SECS = {'1M':60,'5M':300,'15M':900,'1H':3600,'4H':14400,'1D':86400};
+const TF_SECS = {'1M':60,'5M':300,'15M':900,'1H':3600,'4H':14400,'1D':86400,'1W':604800,'1MO':2678400};
 
 /* ── SEEDED SIMULATION HISTORY ── */
 function seededRand(seed){ let s=seed%2147483647;return()=>{s=s*16807%2147483647;return(s-1)/2147483646}; }
@@ -7836,8 +7805,7 @@ function setLiveBadge(mode){
 /* ── PRICE DISPLAY UPDATE ── */
 let _lastDisplayPrice = null;
 function updatePriceDisplay(price){
-  const p=VOLATILITY[currentPair]||0.001;
-  const dp=p<0.01?5:p<1?3:1;
+  const dp=chartDec(currentPair);
   const fmt=price.toLocaleString('en-US',{minimumFractionDigits:dp,maximumFractionDigits:dp});
   const el=document.getElementById('chartPrice');
   if(el){
@@ -7851,7 +7819,7 @@ function updatePriceDisplay(price){
   // Change since yesterday's close, not since the last tick
   const chEl=document.getElementById('chartChange');
   if(chEl && _chartDay!=null){
-    chEl.textContent=(_chartDay>=0?'+':'−')+Math.abs(_chartDay).toFixed(2)+'% today'+(/^XA/.test(currentPair)?' (futures price)':'');
+    chEl.innerHTML=(_chartDay>=0?'+':'−')+Math.abs(_chartDay).toFixed(2)+'%<span class="ct-today"> today</span>'+(/=F$/.test(YAHOO_SYM[currentPair])?'<span class="ct-fut"> (futures price)</span>':'');
     chEl.className=_chartDay>=0?'tf-up':'tf-down';
   }
   _lastDisplayPrice=price;
@@ -7990,31 +7958,30 @@ async function fetchYahooData(yahooUrl){
 
 async function fetchYahooHistory(pair, tf){
   const sym = YAHOO_SYM[pair]; if(!sym) return null;
-  const interval = {'1M':'1m','5M':'5m','15M':'15m','30M':'15m','1H':'60m','4H':'60m','1D':'1d'}[tf] || '60m';
+  const interval = {'1M':'1m','5M':'5m','15M':'15m','30M':'15m','1H':'60m','4H':'60m','1D':'1d','1W':'1d','1MO':'1d'}[tf] || '60m';
   try{
-    const r = await fetch('/api/candles?symbol=' + encodeURIComponent(sym) + '&interval=' + interval, {signal:AbortSignal.timeout(15000)});
+    const r = await fetch('/api/candles?symbol=' + encodeURIComponent(sym) + '&interval=' + interval + (/^1(W|MO)$/.test(tf) ? '&deep=1' : ''), {signal:AbortSignal.timeout(15000)});
     if(!r.ok) throw new Error('candles ' + r.status);
     const d = await r.json();
     const out = d.t.map((t,i)=>({time:t, open:d.o[i], high:d.h[i], low:d.l[i], close:d.c[i]}));
     if(out.length < 5) throw new Error('too few bars');
-    const n = {'4H':4,'30M':2}[tf];
-    return (n ? rollupCandles(out, n) : out).slice(-500);
+    return (/^(30M|4H|1W|1MO)$/.test(tf) ? rollupCandles(out, tf) : out).slice(-600);
   }catch(e){ console.warn('[candles]', pair, tf, e.message); return null; }
 }
 
-function rollupCandles(candles, n){
-  // Merge every n bars into one (used for 4H from 1H data)
+/* Where a bigger candle starts: same as barStart in bots.js. Weeks start on Monday. */
+function barStart(t, tf){
+  const d = t % 86400 === 82800 ? t + 3600 : t; // currency days are stamped 23:00 in summer
+  if(tf === '1W') return (Math.floor((Math.floor(d/86400) + 3)/7)*7 - 3)*86400;
+  if(tf === '1MO'){ const x = new Date(d*1000); return Date.UTC(x.getUTCFullYear(), x.getUTCMonth(), 1)/1000; }
+  const n = tf === '30M' ? 1800 : 14400; return Math.floor(t/n)*n;
+}
+function rollupCandles(candles, tf){
   const out = [];
-  for(let i=0;i<candles.length;i+=n){
-    const slice = candles.slice(i, i+n);
-    if(!slice.length) continue;
-    out.push({
-      time:  slice[0].time,
-      open:  slice[0].open,
-      high:  Math.max(...slice.map(c=>c.high)),
-      low:   Math.min(...slice.map(c=>c.low)),
-      close: slice[slice.length-1].close,
-    });
+  for(const c of candles){
+    const t = barStart(c.time, tf), last = out[out.length-1];
+    if(last && last.time === t){ last.high = Math.max(last.high, c.high); last.low = Math.min(last.low, c.low); last.close = c.close; }
+    else out.push({time:t, open:c.open, high:c.high, low:c.low, close:c.close});
   }
   return out;
 }
@@ -8374,15 +8341,18 @@ async function fetchRealCurrentPrice(pair){
 let _liveTickPrice  = 0;
 let _liveTickPair   = '';
 let _lastRealTickMs = 0;
+let _liveTickAt     = 0;
 let _chartLoopInt   = null;
 let _liveTickInt    = null;
 
 /* ─── Single price writer — all data sources call this ─── */
-function queueTick(price){
+function queueTick(price, at){
   if(!price||!isFinite(price)||price<=0) return;
   _liveTickPrice  = price;
+  _liveTickAt     = at || Date.now()/1000;
   _lastRealTickMs = Date.now();
   _renderTick();   // render immediately on real data
+  window._tfPrice = price; dispatchEvent(new Event('tf-price'));
 }
 function pushTick(price){ queueTick(price); }
 function startLiveTickEngine(pair){ _liveTickPair=pair; }
@@ -8395,8 +8365,10 @@ function _renderTick(){
   let p = _liveTickPrice;
   if(!p||p<=0) return;
   const tfSecs = TF_SECS[currentTF]||300;
-  const barTime = Math.floor(Date.now()/1000/tfSecs)*tfSecs;
   const last    = liveCandles[liveCandles.length-1];
+  if(last && _liveTickAt < last.time) return; // older than the candle on screen
+  // 4-hour candles sit on the clock. The rest count on from the last candle, because stocks open on the half hour.
+  const big = /^(4H|1W|1MO)$/.test(currentTF), from = last && !big ? last.time : 0, barTime = big ? barStart(_liveTickAt, currentTF) : from + Math.floor((_liveTickAt - from)/tfSecs)*tfSecs;
   let candle;
   const isNewBar = !last||barTime>last.time;
   if(isNewBar){
@@ -8412,27 +8384,11 @@ function _renderTick(){
   try{ markupSeries.update(candle); }catch(e){
     try{ markupSeries.setData(liveCandles.slice(-500)); }catch(_){}
   }
-  if(isNewBar && markupChart) try{ markupChart.timeScale().scrollToRealTime(); }catch(_){}
   updatePriceDisplay(p);
   if(typeof lsRunning!=='undefined'&&lsRunning&&typeof lsCheckExitOnPrice==='function')
     try{lsCheckExitOnPrice(candle);}catch(_){}
   if(typeof lsPosition!=='undefined'&&lsPosition&&typeof lsUpdateHUD==='function')
     try{lsUpdateHUD(p);}catch(_){}
-}
-
-/* ─── Chart loop: regime-based realistic walk, guarantees movement ─── */
-function startChartLoop(pair, tf){
-  stopChartLoop();
-  _liveTickPair = pair;
-  // Heartbeat: re-renders latest real price every 100ms so the current
-  // candle stays visually current (no sim — only moves on real ticks).
-  _chartLoopInt = setInterval(()=>{
-    if(currentPair!==pair) return;
-    if(_lastRealTickMs > 0) _renderTick(); // only render when we have real data
-  }, 100);
-}
-function stopChartLoop(){
-  if(_chartLoopInt){clearInterval(_chartLoopInt);_chartLoopInt=null;}
 }
 
 /* ── Poll real price every 8s and sync the tick engine ── */
@@ -8456,116 +8412,73 @@ function stopRealPricePoll(){
    Strategy draws markers/lines directly onto markupSeries.
 ════════════════════════════════════════════════════════════ */
 
-function initChart(candles){
-  const wrap = document.getElementById('markup-chart-wrap');
-  const el   = document.getElementById('markup-chart');
-  if(!wrap||!el) return;
-  if(markupChart){ try{markupChart.remove();}catch(e){} markupChart=null; markupSeries=null; }
-  markupPriceLines=[];
-
-  const W = wrap.clientWidth  || window.innerWidth  || 400;
-  const H = wrap.clientHeight || window.innerHeight * 0.6 || 360;
-
-  markupChart = LightweightCharts.createChart(el, {
-    width:W, height:H,
-    layout:{ background:{type:'solid',color:'#030012'}, textColor:'rgba(180,220,255,0.85)', fontSize:11 },
-    grid:{ vertLines:{color:'rgba(0,255,204,0.04)'}, horzLines:{color:'rgba(0,255,204,0.04)'} },
-    crosshair:{ mode:LightweightCharts.CrosshairMode.Normal,
-      vertLine:{color:'rgba(0,170,255,0.5)',width:1,style:LightweightCharts.LineStyle.Dashed,labelBackgroundColor:'#08001e'},
-      horzLine:{color:'rgba(0,170,255,0.5)',width:1,style:LightweightCharts.LineStyle.Dashed,labelBackgroundColor:'#08001e'} },
-    rightPriceScale:{
-      borderColor:'rgba(0,255,204,0.15)',
-      textColor:'rgba(0,255,204,0.85)',
-      minimumWidth:70,
-      scaleMargins:{ top:0.1, bottom:0.1 },
-      autoScale:true,
-      mode:LightweightCharts.PriceScaleMode.Normal,
-    },
-    timeScale:{
-      borderColor:'rgba(0,255,204,0.12)',
-      timeVisible:true,
-      secondsVisible:false,
-      rightOffset:12,
-      barSpacing:8,
-      shiftVisibleRangeOnNewBar:true,   // auto-scroll like a real market chart
-      tickMarkFormatter:(t)=>{
-        const d=new Date(t*1000);
-        return d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0');
-      },
-    },
-    handleScroll:{ mouseWheel:true, pressedMouseMove:true, horzTouchDrag:true, vertTouchDrag:false },
-    handleScale: { axisPressedMouseMove:true, mouseWheel:true, pinch:true },
-  });
-
-  markupSeries = markupChart.addCandlestickSeries({
-    upColor:'#00ffcc',     downColor:'#ff0055',
-    borderUpColor:'#00ffcc', borderDownColor:'#ff0055',
-    wickUpColor:'rgba(0,255,204,0.85)', wickDownColor:'rgba(255,0,85,0.85)',
-    priceLineVisible: true,                                  // ← live horizontal price line
-    priceLineSource:  LightweightCharts.PriceLineSource.LastBar,
-    priceLineWidth: 1,
-    priceLineColor: 'rgba(0,255,204,0.6)',
-    priceLineStyle: LightweightCharts.LineStyle.Dashed,
-    lastValueVisible: true,                                  // ← floating price tag on right axis
-  });
-
-  // Pair watermark
-  try{
-    markupChart.applyOptions({
-      watermark:{
-        visible:true, fontSize:48,
-        horzAlign:'center', vertAlign:'center',
-        color:'rgba(0,255,204,0.035)',
-        text: (currentPair||'BTC/USD').replace('USDT','').replace('USD','/USD').replace('//','/')
-      }
-    });
-  }catch(e){}
-
-  // Adaptive price precision per pair (real markets show right # of decimals)
-  const refPrice = candles?.length ? candles[candles.length-1].close : (BASE_PRICES[currentPair]||1);
-  let prec, minMove;
-  if(refPrice >= 1000)      { prec=2; minMove=0.01; }      // BTC/ETH/Gold/Indices
-  else if(refPrice >= 10)   { prec=2; minMove=0.01; }      // SOL/Silver
-  else if(refPrice >= 1)    { prec=4; minMove=0.0001; }    // EUR/GBP/USDCAD
-  else                       { prec=5; minMove=0.00001; }   // EURGBP/NZDUSD pip pairs
-  try{
-    markupSeries.applyOptions({ priceFormat:{ type:'price', precision:prec, minMove } });
-  }catch(e){}
-
-  if(candles?.length){ markupSeries.setData(candles); markupChart.timeScale().scrollToRealTime(); }
-
-  // Auto-resize when container changes
-  if(window._chartResizeObs) window._chartResizeObs.disconnect();
-  window._chartResizeObs = new ResizeObserver(()=>{
-    if(!markupChart) return;
-    const nW=wrap.clientWidth, nH=wrap.clientHeight;
-    if(nW>10&&nH>10) markupChart.resize(nW,nH);
-  });
-  window._chartResizeObs.observe(wrap);
-
-  // OHLC info bar on crosshair hover
-  markupChart.subscribeCrosshairMove(param=>{
-    const bar=document.getElementById('ohlc-info-bar');
-    if(!bar) return;
-    if(!param.time||!param.seriesData?.size){bar.style.display='none';return;}
-    const d=param.seriesData.get(markupSeries);
-    if(!d){bar.style.display='none';return;}
-    const ref=d.close;
-    const dp=ref>=1000?2:ref>=10?3:ref>=1?4:5;
-    const fmt=v=>v!=null?v.toFixed(dp):'—';
-    const chg=d.close-d.open, chgPct=chg/d.open*100;
-    const cc=chg>=0?'#00ffcc':'#ff0055';
-    const vd=volumeSeries?param.seriesData.get(volumeSeries):null;
-    const vs=vd?.value?'<span style="color:var(--soft)"> VOL </span><span style="color:var(--muted)">'+Intl.NumberFormat('en',{notation:'compact'}).format(Math.round(vd.value))+'</span>':'';
-    bar.style.display='flex';
-    bar.innerHTML=`<span style="color:var(--soft)">O </span><span style="color:var(--fg)">${fmt(d.open)}</span><span style="color:var(--soft)"> H </span><span style="color:var(--up)">${fmt(d.high)}</span><span style="color:var(--soft)"> L </span><span style="color:var(--down)">${fmt(d.low)}</span><span style="color:var(--soft)"> C </span><span style="color:var(--fg)">${fmt(d.close)}</span>${vs}<span style="color:${cc}"> ${chg>=0?'+':''}${fmt(chg)} (${chgPct>=0?'+':''}${chgPct.toFixed(2)}%)</span>`;
-  });
-
-  initDrawCanvas();
+const cssVar = n => getComputedStyle(document.body).getPropertyValue(n).trim();
+const chartDec = k => /(JPY|XAGUSD)$/.test(k) ? 3 : /^(XRP|DOGE|ADA)USD$/.test(k) ? 5 : /^(LINK|AVAX)USD$/.test(k) ? 3 : /^(BTC|ETH|SOL|BNB|LTC|XAU)USD$/.test(k) ? 2 : /(MXN|ZAR|SEK|NOK)$/.test(k) ? 4 : /^[A-Z]{6}$/.test(k) ? 5 : 2; // same as dec in botkit.js
+const slowTF = tf => TF_SECS[tf] >= 86400;
+const chartPhone = () => innerWidth <= 1000;
+/* Times are kept in UTC and shown in the visitor's own clock. Daily candles are named by their date. */
+function chartTime(t, tf, long){
+  const d = new Date(t * 1000);
+  if(slowTF(tf)) return d.toLocaleDateString('en-US', {month:'short', ...(tf === '1MO' ? {} : {day:'numeric'}), ...(long ? {year:'numeric'} : {}), timeZone:'Europe/London'});
+  return d.toLocaleString('en-US', {...(long ? {month:'short', day:'numeric'} : {}), hour:'numeric', minute:'2-digit'});
 }
+function chartPaint(){
+  const line = cssVar('--line'), soft = cssVar('--soft'), up = cssVar('--up'), down = cssVar('--down'), blue = cssVar('--blue');
+  return {
+    chart: { layout:{ background:{color:'transparent'}, textColor:soft, fontFamily:'Archivo, sans-serif', fontSize:12 },
+      grid:{ vertLines:{visible:false}, horzLines:{color:line + '55'} }, rightPriceScale:{borderColor:line}, timeScale:{borderColor:line},
+      crosshair:{ mode:0, vertLine:{color:soft, labelBackgroundColor:blue}, horzLine:{color:soft, labelBackgroundColor:blue} } },
+    candles: { upColor:up, downColor:down, wickUpColor:up, wickDownColor:down, borderVisible:false, priceLineColor:soft }
+  };
+}
+/* One candle chart, used for the main chart and the extra ones beside it */
+function makeCandleChart(el, pair, tf){
+  const look = chartPaint(), chart = LightweightCharts.createChart(el, {
+    ...look.chart, autoSize:true,
+    timeScale:{ ...look.chart.timeScale, timeVisible:!slowTF(tf), rightOffset:6, tickMarkFormatter:(t, type)=> slowTF(tf) ? (type === 0 ? String(new Date(t*1000).getUTCFullYear()) : chartTime(t, tf)) : type < 3 ? new Date(t*1000).toLocaleDateString('en-US', {month:'short', day:'numeric'}) : chartTime(t, tf) },
+    localization:{ timeFormatter:t=>chartTime(t, tf, true) },
+    handleScroll:{ mouseWheel:true, pressedMouseMove:true, horzTouchDrag:true, vertTouchDrag:false }
+  });
+  const dp = chartDec(pair), series = chart.addCandlestickSeries({ ...look.candles, priceFormat:{type:'price', precision:dp, minMove:10 ** -dp} });
+  return { chart, series };
+}
+function showLastBars(chart, n){ const k = chartPhone() ? 60 : 120; chart.timeScale().setVisibleLogicalRange({from:n - k, to:n + 6}); }
+/* The library loads on its own, so the first chart may have to wait for it */
+async function chartLibrary(){ for(let i = 0; i < 100 && !window.LightweightCharts; i++) await new Promise(r=>setTimeout(r, 100)); return !!window.LightweightCharts; }
+
+function initChart(){
+  const el = document.getElementById('markup-chart'); if(!el) return;
+  if(markupChart){ try{ markupChart.remove(); }catch(e){} }
+  markupPriceLines = []; indSeries = {};
+  const pair = currentPair, tf = currentTF, c = makeCandleChart(el, pair, tf);
+  markupChart = c.chart; markupSeries = c.series; window.liveChart = c;
+  // Point at a candle to read its four prices
+  markupChart.subscribeCrosshairMove(p=>{
+    const d = p.time && p.seriesData?.get(markupSeries), f = v=>v.toLocaleString('en-US', {minimumFractionDigits:chartDec(pair), maximumFractionDigits:chartDec(pair)});
+    _hoverText = d ? `<span>${chartTime(d.time, tf, true)}</span><span>Open ${f(d.open)}</span><span>High ${f(d.high)}</span><span>Low ${f(d.low)}</span><span>Close ${f(d.close)}</span>` : '';
+    chartStatus();
+  });
+  dispatchEvent(new Event('tf-chart'));
+}
+function repaintCharts(){
+  const look = chartPaint();
+  [window.liveChart, ..._extraCharts].forEach(c=>{ if(c?.chart){ c.chart.applyOptions(look.chart); c.series.applyOptions(look.candles); } });
+  renderIndicators(liveCandles); dispatchEvent(new Event('tf-candles'));
+}
+/* Says how fresh the last price is, worked out from the time the market gave with it */
+let _quoteAt = 0, _hoverText = '';
+function chartStatus(){
+  const el = document.getElementById('ohlc-info-bar'); if(!el) return;
+  if(_hoverText){ el.innerHTML = _hoverText; return; }
+  if(!_quoteAt){ el.textContent = ''; return; }
+  const age = Math.max(0, Date.now()/1000 - _quoteAt), mins = Math.round(age/60);
+  el.innerHTML = age < 150 ? '<span class="on">Live price</span>' : mins <= 45 ? `<span>Live market, ${mins} minutes behind</span>`
+    : `<span>Market closed. Last price ${new Date(_quoteAt*1000).toLocaleString('en-US', {weekday:'short', hour:'numeric', minute:'2-digit'})}</span>`;
+}
+setInterval(()=>{ if(!document.hidden && activePage()==='page-chart') chartStatus(); }, 10000);
 
 /* ═══════════════════════════════════════════════════
-   INDICATOR ENGINE — EMA, VWAP, BB, RSI, Volume
+   LINES ON THE CHART: averages, bands and RSI
 ═══════════════════════════════════════════════════ */
 function _ema(closes, period){
   const k=2/(period+1); let e=closes[0]; const r=[];
@@ -8596,112 +8509,34 @@ function _rsi(closes,period=14){
   }
   return r;
 }
-function _vwap(candles){
-  const r=[];let cpv=0,cv=0,ld='';
-  for(const c of candles){
-    const d=new Date(c.time*1000).toISOString().slice(0,10);
-    if(d!==ld){cpv=0;cv=0;ld=d;}
-    const v=c.volume||1,tp=(c.high+c.low+c.close)/3;
-    cpv+=tp*v;cv+=v;r.push(cpv/cv);
-  }
-  return r;
-}
-
-function _removeSeries(s){ if(s&&markupChart){try{markupChart.removeSeries(s);}catch(e){}} }
-
 function renderIndicators(candles){
-  if(!markupChart||!candles?.length) return;
-  const times=candles.map(c=>c.time);
-  const closes=candles.map(c=>c.close);
-  const vols=candles.map(c=>c.volume||0);
-  const hasVol=vols.some(v=>v>0);
-
-  // Volume
-  _removeSeries(volumeSeries); volumeSeries=null;
-  if(activeInds.has('vol')&&hasVol){
-    volumeSeries=markupChart.addHistogramSeries({
-      priceFormat:{type:'volume'},priceScaleId:'volume',
-      lastValueVisible:false,priceLineVisible:false,
-    });
-    markupChart.priceScale('volume').applyOptions({scaleMargins:{top:0.82,bottom:0}});
-    volumeSeries.setData(candles.map((c,i)=>({
-      time:c.time,value:vols[i]||0,
-      color:c.close>=c.open?'rgba(0,255,136,0.35)':'rgba(255,0,85,0.35)',
-    })));
+  if(!markupChart) return;
+  const on = candles?.length ? activeInds : new Set(), close = (candles||[]).map(c=>c.close), want = {};
+  const color = {ema9:cssVar('--blue'), ema21:cssVar('--amber'), ema200:cssVar('--fg'), bb:cssVar('--soft'), rsi:cssVar('--blue')};
+  [['ema9',9],['ema21',21],['ema200',200]].forEach(([k,p])=>{ if(on.has(k) && close.length > p) want[k] = [_ema(close,p).map((v,i)=>i < p - 1 ? null : v), {color:color[k], lineWidth:k==='ema200'?2:1.5}]; });
+  if(on.has('bb') && close.length >= 20){ const b = _bb(close); want.bbU = [b.u,{color:color.bb}]; want.bbM = [b.m,{color:color.bb, lineStyle:2}]; want.bbL = [b.l,{color:color.bb}]; }
+  if(on.has('rsi') && close.length > 15) want.rsi = [_rsi(close), {color:color.rsi, priceScaleId:'rsi'}];
+  for(const k in indSeries) if(!want[k]){ try{ markupChart.removeSeries(indSeries[k]); }catch(e){} delete indSeries[k]; }
+  for(const k in want){
+    const [v, o] = want[k], opt = {lineWidth:1, ...o, priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false};
+    if(!indSeries[k]){
+      indSeries[k] = markupChart.addLineSeries(opt);
+      if(k === 'rsi') [70,30].forEach(price=>indSeries.rsi.createPriceLine({price, color:color.bb, lineWidth:1, lineStyle:2, axisLabelVisible:false, title:'RSI '+price}));
+    } else indSeries[k].applyOptions(opt);
+    indSeries[k].setData(candles.map((c,i)=>v[i] == null ? {time:c.time} : {time:c.time, value:v[i]}));
   }
-
-  // EMAs
-  const emaConf={
-    ema9: {p:9,  color:'rgba(0,212,255,0.9)', w:1},
-    ema21:{p:21, color:'rgba(255,152,0,0.85)',w:1},
-    ema50:{p:50, color:'rgba(191,0,255,0.75)',w:1},
-    ema200:{p:200,color:'rgba(255,215,0,0.7)',w:2},
-  };
-  for(const[key,cfg] of Object.entries(emaConf)){
-    _removeSeries(emaSeries[key]); emaSeries[key]=null;
-    if(activeInds.has(key)&&closes.length>=cfg.p){
-      const vals=_ema(closes,cfg.p);
-      emaSeries[key]=markupChart.addLineSeries({color:cfg.color,lineWidth:cfg.w,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false});
-      emaSeries[key].setData(times.map((t,i)=>({time:t,value:vals[i]})));
-    }
-  }
-
-  // VWAP
-  _removeSeries(vwapSeries); vwapSeries=null;
-  if(activeInds.has('vwap')&&hasVol){
-    const vals=_vwap(candles);
-    vwapSeries=markupChart.addLineSeries({color:'rgba(255,255,255,0.65)',lineWidth:1,lineStyle:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
-    vwapSeries.setData(times.map((t,i)=>({time:t,value:vals[i]})));
-  }
-
-  // Bollinger Bands
-  for(const k of['bbU','bbM','bbL']){_removeSeries(bbSeries[k]);bbSeries[k]=null;}
-  if(activeInds.has('bb')&&closes.length>=20){
-    const{u,m,l}=_bb(closes);
-    const mk=(color,style)=>markupChart.addLineSeries({color,lineWidth:1,lineStyle:style||0,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
-    bbSeries.bbU=mk('rgba(68,136,255,0.6)');
-    bbSeries.bbM=mk('rgba(255,255,255,0.25)',2);
-    bbSeries.bbL=mk('rgba(68,136,255,0.6)');
-    const filt=(arr)=>times.map((t,i)=>arr[i]!=null?{time:t,value:arr[i]}:null).filter(Boolean);
-    bbSeries.bbU.setData(filt(u));
-    bbSeries.bbM.setData(filt(m));
-    bbSeries.bbL.setData(filt(l));
-  }
-
-  // RSI sub-chart
-  const rsiWrap=document.getElementById('rsi-sub-chart');
-  if(rsiChart){try{rsiChart.remove();}catch(e){} rsiChart=null;rsiSeries=null;}
-  if(rsiWrap) rsiWrap.style.display='none';
-  if(activeInds.has('rsi')&&closes.length>=14&&rsiWrap){
-    rsiWrap.style.display='block';
-    const el=document.getElementById('rsi-chart-el');
-    const W=el.clientWidth||300;
-    rsiChart=LightweightCharts.createChart(el,{
-      width:W,height:80,
-      layout:{background:{type:'solid',color:'#020010'},textColor:'rgba(180,220,255,0.6)',fontSize:9},
-      grid:{vertLines:{color:'rgba(0,255,204,0.03)'},horzLines:{color:'rgba(0,255,204,0.03)'}},
-      crosshair:{mode:LightweightCharts.CrosshairMode.Normal},
-      rightPriceScale:{borderColor:'rgba(0,255,204,0.1)',textColor:'rgba(255,68,136,0.6)',minimumWidth:46,scaleMargins:{top:0.1,bottom:0.1}},
-      timeScale:{visible:false,borderColor:'rgba(0,255,204,0.08)'},
-      handleScroll:false,handleScale:false,
-    });
-    rsiSeries=rsiChart.addLineSeries({color:'rgba(255,68,136,0.9)',lineWidth:1,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false});
-    const rsiVals=_rsi(closes);
-    rsiSeries.setData(times.map((t,i)=>rsiVals[i]!=null?{time:t,value:rsiVals[i]}:null).filter(Boolean));
-    [[70,'rgba(255,0,85,0.2)'],[30,'rgba(0,255,136,0.2)']].forEach(([v,c])=>{
-      const s=rsiChart.addLineSeries({color:c,lineWidth:1,lineStyle:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
-      s.setData([{time:times[0],value:v},{time:times[times.length-1],value:v}]);
-    });
-    new ResizeObserver(()=>{if(rsiChart&&el.clientWidth>10)rsiChart.resize(el.clientWidth,80);}).observe(el);
-  }
+  // RSI gets its own strip along the bottom
+  if(want.rsi) markupChart.priceScale('rsi').applyOptions({scaleMargins:{top:.8, bottom:.02}});
+  markupSeries.priceScale().applyOptions({scaleMargins:{top:.12, bottom:want.rsi ? .25 : .08}});
 }
 
 function toggleIndicator(key){
-  const btn=document.getElementById('ind-'+key);
-  if(activeInds.has(key)){activeInds.delete(key);if(btn)btn.classList.remove('active');}
-  else{activeInds.add(key);if(btn)btn.classList.add('active');}
-  renderIndicators(liveCandles);
+  if(activeInds.has(key)) activeInds.delete(key); else activeInds.add(key);
+  try{ localStorage.setItem('tf_lines', JSON.stringify([...activeInds])); }catch(e){}
+  markIndicators(); renderIndicators(liveCandles);
 }
+function markIndicators(){ document.querySelectorAll('[data-ind]').forEach(b=>b.setAttribute('aria-pressed', activeInds.has(b.dataset.ind))); }
+document.addEventListener('DOMContentLoaded', markIndicators);
 
 /* pushTick — legacy callers forward into queueTick (single chart loop owns rendering) */
 function pushTick(price){ queueTick(price); }
@@ -8718,40 +8553,39 @@ async function loadChart(){
   document.getElementById('api-key-prompt').style.display='none';
   try{ initAIChat(); }catch(_){}
   const pair=currentPair, tf=currentTF, still=()=>currentPair===pair&&currentTF===tf;
-
-  // What you see: TradingView. What the chart reader and practice account use:
-  // our own candles for the same market.
-  showChartLoader('Loading the live chart');
-  loadTVWidget(pair, tf);
-
-  liveCandles = []; _liveTickPrice = 0; _lastRealTickMs = 0; _chartDay = null;
+  showChartLoader('Loading the live chart', 'Getting real market prices');
+  liveCandles = []; _liveTickPrice = 0; window._tfPrice = 0; _liveTickPair = pair; _chartDay = null; _quoteAt = 0; _hoverText = ''; chartStatus();
   document.getElementById('chartPrice').textContent = '–';
   document.getElementById('chartChange').textContent = '';
-  try{ initChart([]); }catch(_){}
-  startChartLoop(pair, tf);
+  if(!await chartLibrary()){ if(still()) showChartLoader('The chart did not load', 'Check your connection, then reload the page'); return; }
+  if(!still()) return;
+  initChart(); loadExtraCharts();
 
   const history = async first=>{
     const rc = await fetchYahooHistory(pair, tf);
-    if(!rc || !still()) return;
+    if(!still()) return;
+    if(!rc){ if(first) showChartLoader('Prices did not load', 'Pick the time again to retry'); return; }
     liveCandles = rc;
     if(first && typeof lsRunning!=='undefined' && lsRunning) lsLastProcessedCount = Math.max(0, rc.length-1);
-    _lastRealTickMs = Date.now();
-    if(markupSeries) try{ markupSeries.setData(rc); if(first) markupChart.timeScale().scrollToRealTime(); }catch(e){}
-    try{ renderIndicators(liveCandles); }catch(e){}
+    markupSeries.setData(rc);
+    if(first || document.getElementById('chart-live-loader').classList.contains('active')) showLastBars(markupChart, rc.length);
+    hideChartLoader();
+    if(_liveTickPrice && _quoteAt) queueTick(_liveTickPrice, _quoteAt);
+    try{ renderIndicators(liveCandles); }catch(e){ console.warn('[lines]', e.message); }
+    dispatchEvent(new Event('tf-candles'));
   };
   const quote = async ()=>{
     try{
       const q = (await fetchQuotes([pair]))[pair];
       if(!q || !still()) return;
-      _chartDay = q.changePct; _liveTickPrice = q.price;
-      updatePriceDisplay(q.price);
-      if(liveCandles.length) queueTick(q.price);
+      _chartDay = q.changePct; _liveTickPrice = q.price; _quoteAt = q.marketTime || 0;
+      updatePriceDisplay(q.price); chartStatus();
+      if(liveCandles.length && _quoteAt) queueTick(q.price, _quoteAt);
     }catch(e){}
   };
   const showing = ()=>!document.hidden && activePage()==='page-chart';
-  _chartFeedInt  = setInterval(()=>{ if(showing()) history(false); }, 60000);
-  _chartQuoteInt = setInterval(()=>{ if(showing()) quote(); }, 20000);
-  startLiveTickEngine(pair, tf);
+  _chartFeedInt  = setInterval(()=>{ if(showing()){ history(false); loadExtraCharts(); } }, 45000);
+  _chartQuoteInt = setInterval(()=>{ if(showing()) quote(); }, 10000);
   await Promise.all([history(true), quote()]);
 }
 
@@ -9144,23 +8978,17 @@ stopLive = function(){
   stopRealPricePoll();
   stopBinanceFiatWS();
   stopMultiFetch();
-  stopChartLoop();
 };
 
 /* ═══════════════════════════════════════
    MARKUP CHART — LightweightCharts (tester-compatible)
 ═══════════════════════════════════════ */
 let markupChart = null, markupSeries = null, markupPriceLines = [];
-let volumeSeries   = null;
-let emaSeries      = {};
-let vwapSeries     = null;
-let bbSeries       = {};
-let rsiChart       = null;
-let rsiSeries      = null;
-const activeInds   = new Set(['vol']);
+let indSeries = {};
+const activeInds = new Set((()=>{ try{ return JSON.parse(localStorage.getItem('tf_lines')) || []; }catch(e){ return []; } })());
 
 function initMarkupChart(candles){
-  initChart(candles);
+  initChart(); markupSeries.setData(candles);
 }
 
 function syncMarkupCanvasSize(W, H){
@@ -9179,59 +9007,10 @@ function clearMarkupLines(){
   markupPriceLines = [];
 }
 
-function applyMarkupLines(){
-  if(!markupSeries) return;
-  clearMarkupLines();
-  const mx = aiMarkups;
-
-  // ── Zone midlines (dashed price lines)
-  mx.zones.forEach(z=>{
-    const mid = (z.top + z.bottom) / 2;
-    const color = z.type==='demand' ? 'rgba(0,255,136,0.9)' : 'rgba(255,0,85,0.9)';
-    try{ markupPriceLines.push(markupSeries.createPriceLine({
-      price: mid, color, lineWidth:1, lineStyle:1,
-      axisLabelVisible:true, title: z.type==='demand' ? 'DEMAND' : 'SUPPLY'
-    })); }catch(e){}
-  });
-
-  // ── BOS horizontal lines
-  mx.bos.forEach(b=>{
-    const color = b.type==='bull' ? 'rgba(0,255,136,0.65)' : 'rgba(255,0,85,0.65)';
-    try{ markupPriceLines.push(markupSeries.createPriceLine({
-      price: b.price, color, lineWidth:1, lineStyle:2,
-      axisLabelVisible:true, title:'BOS'
-    })); }catch(e){}
-  });
-
-  // ── CHoCH price lines
-  mx.choch.forEach(c=>{
-    try{ markupPriceLines.push(markupSeries.createPriceLine({
-      price: c.price, color:'rgba(0,212,255,0.85)', lineWidth:1, lineStyle:0,
-      axisLabelVisible:true, title:'CHoCH'
-    })); }catch(e){}
-  });
-
-  // ── Candle markers: BOS arrows + CHoCH circles
-  const markers = [];
-  mx.bos.forEach(b=>{
-    markers.push({ time:b.time,
-      position: b.type==='bull' ? 'belowBar' : 'aboveBar',
-      color: b.type==='bull' ? '#00ff88' : '#ff0055',
-      shape: b.type==='bull' ? 'arrowUp' : 'arrowDown',
-      text:'BOS', size:1
-    });
-  });
-  mx.choch.forEach(c=>{
-    markers.push({ time:c.time,
-      position: c.type==='bull' ? 'belowBar' : 'aboveBar',
-      color:'#00d4ff', shape:'circle', text:'CHoCH', size:1
-    });
-  });
-  if(mx.entryReady && mx.choch.length){
-    const last = mx.choch[mx.choch.length-1];
-    markers.push({ time:last.time, position:'aboveBar', color:'#ffcc00', shape:'arrowDown', text:'⚡ ENTRY', size:2 });
-  }
-  if(markers.length) try{ markupSeries.setMarkers(markers.sort((a,b)=>a.time-b.time)); }catch(e){}
+function readBox(a){
+  const ok = a && [a.entry, a.sl, a.tp].every(v=>Number.isFinite(+v) && v !== null), last = liveCandles[liveCandles.length-1];
+  window.readTrade = ok && last ? { name:'This reading', dir:+a.tp > +a.entry ? 1 : -1, entry:+a.entry, stop:+a.sl, target:+a.tp, t:last.time, open:true } : null;
+  dispatchEvent(new Event('tf-candles'));
 }
 
 function drawMarkupCanvas(){
@@ -9306,8 +9085,6 @@ function drawMarkupCanvas(){
 }
 
 function syncOverlay(){
-  applyMarkupLines();
-  drawMarkupCanvas();
   updateStepCards();
 }
 function drawOverlay(){ syncOverlay(); }
@@ -10683,29 +10460,19 @@ async function updateWatchlistPrices(){
 
 /* ── Update an extra chart cell to show a new pair ── */
 function updateExtraChart(cellIdx, newPair){
-  const ec = _extraCharts[cellIdx];
-  if(!ec || !ec.container) return;
-  ec.pair = newPair;
-  ec.container.innerHTML = '';
-  const sym = TV_SYMBOLS[newPair] || ('FX:'+newPair);
-  try{
-    new TradingView.widget({
-      autosize: true,
-      symbol: sym,
-      interval: TV_TF[currentTF]||'5',
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Etc/UTC',
-      theme: document.body.classList.contains('light')?'light':'dark',
-      style: '1',
-      locale: 'en',
-      enable_publishing: false,
-      hide_top_toolbar: true,
-      hide_legend: false,
-      withdateranges: false,
-      allow_symbol_change: false,
-      container_id: ec.container.id,
-    });
-  }catch(e){}
+  const ec = _extraCharts[cellIdx]; if(!ec || !ec.container) return;
+  ec.pair = newPair; loadExtraChart(ec);
 }
+async function loadExtraChart(ec){
+  const pair = ec.pair, tf = currentTF, key = pair + tf;
+  if(!await chartLibrary()) return;
+  const rc = await fetchYahooHistory(pair, tf);
+  if(!rc || ec.pair !== pair || currentTF !== tf || !_extraCharts.includes(ec)) return;
+  const fresh = ec.key !== key;
+  if(fresh){ if(ec.chart) ec.chart.remove(); Object.assign(ec, makeCandleChart(ec.container, pair, tf), {key}); }
+  ec.series.setData(rc); if(fresh) ec.chart.timeScale().setVisibleLogicalRange({from:rc.length - 70, to:rc.length + 4});
+}
+function loadExtraCharts(){ _extraCharts.forEach(loadExtraChart); }
 
 function setChartLayout(n){
   currentLayout = n;
@@ -10720,9 +10487,7 @@ function setChartLayout(n){
   grid.className = n===1 ? '' : `layout-${n}`;
 
   // Remove extra charts
-  _extraCharts.forEach(({container})=>{
-    try{ if(container) container.innerHTML=''; }catch(e){}
-  });
+  _extraCharts.forEach(ec=>{ try{ if(ec.chart) ec.chart.remove(); }catch(e){} });
   _extraCharts = [];
   // Remove extra cells
   grid.querySelectorAll('.chart-cell-extra').forEach(el=>el.remove());
@@ -10747,47 +10512,26 @@ function setChartLayout(n){
       sel.appendChild(opt);
     });
 
-    // TradingView container for this cell
-    const tvId = 'tv-extra-'+cellIdx+'-'+Date.now();
-    const tvContainer = document.createElement('div');
-    tvContainer.id = tvId;
-    tvContainer.style.cssText = 'position:absolute;top:28px;left:0;right:0;bottom:0;';
+    const box = document.createElement('div');
+    box.style.cssText = 'position:absolute;top:28px;left:0;right:0;bottom:0;';
 
     cell.appendChild(sel);
-    cell.appendChild(tvContainer);
+    cell.appendChild(box);
     grid.appendChild(cell);
 
     // Store reference first so updateExtraChart can find it
-    const ecEntry = { pair, container: tvContainer };
+    const ecEntry = { pair, container: box };
     _extraCharts.push(ecEntry);
 
     sel.addEventListener('change', ()=>{ updateExtraChart(cellIdx, sel.value); });
 
-    // Load TradingView widget
-    const sym = TV_SYMBOLS[pair] || ('FX:'+pair);
-    try{
-      new TradingView.widget({
-        autosize: true,
-        symbol: sym,
-        interval: TV_TF[currentTF]||'5',
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Etc/UTC',
-        theme: document.body.classList.contains('light')?'light':'dark',
-        style: '1',
-        locale: 'en',
-        enable_publishing: false,
-        hide_top_toolbar: true,
-        hide_legend: false,
-        withdateranges: false,
-        allow_symbol_change: false,
-        container_id: tvId,
-      });
-    }catch(e){ console.warn('TV extra chart error:', e); }
+    loadExtraChart(ecEntry);
   });
 }
 
 /* ── AI SCAN SEQUENCE ── */
 function checksText(a){ return a.checks != null ? a.checks + ' of 4 checks passed' : (a.conf||0) + '% (the AI model’s own estimate)'; }
-function pxDec(){ const v = VOLATILITY[currentPair]||0.001; return v<0.01?5:v<1?3:1; }
+function pxDec(){ return chartDec(currentPair); }
 async function runAIScan(){
   if(!liveCandles.length){ await loadChart(); if(!liveCandles.length){ chartUnavailable(); return; } }
   if(!liveCandles) return;
@@ -10814,7 +10558,7 @@ async function runAIScan(){
   if(!markupChart || !markupSeries){
     initMarkupChart(canvasData);
   } else {
-    try{ markupSeries.setData(canvasData.slice(-120)); markupChart.timeScale().scrollToRealTime(); }catch(e){}
+    markupChart.timeScale().scrollToRealTime();
   }
   updateStepCards();
 
@@ -10922,8 +10666,7 @@ async function runAIScan(){
   await new Promise(r=>setTimeout(r,80));
   applyNativeMarkups();
   syncOverlay();
-  applySmcMarkupLines(window._smcFVGs||[], window._smcOBs||[], window._smcEQLs||[]);
-  drawSmcCanvas(window._smcFVGs||[], window._smcOBs||[]);
+  readBox(analysis);
 
   // Show analysis panel
   const panel=document.getElementById('ai-analysis-panel');
@@ -10966,8 +10709,8 @@ async function runAIScan(){
   // Update brain modal if open
   if(usingRealAI) refreshBrainStatus();
 
-  // The result sits under the chart, so bring it into view
-  document.getElementById('ai-analysis-panel').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block:'center'});
+  // The result sits right under the chart: show both, so the boxes stay in view
+  { const pg = document.getElementById('page-chart'), el = document.getElementById('ai-analysis-panel'); pg.scrollTo({top: Math.max(0, pg.scrollTop + el.getBoundingClientRect().top - pg.getBoundingClientRect().top - pg.clientHeight*.55), behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'}); }
 
   // Build narration entry
   try{
@@ -11025,6 +10768,7 @@ async function silentScan(){
   clearNativeMarkups();
   applyNativeMarkups();
   syncOverlay();
+  readBox(analysis);
   // Update analysis panel text silently
   const modelLabel = useAI ? ({'claude-haiku-3-5':'Haiku','claude-sonnet-4-5':'Sonnet','gpt-4o-mini':'GPT-Mini','gpt-4o':'GPT-4o'}[brainSettings.model]||'AI') : '';
   const aiTag = useAI ? ` [${modelLabel}]` : '';
@@ -11226,6 +10970,7 @@ function resetMarkups(){
   markupPriceLines=[];
   window._smcFVGs=[]; window._smcOBs=[]; window._smcEQLs=[];
   document.getElementById('ai-analysis-panel').style.display='none';
+  window.readTrade = null; dispatchEvent(new Event('tf-candles'));
   const _scanBtn = document.getElementById('aiScanBtnText');
   if(_scanBtn) _scanBtn.textContent='Read this chart';
 }
@@ -11322,7 +11067,7 @@ function toggleTheme(){
   const isLight = document.body.classList.toggle('light');
   _syncThemeIcons(isLight);
   try{ localStorage.setItem('tf_theme', isLight ? 'light' : 'dark'); }catch(_){}
-  if(tvWidget) loadTVWidget(currentPair, currentTF); // the chart only picks its colors when it loads
+  repaintCharts();
 }
 function _syncThemeIcons(isLight){
   const ids = [['theme-sun','theme-moon'],['snav-theme-sun','snav-theme-moon']];
@@ -12859,8 +12604,6 @@ function saveAppState(){
       contracts:    document.getElementById('st-contracts')?.value      || '1',
       orbCandles:   document.getElementById('st-orb-candles')?.value    || '5',
       // Chart overlays
-      drawings:     userDrawings,
-      showSessions: showSessionBoxes,
       // Audio
       sound:        soundEnabled,
     };
@@ -12889,16 +12632,6 @@ function loadAppState(){
     /* ── Trade history ── */
     if(Array.isArray(s.trades)) lsTrades = s.trades;
 
-    /* ── User drawings ── */
-    if(Array.isArray(s.drawings)) userDrawings = s.drawings;
-
-    /* ── Session boxes ── */
-    if(typeof s.showSessions === 'boolean'){
-      showSessionBoxes = s.showSessions;
-      const btn = document.getElementById('sessBoxBtn');
-      if(btn) btn.classList.toggle('off', !showSessionBoxes);
-    }
-
     /* ── Sound ── */
     if(typeof s.sound === 'boolean'){
       soundEnabled = s.sound;
@@ -12909,7 +12642,7 @@ function loadAppState(){
     }
 
     /* ── Chart pair ── */
-    if(s.pair && BASE_PRICES[s.pair]){
+    if(s.pair && YAHOO_SYM[s.pair]){
       currentPair = s.pair;
       const sel = document.getElementById('chartPairSelect');
       if(sel){ sel.value = s.pair; }
@@ -12921,7 +12654,7 @@ function loadAppState(){
     if(s.tf && TF_SECS[s.tf]){
       currentTF = s.tf;
       document.querySelectorAll('.ct-tf').forEach(btn => {
-        const matches = btn.textContent.trim() === s.tf;
+        const matches = btn.dataset.tf === s.tf;
         btn.classList.toggle('active', matches);
       });
     }
@@ -13866,7 +13599,7 @@ function agentCycle(){}
    KEYBOARD SHORTCUTS
 ═══════════════════════════════════════ */
 (function(){
-  const TF_ORDER   = ['1M','5M','15M','1H','4H','1D'];
+  const TF_ORDER   = ['1M','5M','15M','1H','4H','1D','1W','1MO'];
   const PAGE_ORDER = ['page-home','page-chart','page-firms','page-agent'];
 
   function isTyping(){
@@ -13909,11 +13642,11 @@ function agentCycle(){}
 
   function switchTF(idx){
     const tf = TF_ORDER[idx];
-    const btn = [...document.querySelectorAll('.ct-tf')].find(b=>b.textContent.trim().toUpperCase()===tf);
+    const btn = [...document.querySelectorAll('.ct-tf')].find(b=>b.dataset.tf===tf);
     if(btn){
       setTF(btn, tf);
       if(activePage() !== 'page-chart') goPage('page-chart');
-      showToast('TF: ' + tf);
+      showToast(btn.textContent + ' candles');
     }
   }
 
@@ -14086,7 +13819,6 @@ const SESSIONS = {
     badgeBg:'rgba(0,160,80,0.35)',
   },
 };
-let showSessionBoxes = true;
 
 function updateSessionClocks(){
   const now = new Date();
@@ -14110,361 +13842,8 @@ function updateSessionClocks(){
     }
   }
 }
-setInterval(()=>{
-  updateSessionClocks();
-  redrawDrawCanvas(); // re-render session boxes so active highlight updates in real time
-}, 30000);
+setInterval(updateSessionClocks, 30000);
 updateSessionClocks();
-
-function toggleSessionBoxes(){
-  showSessionBoxes = !showSessionBoxes;
-  const lbl = document.getElementById('sess-box-label');
-  const btn = document.getElementById('sessBoxBtn');
-  if(lbl) lbl.textContent = showSessionBoxes ? 'SESSIONS' : 'SESSIONS';
-  if(btn) btn.classList.toggle('off', !showSessionBoxes);
-  redrawDrawCanvas();
-  saveAppState();
-}
-
-/* ═══════════════════════════════════════
-   DRAW CANVAS — Session Boxes + User Drawings
-═══════════════════════════════════════ */
-/* drawCanvas vars declared early (top of script) to avoid TDZ */
-
-/* ── init: size draw canvas + attach capture-phase events to wrapper ── */
-function initDrawCanvas(){
-  const wrap = document.getElementById('markup-chart-wrap');
-  const dc   = document.getElementById('draw-canvas');
-  if(!dc || !wrap) return;
-
-  drawCanvas = dc;
-  drawCtx    = dc.getContext('2d');
-  _drawWrap  = wrap;
-
-  // canvas starts with pointer-events:none so LWC works normally.
-  // setDrawMode() toggles it to 'auto' when a tool is active — since
-  // the canvas is z-index:20 on top, it then intercepts all events first.
-  dc.style.pointerEvents = 'none';
-
-  // Size canvas to exactly match the chart wrapper
-  function _sizeCanvas(){
-    const w = wrap.offsetWidth, h = wrap.offsetHeight;
-    if(w > 0 && h > 0){
-      dc.width  = w; dc.height = h;
-      dc.style.width  = w + 'px';
-      dc.style.height = h + 'px';
-      redrawDrawCanvas();
-    }
-  }
-  _sizeCanvas();
-
-  if(window._drawRO) window._drawRO.disconnect();
-  window._drawRO = new ResizeObserver(_sizeCanvas);
-  window._drawRO.observe(wrap);
-
-  // Attach events DIRECTLY to the draw-canvas — no capture-phase tricks.
-  // When pointer-events:auto the canvas sits on top and gets all events;
-  // when pointer-events:none events fall through to LWC as normal.
-  if(!_dcEventsOK){
-    _dcEventsOK = true;
-    // Use pointer events (superset of mouse events — works on all devices).
-    // Also listen to mouse events as fallback for older browsers.
-    dc.addEventListener('pointerdown',  _dcDown);
-    dc.addEventListener('pointermove',  _dcMove);
-    dc.addEventListener('pointerup',    _dcUp);
-    dc.addEventListener('pointerleave', _dcLeave);
-    dc.addEventListener('mousedown',  _dcDown);
-    dc.addEventListener('mousemove',  _dcMove);
-    dc.addEventListener('mouseup',    _dcUp);
-    dc.addEventListener('mouseleave', _dcLeave);
-    document.addEventListener('keydown', e => {
-      if(e.key === 'Escape' && drawMode) setDrawMode(null, document.getElementById('dt-cursor'));
-    });
-  }
-}
-
-/* ── Activate / deactivate a drawing tool ── */
-function setDrawMode(mode, btn){
-  drawMode = mode;
-  _drawInProg = null;
-
-  if(drawCanvas){
-    if(mode){
-      // Enable pointer events on the canvas so it captures events over LWC
-      drawCanvas.style.pointerEvents = 'auto';
-      drawCanvas.style.cursor =
-        mode === 'hline' ? 'crosshair' :
-        mode === 'trend' ? 'crosshair' :
-        mode === 'rect'  ? 'crosshair' :
-        mode === 'text'  ? 'text' : 'crosshair';
-    } else {
-      // Cursor mode — disable pointer events, LWC gets full control
-      drawCanvas.style.pointerEvents = 'none';
-      drawCanvas.style.cursor = '';
-    }
-  }
-
-  document.querySelectorAll('.draw-btn').forEach(b => b.classList.remove('active'));
-  (btn || document.getElementById('dt-cursor'))?.classList.add('active');
-}
-
-/* ── Coordinate helpers ── */
-function _toPrice(y){
-  if(!markupSeries) return null;
-  try{ const v = markupSeries.coordinateToPrice(y); return (v==null||isNaN(v))?null:v; }catch(e){ return null; }
-}
-function _toTime(x){
-  if(!markupChart) return null;
-  try{ const v = markupChart.timeScale().coordinateToTime(x); return v??null; }catch(e){ return null; }
-}
-function _toY(price){
-  if(!markupSeries||price==null) return null;
-  try{ const v = markupSeries.priceToCoordinate(price); return (v==null||isNaN(v))?null:v; }catch(e){ return null; }
-}
-function _toX(time){
-  if(!markupChart||time==null) return null;
-  try{ const v = markupChart.timeScale().timeToCoordinate(time); return (v==null||isNaN(v))?null:v; }catch(e){ return null; }
-}
-function _wrapXY(e){
-  // Use the canvas rect (same position as wrapper since it's 0,0 inside it)
-  const r = (drawCanvas || _drawWrap).getBoundingClientRect();
-  return { x: e.clientX - r.left, y: e.clientY - r.top };
-}
-
-/* ── Mouse / pointer event handlers on draw-canvas ── */
-// Guard against duplicate fire from both mouse + pointer events on same action
-let _lastEvtType = '';
-function _dcDown(e){
-  // Deduplicate: if we get both pointerdown & mousedown, skip the second
-  if(e.type === 'mousedown' && _lastEvtType === 'pointerdown') return;
-  _lastEvtType = e.type;
-  if(!drawMode) return;
-  e.preventDefault();
-  e.stopPropagation();
-  const {x, y} = _wrapXY(e);
-
-  if(drawMode === 'hline'){
-    const price = _toPrice(y);
-    if(price != null){ userDrawings.push({ type:'hline', price }); redrawDrawCanvas(); saveAppState(); }
-    return;
-  }
-  if(drawMode === 'text'){
-    const price = _toPrice(y), time = _toTime(x);
-    if(price != null && time != null){
-      const label = prompt('Enter label (e.g. Support, Resistance, TP):');
-      if(label){ userDrawings.push({ type:'text', price, time, label }); redrawDrawCanvas(); saveAppState(); }
-    }
-    return;
-  }
-  // trend / rect — begin drag
-  _drawInProg = { type:drawMode, x1:x, y1:y, x2:x, y2:y,
-    p1:_toPrice(y), t1:_toTime(x), p2:_toPrice(y), t2:_toTime(x) };
-}
-
-function _dcMove(e){
-  if(e.type === 'mousemove' && _lastEvtType === 'pointermove') return;
-  _lastEvtType = e.type;
-  if(!drawMode || !_drawInProg) return;
-  e.preventDefault();
-  const {x, y} = _wrapXY(e);
-  _drawInProg.x2=x; _drawInProg.y2=y;
-  _drawInProg.p2=_toPrice(y); _drawInProg.t2=_toTime(x);
-  redrawDrawCanvas();
-}
-
-function _dcUp(e){
-  if(e.type === 'mouseup' && _lastEvtType === 'pointerup') return;
-  _lastEvtType = e.type;
-  if(!drawMode || !_drawInProg) return;
-  e.preventDefault();
-  const {x, y} = _wrapXY(e);
-  const moved = Math.abs(x-_drawInProg.x1)>4 || Math.abs(y-_drawInProg.y1)>4;
-  if(moved && _drawInProg.p1!=null && _drawInProg.t1!=null &&
-              _drawInProg.p2!=null && _drawInProg.t2!=null){
-    userDrawings.push({
-      type:  _drawInProg.type,
-      price1:_drawInProg.p1, time1:_drawInProg.t1,
-      price2:_drawInProg.p2, time2:_drawInProg.t2,
-    });
-  }
-  _drawInProg = null;
-  redrawDrawCanvas();
-  if(userDrawings.length) saveAppState(); // persist new drawing
-}
-
-function _dcLeave(){
-  if(_drawInProg){ _drawInProg=null; redrawDrawCanvas(); }
-}
-
-/* ── Clear all drawings ── */
-function clearUserDrawings(){
-  userDrawings = [];
-  redrawDrawCanvas();
-  saveAppState();
-}
-
-/* ══════════════════════════════════════════
-   MASTER REDRAW — sessions + drawings + live preview
-══════════════════════════════════════════ */
-function redrawDrawCanvas(){
-  if(!drawCanvas || !drawCtx) return;
-  const W = drawCanvas.width, H = drawCanvas.height;
-  if(!W || !H) return;
-  drawCtx.clearRect(0, 0, W, H);
-  drawCtx.save();
-
-  /* 1 ── Session background bands — active = bright + glowing, inactive = grey */
-  if(showSessionBoxes && markupChart){
-    try{
-      const ts  = markupChart.timeScale();
-      const now = new Date();
-      const utcMins = now.getUTCHours() * 60 + now.getUTCMinutes();
-
-      for(let day = -1; day <= 1; day++){
-        for(const s of Object.values(SESSIONS)){
-          const st = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + day, s.startH, 0, 0);
-          const en = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + day, s.endH,   0, 0);
-          const rx1 = ts.timeToCoordinate(st / 1000);
-          const rx2 = ts.timeToCoordinate(en / 1000);
-          if(rx1 == null || rx2 == null) continue;
-          const lx = Math.max(0, Math.min(rx1, rx2));
-          const rx = Math.min(W, Math.max(rx1, rx2));
-          if(rx - lx < 1) continue;
-
-          // Is this the CURRENT active session? (only applies to day=0)
-          const isActive = day === 0 && utcMins >= s.startH * 60 && utcMins < s.endH * 60;
-
-          if(isActive){
-            // ── ACTIVE SESSION: bright fill + glowing border ──
-            drawCtx.fillStyle = s.colorActive;
-            drawCtx.fillRect(lx, 0, rx - lx, H);
-            // Glowing left border
-            drawCtx.save();
-            drawCtx.shadowColor = s.borderActive;
-            drawCtx.shadowBlur  = 8;
-            drawCtx.strokeStyle = s.borderActive;
-            drawCtx.lineWidth = 2;
-            drawCtx.setLineDash([]);
-            drawCtx.beginPath(); drawCtx.moveTo(lx, 0); drawCtx.lineTo(lx, H); drawCtx.stroke();
-            drawCtx.restore();
-            // Label — bright + badge background
-            const label = '◈ ' + s.name + ' OPEN';
-            const lw = drawCtx.measureText(label).width + 10;
-            drawCtx.fillStyle = s.badgeBg;
-            drawCtx.fillRect(lx + 4, 4, lw, 16);
-            drawCtx.font = 'bold 9px "Orbitron",monospace';
-            drawCtx.fillStyle = s.borderActive;
-            drawCtx.fillText(label, lx + 9, 15);
-          } else {
-            // ── INACTIVE SESSION: muted grey — still visible but clearly off ──
-            drawCtx.fillStyle = 'rgba(120,120,120,0.04)';
-            drawCtx.fillRect(lx, 0, rx - lx, H);
-            drawCtx.strokeStyle = 'rgba(150,150,150,0.18)';
-            drawCtx.lineWidth = 1;
-            drawCtx.setLineDash([3, 4]);
-            drawCtx.beginPath(); drawCtx.moveTo(lx, 0); drawCtx.lineTo(lx, H); drawCtx.stroke();
-            drawCtx.setLineDash([]);
-            // Label — dim grey
-            drawCtx.font = '8px "Orbitron",monospace';
-            drawCtx.fillStyle = 'rgba(150,150,150,0.35)';
-            drawCtx.fillText(s.name, lx + 4, 14);
-          }
-        }
-      }
-    }catch(e){}
-    drawCtx.setLineDash([]);
-  }
-
-  /* 2 ── Committed user drawings */
-  for(const d of userDrawings){
-    try{
-      if(d.type === 'hline')  _renderHLine(d);
-      else if(d.type === 'trend') _renderTrend(d);
-      else if(d.type === 'rect')  _renderRect(d);
-      else if(d.type === 'text')  _renderText(d);
-    }catch(e){}
-  }
-
-  /* 3 ── Live drag preview */
-  if(_drawInProg){
-    const {x1, y1, x2, y2, type} = _drawInProg;
-    drawCtx.strokeStyle = 'rgba(255,204,0,0.95)';
-    drawCtx.lineWidth   = 1.5;
-    drawCtx.setLineDash([6, 4]);
-    if(type === 'trend'){
-      drawCtx.beginPath(); drawCtx.moveTo(x1, y1); drawCtx.lineTo(x2, y2); drawCtx.stroke();
-      _dot(x1, y1, 'rgba(255,204,0,0.8)');
-      _dot(x2, y2, 'rgba(255,204,0,0.8)');
-    } else if(type === 'rect'){
-      const rx = Math.min(x1,x2), ry = Math.min(y1,y2);
-      const rw = Math.abs(x2-x1),  rh = Math.abs(y2-y1);
-      drawCtx.fillStyle = 'rgba(255,204,0,0.04)';
-      drawCtx.fillRect(rx, ry, rw, rh);
-      drawCtx.strokeRect(rx, ry, rw, rh);
-    }
-    drawCtx.setLineDash([]);
-  }
-
-  drawCtx.restore();
-}
-
-/* ── Individual shape renderers ── */
-function _renderHLine(d){
-  const y = _toY(d.price);
-  if(y == null) return;
-  const W = drawCanvas.width;
-  drawCtx.strokeStyle = 'rgba(255,204,0,0.85)';
-  drawCtx.lineWidth   = 1;
-  drawCtx.setLineDash([]);
-  drawCtx.beginPath(); drawCtx.moveTo(0, y); drawCtx.lineTo(W, y); drawCtx.stroke();
-  // Price label on right
-  drawCtx.fillStyle = 'rgba(255,204,0,0.9)';
-  drawCtx.font = '10px "Fira Code",monospace';
-  drawCtx.fillText(d.price.toFixed(pxDec()), W - 72, y - 4);
-  // Delete handle — small ✕ on left
-  drawCtx.font = '10px monospace';
-  drawCtx.fillStyle = 'rgba(255,204,0,0.5)';
-  drawCtx.fillText('—', 4, y - 3);
-}
-function _renderTrend(d){
-  const x1=_toX(d.time1), y1=_toY(d.price1);
-  const x2=_toX(d.time2), y2=_toY(d.price2);
-  if(x1==null||y1==null||x2==null||y2==null) return;
-  drawCtx.strokeStyle = 'rgba(255,204,0,0.85)';
-  drawCtx.lineWidth   = 1.5;
-  drawCtx.setLineDash([]);
-  drawCtx.beginPath(); drawCtx.moveTo(x1,y1); drawCtx.lineTo(x2,y2); drawCtx.stroke();
-  _dot(x1, y1, 'rgba(255,204,0,0.9)');
-  _dot(x2, y2, 'rgba(255,204,0,0.9)');
-}
-function _renderRect(d){
-  const x1=_toX(d.time1), y1=_toY(d.price1);
-  const x2=_toX(d.time2), y2=_toY(d.price2);
-  if(x1==null||y1==null||x2==null||y2==null) return;
-  const rx=Math.min(x1,x2), ry=Math.min(y1,y2), rw=Math.abs(x2-x1), rh=Math.abs(y2-y1);
-  drawCtx.fillStyle   = 'rgba(0,170,255,0.07)';
-  drawCtx.strokeStyle = 'rgba(0,170,255,0.75)';
-  drawCtx.lineWidth   = 1.5;
-  drawCtx.setLineDash([]);
-  drawCtx.fillRect(rx,ry,rw,rh);
-  drawCtx.strokeRect(rx,ry,rw,rh);
-}
-function _renderText(d){
-  const x=_toX(d.time), y=_toY(d.price);
-  if(x==null||y==null) return;
-  drawCtx.font = 'bold 11px "Fira Code",monospace';
-  // Background pill
-  const tw = drawCtx.measureText(d.label).width;
-  drawCtx.fillStyle = 'rgba(0,0,20,0.7)';
-  drawCtx.fillRect(x+4, y-16, tw+10, 18);
-  drawCtx.fillStyle = 'rgba(255,204,0,0.95)';
-  drawCtx.fillText(d.label, x+9, y-2);
-  _dot(x, y, 'rgba(255,204,0,0.8)');
-}
-function _dot(x, y, color){
-  drawCtx.fillStyle = color;
-  drawCtx.beginPath(); drawCtx.arc(x, y, 3.5, 0, Math.PI*2); drawCtx.fill();
-}
 
 /* ═══════════════════════════════════════
    BOT SETUP GUIDE

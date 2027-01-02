@@ -1,9 +1,9 @@
 // Cloudflare Pages Function: /api/quotes?symbols=AAPL,MSFT,...
 // Proxies Yahoo Finance spark API (browser CORS blocked, server-side OK).
-// Responses cached 60s at the edge to stay well under rate limits.
+// Long lists are cached 60s at the edge. The one market on the live chart is cached 9s, so it moves.
 
 const CHUNK = 20;
-const CACHE_TTL = 60;
+const CACHE_TTL = 60, LIVE_TTL = 9;
 
 export async function onRequestGet(context) {
   const url = new URL(context.request.url);
@@ -40,7 +40,7 @@ export async function onRequestGet(context) {
   }
 
   const resp = json({ quotes: out, ts: Date.now() });
-  resp.headers.set('Cache-Control', `public, max-age=${CACHE_TTL}`);
+  resp.headers.set('Cache-Control', `public, max-age=${symbols.length > 2 ? CACHE_TTL : LIVE_TTL}`);
   context.waitUntil(cache.put(cacheKey, resp.clone()));
   return resp;
 }
