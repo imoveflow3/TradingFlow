@@ -25,7 +25,11 @@ export async function onRequestGet(context) {
   // query1 and query2 are separate hosts. If one blocks or rate-limits our
   // egress the other usually still answers, so a chunk retries before it is
   // written off.
-  await Promise.all(chunks.map(async chunk => {
+  // For the live chart, ask every source at once and keep the newest answer: one of them
+  // is sometimes minutes old.
+  const live = symbols.length <= 2;
+  if (live) await Promise.all(['query1', 'query2'].flatMap(host => [fetchChunk(host, symbols, out), ...symbols.map(s => fetchOne(host, s, out))]));
+  else await Promise.all(chunks.map(async chunk => {
     for (const host of ['query1', 'query2']) {
       if (await fetchChunk(host, chunk, out)) return;
     }
@@ -40,7 +44,7 @@ export async function onRequestGet(context) {
   }
 
   const resp = json({ quotes: out, ts: Date.now() });
-  resp.headers.set('Cache-Control', `public, max-age=${symbols.length > 2 ? CACHE_TTL : LIVE_TTL}`);
+  resp.headers.set('Cache-Control', `public, max-age=${live ? LIVE_TTL : CACHE_TTL}`);
   context.waitUntil(cache.put(cacheKey, resp.clone()));
   return resp;
 }
@@ -57,21 +61,34 @@ async function fetchChunk(host, chunk, out) {
     for (const r of data?.spark?.result || []) {
       const meta = r?.response?.[0]?.meta;
       if (!meta || meta.regularMarketPrice == null) continue;
-      const prev = meta.previousClose ?? meta.chartPreviousClose;
-      out[r.symbol] = {
-        price: meta.regularMarketPrice,
-        prevClose: prev,
-        changePct: prev ? ((meta.regularMarketPrice - prev) / prev) * 100 : 0,
-        volume: meta.regularMarketVolume ?? null,
-        marketTime: meta.regularMarketTime ?? null,
-        source: 'yahoo/' + host,
-      };
+      keep(out, r.symbol, meta, host);
       got++;
     }
     return got > 0;
   } catch (e) {
     return false;
   }
+}
+
+async function fetchOne(host, symbol, out) {
+  try {
+    const res = await fetch(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1d&interval=1m`, { headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' } });
+    const meta = res.ok ? (await res.json())?.chart?.result?.[0]?.meta : null;
+    if (meta && meta.regularMarketPrice != null) keep(out, symbol, meta, host);
+  } catch (e) { /* the other sources still answer */ }
+}
+
+function keep(out, symbol, meta, host) {
+  if (out[symbol] && (out[symbol].marketTime || 0) >= (meta.regularMarketTime || 0)) return;
+  const prev = meta.previousClose ?? meta.chartPreviousClose;
+  out[symbol] = {
+    price: meta.regularMarketPrice,
+    prevClose: prev,
+    changePct: prev ? ((meta.regularMarketPrice - prev) / prev) * 100 : 0,
+    volume: meta.regularMarketVolume ?? null,
+    marketTime: meta.regularMarketTime ?? null,
+    source: 'yahoo/' + host,
+  };
 }
 
 function json(obj, status = 200) {

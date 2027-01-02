@@ -8564,6 +8564,8 @@ async function loadChart(){
   const history = async first=>{
     const rc = await fetchYahooHistory(pair, tf);
     if(!still()) return;
+    // An answer older than what is on screen would make the chart jump back
+    if(rc && !first && liveCandles.length && rc[rc.length-1].time < liveCandles[liveCandles.length-1].time) return;
     if(!rc){ if(first) showChartLoader('Prices did not load', 'Pick the time again to retry'); return; }
     liveCandles = rc;
     if(first && typeof lsRunning!=='undefined' && lsRunning) lsLastProcessedCount = Math.max(0, rc.length-1);
@@ -8578,6 +8580,7 @@ async function loadChart(){
     try{
       const q = (await fetchQuotes([pair]))[pair];
       if(!q || !still()) return;
+      if((q.marketTime || 0) < _quoteAt){ chartStatus(); return; }
       _chartDay = q.changePct; _liveTickPrice = q.price; _quoteAt = q.marketTime || 0;
       updatePriceDisplay(q.price); chartStatus();
       if(liveCandles.length && _quoteAt) queueTick(q.price, _quoteAt);
