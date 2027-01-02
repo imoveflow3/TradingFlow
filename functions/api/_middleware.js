@@ -1,6 +1,6 @@
 // The paywall for data. Everything under /api is for members once it is on, except what is listed here.
 import { paywallOn, hasPass } from '../lib/pay.js';
-const OPEN = new Set(['pay', 'stripe', 'tick']), TASTE = 'BTCUSD', RANGES = new Set(['NAS100', 'SPX500', 'XAUUSD', 'EURUSD', 'GBPUSD', 'BTCUSD']), SYMS = new Set(['^NDX', '^GSPC', 'GC=F', 'EURUSD=X', 'GBPUSD=X', 'BTC-USD']);
+const OPEN = new Set(['pay', 'stripe', 'tick']), TASTE = 'BTCUSD', RANGES = new Set(['NAS100', 'SPX500', 'XAUUSD', 'EURUSD', 'GBPUSD', 'BTCUSD']), SYMS = new Set(['^NDX', '^GSPC', 'HL:GOLD', 'EURUSD=X', 'GBPUSD=X', 'BTC-USD']);
 const pay = () => new Response(JSON.stringify({ error: 'pay' }), { status: 402, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
 export async function onRequest({ request, env, next }) {

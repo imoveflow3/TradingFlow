@@ -2,6 +2,8 @@
 // Proxies Yahoo Finance spark API (browser CORS blocked, server-side OK).
 // Long lists are cached 60s at the edge. The one market on the live chart is cached 9s, so it moves.
 
+import { HYPER, hyperQuote } from '../lib/hyper.js';
+
 const CHUNK = 20;
 const CACHE_TTL = 60, LIVE_TTL = 9;
 
@@ -19,8 +21,12 @@ export async function onRequestGet(context) {
   if (hit) return hit;
 
   const out = {};
+  // Gold, silver, oil and the two big indexes come from a live source. If it is down, Yahoo's late price stands in.
+  const late = {};
+  await Promise.all(symbols.filter(s => HYPER[s]).map(async s => { try { out[s] = await hyperQuote(s); } catch (e) { late[HYPER[s][1]] = s; } }));
+  const rest = [...symbols.filter(s => !HYPER[s]), ...Object.keys(late)];
   const chunks = [];
-  for (let i = 0; i < symbols.length; i += CHUNK) chunks.push(symbols.slice(i, i + CHUNK));
+  for (let i = 0; i < rest.length; i += CHUNK) chunks.push(rest.slice(i, i + CHUNK));
 
   // query1 and query2 are separate hosts. If one blocks or rate-limits our
   // egress the other usually still answers, so a chunk retries before it is
@@ -28,12 +34,14 @@ export async function onRequestGet(context) {
   // For the live chart, ask every source at once and keep the newest answer: one of them
   // is sometimes minutes old.
   const live = symbols.length <= 2;
-  if (live) await Promise.all(['query1', 'query2'].flatMap(host => [fetchChunk(host, symbols, out), ...symbols.map(s => fetchOne(host, s, out))]));
+  if (live && rest.length) await Promise.all(['query1', 'query2'].flatMap(host => [fetchChunk(host, rest, out), ...rest.map(s => fetchOne(host, s, out))]));
   else await Promise.all(chunks.map(async chunk => {
     for (const host of ['query1', 'query2']) {
       if (await fetchChunk(host, chunk, out)) return;
     }
   }));
+
+  for (const f in late) if (out[f]) { out[late[f]] = out[f]; if (!symbols.includes(f)) delete out[f]; }
 
   // An empty result means every host failed. Serve the stale copy instead of
   // blanking the macro strip and the sizing rates.

@@ -19,7 +19,7 @@ const MARKETS = [
   ['EURGBP=X', 'EURGBP', 'EUR/GBP', 'Euro / pound', 5],
   ['EURJPY=X', 'EURJPY', 'EUR/JPY', 'Euro / yen', 3],
   ['GBPJPY=X', 'GBPJPY', 'GBP/JPY', 'Pound / yen', 3],
-  ['GC=F', 'XAUUSD', 'Gold', 'Gold futures', 2],
+  ['HL:GOLD', 'XAUUSD', 'Gold', 'Gold', 2],
   ['BTC-USD', 'BTCUSD', 'Bitcoin', 'Bitcoin', 0],
   ['^GSPC', 'SPX500', 'S&P 500', 'S&P 500', 2],
   ['^NDX', 'NAS100', 'Nasdaq', 'Nasdaq 100', 2],

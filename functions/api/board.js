@@ -9,7 +9,7 @@ import { loadCandles } from './candles.js';
 
 // The indexes are scored on the index itself, not the future
 export const BOARD = { EURUSD: 'EURUSD=X', GBPUSD: 'GBPUSD=X', AUDUSD: 'AUDUSD=X', NZDUSD: 'NZDUSD=X', USDJPY: 'USDJPY=X', USDCHF: 'USDCHF=X', USDCAD: 'USDCAD=X',
-  EURGBP: 'EURGBP=X', EURJPY: 'EURJPY=X', GBPJPY: 'GBPJPY=X', XAUUSD: 'GC=F', BTCUSD: 'BTC-USD', SPX500: '^GSPC', NAS100: '^NDX' };
+  EURGBP: 'EURGBP=X', EURJPY: 'EURJPY=X', GBPJPY: 'GBPJPY=X', XAUUSD: 'HL:GOLD', BTCUSD: 'BTC-USD', SPX500: '^GSPC', NAS100: '^NDX' };
 const OLD = 180e3, json = (o, status = 200, age = 0) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': age ? `public, max-age=${age}` : 'no-store' } });
 const short = v => +v.toPrecision(7);
 

@@ -123,7 +123,6 @@ body:not(.ct-more) #chart-scroll-content{display:none}
 }
 @media(max-width:768px){
   .ct{position:relative;padding:6px 12px;gap:6px 8px}
-  .ct-fut{display:none}
   #ct-find{flex:1 1 104px;min-width:0;padding:0 10px}#ct-find b{overflow:hidden;text-overflow:ellipsis}#ct-find svg{margin-left:auto;flex:none}
   .ct-price{flex:none;font-size:14px;white-space:nowrap}.ct-price b{font-size:17px}
   .ct-lay{display:none!important}

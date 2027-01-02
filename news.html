@@ -245,11 +245,13 @@ async function load() {
 
   // Refresh the flow read with live prices; fall back to the snapshot's.
   try {
-    const syms = ['DX-Y.NYB', '^TNX', '^VIX', '^GSPC', '^NDX', 'GC=F', 'CL=F', 'BTC-USD'];
+    const syms = ['DX-Y.NYB', '^TNX', '^VIX', '^GSPC', '^NDX', 'HL:GOLD', 'HL:CL', 'BTC-USD'];
     const res = await fetch('/api/quotes?symbols=' + syms.join(','), { cache: 'no-store' });
     if (res.ok) {
       const j = await res.json();
       if (j.quotes && Object.keys(j.quotes).length) {
+        // The news rules know gold and oil by their futures names
+        j.quotes['GC=F'] = j.quotes['HL:GOLD']; j.quotes['CL=F'] = j.quotes['HL:CL'];
         data.quotes = j.quotes;
         data.flow = moneyFlow(j.quotes);
         data.flowLive = true;

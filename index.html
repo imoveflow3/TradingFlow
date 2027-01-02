@@ -5213,15 +5213,15 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
               <option value="AVAXUSD" data-s="AVAX-USD">Avalanche</option>
             </optgroup>
             <optgroup label="Metals and oil">
-              <option value="XAUUSD" data-s="GC=F" data-n="Gold futures" data-w="xau metal">Gold</option>
-              <option value="XAGUSD" data-s="SI=F" data-n="Silver futures" data-w="xag metal">Silver</option>
-              <option value="USOIL" data-s="CL=F" data-n="US crude oil futures" data-w="wti energy">Oil</option>
+              <option value="XAUUSD" data-s="HL:GOLD" data-n="Live gold price" data-w="xau metal">Gold</option>
+              <option value="XAGUSD" data-s="HL:SILVER" data-n="Live silver price" data-w="xag metal">Silver</option>
+              <option value="USOIL" data-s="HL:CL" data-n="Live US crude oil price" data-w="wti energy">Oil</option>
             </optgroup>
             <optgroup label="Indexes">
-              <option value="SPX500" data-s="ES=F" data-n="500 big US companies" data-w="spx es us500">S&amp;P 500</option>
-              <option value="NAS100" data-s="NQ=F" data-n="100 big tech-heavy companies" data-w="ndx nq us100">Nasdaq</option>
-              <option value="DJI30" data-s="YM=F" data-n="30 big US companies" data-w="ym us30">Dow Jones</option>
-              <option value="US2000" data-s="RTY=F" data-n="Smaller US companies" data-w="rty">Russell 2000</option>
+              <option value="SPX500" data-s="HL:SP500" data-n="500 big US companies" data-w="spx es us500">S&amp;P 500</option>
+              <option value="NAS100" data-s="HL:XYZ100" data-n="100 big tech-heavy companies" data-w="ndx nq us100">Nasdaq</option>
+              <option value="DJI30" data-s="^DJI" data-n="30 big US companies" data-w="ym us30">Dow Jones</option>
+              <option value="US2000" data-s="IWM" data-n="Smaller US companies (IWM)" data-w="rty iwm">Russell 2000 fund</option>
             </optgroup>
             <optgroup label="Stocks">
               <option value="AAPL" data-s="AAPL">Apple</option>
@@ -7819,7 +7819,7 @@ function updatePriceDisplay(price){
   // Change since yesterday's close, not since the last tick
   const chEl=document.getElementById('chartChange');
   if(chEl && _chartDay!=null){
-    chEl.innerHTML=(_chartDay>=0?'+':'−')+Math.abs(_chartDay).toFixed(2)+'%<span class="ct-today"> today</span>'+(/=F$/.test(YAHOO_SYM[currentPair])?'<span class="ct-fut"> (futures price)</span>':'');
+    chEl.innerHTML=(_chartDay>=0?'+':'−')+Math.abs(_chartDay).toFixed(2)+'%<span class="ct-today"> today</span>';
     chEl.className=_chartDay>=0?'tf-up':'tf-down';
   }
   _lastDisplayPrice=price;
@@ -8278,7 +8278,18 @@ function saveTDKeyFromHub(){
 /* ── DATA SOURCE BUTTON UPDATE (no-op — button removed) ── */
 function setDataSourceBtn(source, label){ /* button removed */ }
 
+/* Gold, silver, oil and the two big indexes stream every price as it trades */
+let _flow = null;
+function stopFlow(){ const w = _flow; _flow = null; if(w){ w.onclose = null; w.close(); } }
+function startFlow(sym, onPrice){
+  if(_flow) return;
+  const w = _flow = new WebSocket('wss://api.hyperliquid.xyz/ws');
+  w.onopen = ()=>w.send(JSON.stringify({method:'subscribe', subscription:{type:'trades', coin:'xyz:' + sym.slice(3)}}));
+  w.onmessage = e=>{ const m = JSON.parse(e.data), last = m.channel === 'trades' && m.data.reduce((a,b)=>b.time >= a.time ? b : a); if(last && _flow === w) onPrice(+last.px, last.time/1000); };
+  w.onclose = ()=>{ if(_flow === w) _flow = null; }; // the ten second check opens it again
+}
 function stopLive(){
+  stopFlow();
   clearInterval(simInterval); simInterval = null;
   clearInterval(_yahooSimInt); _yahooSimInt = null;
   clearInterval(yahooInterval); yahooInterval = null;
@@ -8472,7 +8483,7 @@ function chartStatus(){
   if(_hoverText){ el.innerHTML = _hoverText; return; }
   if(!_quoteAt){ el.textContent = ''; return; }
   const age = Math.max(0, Date.now()/1000 - _quoteAt), mins = Math.round(age/60);
-  el.innerHTML = age < 150 ? '<span class="on">Live price</span>' : mins <= 45 ? `<span>Live market, ${mins} minutes behind</span>`
+  el.innerHTML = age < 150 ? `<span class="on">Live price${YAHOO_SYM[currentPair]?.startsWith('HL:') ? ' from Hyperliquid' : ''}</span>` : mins <= 45 ? `<span>Live market, ${mins} minutes behind</span>`
     : `<span>Market closed. Last price ${new Date(_quoteAt*1000).toLocaleString('en-US', {weekday:'short', hour:'numeric', minute:'2-digit'})}</span>`;
 }
 setInterval(()=>{ if(!document.hidden && activePage()==='page-chart') chartStatus(); }, 10000);
@@ -8577,17 +8588,23 @@ async function loadChart(){
     try{ renderIndicators(liveCandles); }catch(e){ console.warn('[lines]', e.message); }
     dispatchEvent(new Event('tf-candles'));
   };
+  const showing = ()=>!document.hidden && activePage()==='page-chart';
   const quote = async ()=>{
     try{
       const q = (await fetchQuotes([pair]))[pair];
       if(!q || !still()) return;
+      if(q.open && showing()) startFlow(YAHOO_SYM[pair], (price, at)=>{
+        if(!still() || at < _quoteAt) return;
+        if(!showing()){ stopFlow(); return; }
+        _quoteAt = at; _chartDay = q.prevClose ? (price/q.prevClose - 1)*100 : _chartDay;
+        updatePriceDisplay(price); chartStatus(); if(liveCandles.length) queueTick(price, at);
+      }); else if(q.open === false) stopFlow();
       if((q.marketTime || 0) < _quoteAt){ chartStatus(); return; }
       _chartDay = q.changePct; _liveTickPrice = q.price; _quoteAt = q.marketTime || 0;
       updatePriceDisplay(q.price); chartStatus();
       if(liveCandles.length && _quoteAt) queueTick(q.price, _quoteAt);
     }catch(e){}
   };
-  const showing = ()=>!document.hidden && activePage()==='page-chart';
   _chartFeedInt  = setInterval(()=>{ if(showing()){ history(false); loadExtraCharts(); } }, 45000);
   _chartQuoteInt = setInterval(()=>{ if(showing()) quote(); }, 10000);
   await Promise.all([history(true), quote()]);
@@ -14826,8 +14843,8 @@ const MOP_CRYPTO = [
   {sym:'BTC',  id:'bitcoin',  name:'Bitcoin'},
   {sym:'ETH',  id:'ethereum', name:'Ethereum'},
   {sym:'SOL',  id:'solana',   name:'Solana'},
-  {sym:'XAU',  id:null,       name:'Gold futures', metal:'gold'},
-  {sym:'XAG',  id:null,       name:'Silver futures', metal:'silver'},
+  {sym:'XAU',  id:null,       name:'Gold', metal:'gold'},
+  {sym:'XAG',  id:null,       name:'Silver', metal:'silver'},
 ];
 
 /* ── State ── */

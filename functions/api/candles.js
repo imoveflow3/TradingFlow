@@ -13,6 +13,9 @@
 // The response carries `source` and `fetchedAt` so the page can tell the user
 // where the numbers came from instead of implying they are all equally live.
 
+import { rollup } from '../../bots.js';
+import { HYPER, hyperCandles } from '../lib/hyper.js';
+
 const RANGE_FOR = {
   '1m': '2d', '5m': '5d', '15m': '1mo', '60m': '3mo', '1d': '1y', '1wk': '5y',
 };
@@ -76,6 +79,17 @@ export async function onRequestGet(context) {
 export async function loadCandles(symbol, interval, range = RANGE_FOR[interval]) {
   const attempts = [];
   let out = null;
+  if (HYPER[symbol]) {
+    const deep = range === DEEP_FOR[interval], older = async fut => (await loadCandles(fut, '1wk' === interval ? '1d' : interval, (deep ? DEEP_FOR : RANGE_FOR)[interval === '1wk' ? '1d' : interval])).out;
+    try {
+      out = await hyperCandles(symbol, interval, deep, older);
+      if (interval === '1wk') out = { ...out, ...rollup(out, '1W') };
+      return { out, attempts };
+    } catch (e) { attempts.push('hyperliquid: ' + e.message); }
+    // Late prices beat no prices. The chart works out how old they are and says so.
+    const r = await loadCandles(HYPER[symbol][1], interval, range);
+    return { out: r.out, attempts: [...attempts, ...r.attempts] };
+  }
   for (const host of ['query1', 'query2']) {
     const r = await tryYahoo(host, symbol, interval, range);
     attempts.push(host + ': ' + r.note);
