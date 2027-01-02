@@ -8425,7 +8425,7 @@ function chartTime(t, tf, long){
 function chartPaint(){
   const line = cssVar('--line'), soft = cssVar('--soft'), up = cssVar('--up'), down = cssVar('--down'), blue = cssVar('--blue');
   return {
-    chart: { layout:{ background:{color:'transparent'}, textColor:soft, fontFamily:'Archivo, sans-serif', fontSize:12 },
+    chart: { layout:{ background:{color:'transparent'}, textColor:soft, fontFamily:'Archivo, sans-serif', fontSize:12, attributionLogo:false }, // credit and link are on disclaimer.html, which their license needs
       grid:{ vertLines:{visible:false}, horzLines:{color:line + '55'} }, rightPriceScale:{borderColor:line}, timeScale:{borderColor:line},
       crosshair:{ mode:0, vertLine:{color:soft, labelBackgroundColor:blue}, horzLine:{color:soft, labelBackgroundColor:blue} } },
     candles: { upColor:up, downColor:down, wickUpColor:up, wickDownColor:down, borderVisible:false, priceLineColor:soft }
@@ -8573,6 +8573,7 @@ async function loadChart(){
     if(first || document.getElementById('chart-live-loader').classList.contains('active')) showLastBars(markupChart, rc.length);
     hideChartLoader();
     if(_liveTickPrice && _quoteAt) queueTick(_liveTickPrice, _quoteAt);
+    else updatePriceDisplay(rc[rc.length-1].close); // until the first quote arrives
     try{ renderIndicators(liveCandles); }catch(e){ console.warn('[lines]', e.message); }
     dispatchEvent(new Event('tf-candles'));
   };

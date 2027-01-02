@@ -54,7 +54,7 @@ async function fetchChunk(host, chunk, out) {
   try {
     const yUrl = 'https://' + host + '.finance.yahoo.com/v7/finance/spark?symbols='
       + encodeURIComponent(chunk.join(',')) + '&range=1d&interval=15m';
-    const res = await fetch(yUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' } });
+    const res = await fetch(yUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' }, signal: AbortSignal.timeout(4000) });
     if (!res.ok) return false;
     const data = await res.json();
     let got = 0;
@@ -72,7 +72,7 @@ async function fetchChunk(host, chunk, out) {
 
 async function fetchOne(host, symbol, out) {
   try {
-    const res = await fetch(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1d&interval=1m`, { headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' } });
+    const res = await fetch(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1d&interval=1m`, { headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' }, signal: AbortSignal.timeout(4000) });
     const meta = res.ok ? (await res.json())?.chart?.result?.[0]?.meta : null;
     if (meta && meta.regularMarketPrice != null) keep(out, symbol, meta, host);
   } catch (e) { /* the other sources still answer */ }
