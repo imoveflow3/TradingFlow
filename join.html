@@ -61,7 +61,7 @@
 </main>
 <footer data-tf-foot></footer>
 <script type="module">
-firebase.initializeApp({ apiKey: 'AIzaSyCtbtIlVVR0gX-KORkdiR6xo4ea4ucVbw0', authDomain: 'tradingflow-ad756.firebaseapp.com', projectId: 'tradingflow-ad756', appId: '1:198560326062:web:2fc6fa027140fc7451683f' });
+firebase.initializeApp({ apiKey: 'AIzaSyCtbtIlVVR0gX-KORkdiR6xo4ea4ucVbw0', authDomain: 'tradingflow.pages.dev', projectId: 'tradingflow-ad756', appId: '1:198560326062:web:2fc6fa027140fc7451683f' });
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), go = $('jn-go'), msg = t => { $('jn-msg').textContent = t; };
 const TO = { chart: './#chart', strategies: './#strategies', bots: './#bots', community: 'community.html', news: 'news.html', picks: 'picks.html', strategy: 'strategy.html', guide: 'guide.html' };
 if (TO[q.get('to')]) sessionStorage.setItem('tf_to', q.get('to')); const goal = () => { const t = sessionStorage.getItem('tf_to'); sessionStorage.removeItem('tf_to'); return TO[t] || './#chart'; };

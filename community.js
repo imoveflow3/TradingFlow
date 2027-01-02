@@ -8,7 +8,7 @@ import { START, LIST, nm, TF, cost0, series, money, signed, year, GRADE, curveSv
 import { esc } from './viz.js';
 
 const $ = id => document.getElementById(id), body = $('cm-body'), dlg = $('cm-dlg'), draw = window.setupSvg;
-firebase.initializeApp({ apiKey: 'AIzaSyCtbtIlVVR0gX-KORkdiR6xo4ea4ucVbw0', authDomain: 'tradingflow-ad756.firebaseapp.com', projectId: 'tradingflow-ad756', appId: '1:198560326062:web:2fc6fa027140fc7451683f' });
+firebase.initializeApp({ apiKey: 'AIzaSyCtbtIlVVR0gX-KORkdiR6xo4ea4ucVbw0', authDomain: 'tradingflow.pages.dev', projectId: 'tradingflow-ad756', appId: '1:198560326062:web:2fc6fa027140fc7451683f' });
 const auth = firebase.auth(); start(auth); let user = null, owner = false;
 
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
