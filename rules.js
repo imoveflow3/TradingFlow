@@ -5,7 +5,7 @@
 //
 // Each rule answers one question per candle, using only that candle and earlier
 // ones: 1 = true for a buy, 2 = true for a sell (the mirror image), 3 = both.
-import { emaA, rsiA, atrA, botById, nyMinutes } from './bots.js';
+import { emaA, rsiA, atrA, botById, defaults, nyMinutes } from './bots.js';
 
 const map = (d, f) => d.c.map((_, i) => i ? f(i) : 0);
 const two = (buy, sell) => (buy ? 1 : 0) | (sell ? 2 : 0);
@@ -52,6 +52,10 @@ export const RULES = {
     run: (d, p) => fromSig(botById('momentum').sig(d, p)) },
   band: { name: 'Outside the Bollinger band', draw: 'tight', p: [['len', 'Length', 20, 5, 100], ['w', 'Width', 2, .5, 4, .1]], say: (p, s) => `price reaches the ${s > 0 ? 'lower' : 'upper'} Bollinger band (${p.len}, ${p.w})`,
     run: (d, p) => { const b = bands(d, p.len, p.w); return map(d, i => b[i] ? two(d.l[i] <= b[i][0], d.h[i] >= b[i][1]) : 0); } },
+  bandBack: { name: 'Back inside the Bollinger band', draw: 'tight', p: [['len', 'Length', 20, 5, 100], ['w', 'Width', 2, .5, 4, .1]], say: (p, s) => `price was outside the ${s > 0 ? 'lower' : 'upper'} Bollinger band (${p.len}, ${p.w}) and closes back inside`,
+    run: (d, p) => fromSig(botById('bands').sig(d, p)) },
+  score: { name: 'TradingFlow score', draw: 'volume', p: [['edge', 'Score needed', .7, .3, 1, .05]], say: (p, s) => `the TradingFlow market score reaches ${s > 0 ? '+' : '−'}${p.edge}`,
+    run: (d, p) => fromSig(botById('score').sig(d, p)) },
   engulf: { name: 'Engulfing candle', draw: 'retest', p: [], say: (p, s) => `a ${s > 0 ? 'bullish' : 'bearish'} engulfing candle closes`,
     run: d => map(d, i => { const [o, c, O, C] = [d.o[i], d.c[i], d.o[i - 1], d.c[i - 1]]; return two(C < O && c > o && c >= O && o <= C, C > O && c < o && c <= O && o >= C); }) },
   pin: { name: 'Hammer or pin bar', draw: 'retest', p: [], say: (p, s) => `a ${s > 0 ? 'hammer (long lower wick)' : 'shooting star (long upper wick)'} closes`,
@@ -116,8 +120,14 @@ export function describe(s) {
 }
 // The four shelves on the Community page
 export const STYLES = { trend: 'Trend', breakout: 'Breakout', dip: 'Dip and bounce', momentum: 'Momentum' };
-const SHELF = { cross: 'trend', above: 'trend', stack: 'trend', breakout: 'breakout', retest: 'breakout', opening: 'breakout', rsiOver: 'momentum', macd: 'momentum', colour: 'momentum', big: 'momentum', run: 'momentum' };
+const SHELF = { cross: 'trend', above: 'trend', stack: 'trend', breakout: 'breakout', retest: 'breakout', opening: 'breakout', rsiOver: 'momentum', macd: 'momentum', score: 'trend', colour: 'momentum', big: 'momentum', run: 'momentum' };
 export function styleOf(s) { const lead = s.rules.find(r => !['hours', 'above', 'stack', 'colour'].includes(r.t)) || s.rules.find(r => r.t !== 'hours'); return lead ? SHELF[lead.t] || 'dip' : 'trend'; }
+/** One of TradingFlow's own bots written as rules, so people can copy it and change it. */
+const HOUSE = { trend: ['cross', p => p], retest: ['retest', p => p], breakout: ['breakout', p => p], bounce: ['rsiTurn', p => ({ len: p.len, level: p.edge })], bands: ['bandBack', p => p], momentum: ['macd', p => p], open: ['opening', p => p], score: ['score', p => p] };
+export function houseSpec(id, k, tf) {
+  const b = botById(id), h = HOUSE[id]; if (!b || !h) return null; const c = defaults(b, k, tf);
+  return clean({ name: b.name, side: c.side, rules: [{ t: h[0], ...h[1](c.p) }, ...(c.trend ? [{ t: 'above', len: 200 }] : [])], stopBy: 'atr', stop: c.stop, target: c.target, trail: c.trail, hold: c.hold });
+}
 /** How a bot gets out, in plain words. Works for any cfg. */
 export function describeExit(c) {
   const stop = c.stopBy === 'pct' ? `${c.stop}% away` : c.stopBy === 'swing' ? `behind the last ${c.stop > 1 ? c.stop + ' candles' : 'candle'}` : `${c.stop} times a normal candle away`;

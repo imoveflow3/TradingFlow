@@ -18,7 +18,7 @@ let S = load(), busy = '';
 const keep = () => { try { localStorage.setItem('tf_create', JSON.stringify(S)); } catch { /* full or private window */ } };
 
 /** Load a saved bot for editing, or start clean. */
-export function edit(rec) { S = rec ? { ...blank(), id: rec.id, link: { from: rec.from, shared: rec.shared }, text: rec.text || '', pics: rec.pics || [], spec: clean(rec.spec) } : blank(); busy = ''; keep(); }
+export function edit(rec) { S = rec ? { ...blank(), id: rec.id, link: { from: rec.from, shared: rec.shared, base: rec.base, risk: rec.risk }, text: rec.text || '', pics: rec.pics || [], spec: clean(rec.spec) } : blank(); busy = ''; keep(); }
 
 function shrink(file, size, q) {
   return new Promise((ok, no) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => { const k = Math.min(1, size / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', q)); }; im.onerror = () => { URL.revokeObjectURL(u); no(); }; im.src = u; });
@@ -41,7 +41,7 @@ export function mount(el, ctx) {
   const ruleRow = (r, i, list) => {
     return `<li><p data-r="${list}.${i}">${esc(words(r, list))}</p><button class="cr-x" data-del="${list}.${i}" aria-label="Remove this rule">×</button><div class="lb-set">${RULES[r.t].p.map(([k, l, , lo, hi, step]) => field(`${list}.${i}.${k}`, l, r[k], lo, hi, step)).join('')}${field(`${list}.${i}.ago`, 'Still counts for', r.ago, 1, 50, 1, r.ago > 1 ? 'candles' : 'candle')}</div></li>`; };
   const adder = (list, label) => `<select class="cr-add" data-add="${list}" aria-label="${label}"><option value="">+ ${label}</option>${Object.entries(RULES).map(([t, r]) => `<option value="${t}">${r.name}</option>`).join('')}</select>`;
-  el.innerHTML = `<section><h3>${S.id ? 'Edit your bot' : 'Make your own bot'}</h3><p class="lb-sub">Tell it how you trade, show it a picture, or both.</p>
+  el.innerHTML = `<section>${ctx.easy ? '<button class="lb-link lb-back" id="cr-easy">‹ Back to the four taps</button>' : ''}<h3>${S.id ? 'Edit your bot' : 'Make your own bot'}</h3><p class="lb-sub">Tell it how you trade, show it a picture, or both.</p>
       <textarea id="cr-text" rows="5" maxlength="1500" aria-label="How should it trade?" placeholder="Buy when price pulls back to the 20 EMA in an uptrend and prints a hammer. Stop below the low. Target 2R.">${esc(S.text)}</textarea>
       <div class="cr-pics">${S.pics.map((p, i) => `<span><img src="${esc(p)}" alt="Your picture ${i + 1}"><button data-unpic="${i}" aria-label="Remove picture ${i + 1}">×</button></span>`).join('')}${S.pics.length < 3 ? '<label class="lb-btn cr-file">Add picture<input type="file" accept="image/*" multiple></label>' : ''}<button class="lb-btn go" id="cr-go"${busy ? ' disabled' : ''}>${busy || 'Build my bot'}</button></div>
       <p class="lb-note">Pictures, and wording it cannot work out by itself, go to Cloudflare's AI to be read. Leave out anything private.</p>
@@ -64,6 +64,7 @@ export function mount(el, ctx) {
     : `<section><h3>Or tap the picture closest to yours</h3><div class="cr-starts">${STARTS.map(([d, n], i) => `<button data-start-from="${i}"><span class="lb-draw">${ctx.draw(d)}</span>${n}</button>`).join('')}</div></section>`}`;
 
   const $ = q => el.querySelector(q), set = f => { f(S.spec); S.spec = clean(S.spec); keep(); redraw(); };
+  if ($('#cr-easy')) $('#cr-easy').onclick = ctx.easy;
   $('#cr-text').oninput = e => { S.text = e.target.value; keep(); };
   const file = $('.cr-file input'), add = async files => {
     S.err = ''; for (const f of [...files].filter(f => f.type.startsWith('image/')).slice(0, 3 - S.pics.length)) { try { S.pics.push(await shrink(f, 1000, .72)); } catch { S.err = 'That picture could not be opened. Try a screenshot or a JPG.'; } } keep(); redraw(); };
@@ -99,8 +100,8 @@ export function mount(el, ctx) {
   }; });
   el.querySelectorAll('[data-del]').forEach(b => { b.onclick = () => set(s => { const [l, i] = b.dataset.del.split('.'); s[l].splice(+i, 1); }); });
   el.querySelectorAll('[data-add]').forEach(b => { b.onchange = () => b.value && set(s => s[b.dataset.add].push({ t: b.value })); });
-  const store = () => { S.id = S.id || 'my-' + Date.now().toString(36); keep(); ctx.save({ ...S.link, id: S.id, spec: S.spec, text: S.text, pics: S.pics }); return S.id; };
-  $('#cr-test').onclick = () => ctx.test(store()); $('#cr-prac').onclick = () => ctx.practice(store());
+  const store = () => { S.id = S.id || 'my-' + Date.now().toString(36); keep(); return ctx.save({ ...S.link, id: S.id, spec: S.spec, text: S.text, pics: S.pics }) ? S.id : ''; };
+  $('#cr-test').onclick = () => { const id = store(); if (id) ctx.test(id); }; $('#cr-prac').onclick = () => { const id = store(); if (id) ctx.practice(id); };
   $('#cr-new').onclick = () => { edit(null); redraw(); el.scrollIntoView(); };
   count();
 }

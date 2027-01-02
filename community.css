@@ -1,5 +1,5 @@
 /* Community page. Colors, type and buttons come from ui.css, result blocks from lab.css. */
-.cm-hero{position:relative;overflow:hidden;padding:clamp(38px,6vw,68px) 20px clamp(34px,5vw,56px);text-align:center;border-bottom:1px solid var(--line);
+.cm-hero{position:relative;z-index:3;padding:clamp(38px,6vw,68px) 20px clamp(34px,5vw,56px);text-align:center;border-bottom:1px solid var(--line);
   background:radial-gradient(46% 120% at 16% 0,rgba(60,235,190,.24),transparent),radial-gradient(44% 130% at 84% 0,rgba(255,196,110,.2),transparent),radial-gradient(60% 120% at 50% 118%,rgba(60,160,255,.34),transparent)}
 body.light .cm-hero{background:radial-gradient(46% 120% at 16% 0,rgba(60,210,190,.2),transparent),radial-gradient(44% 130% at 84% 0,rgba(255,190,90,.24),transparent),var(--panel)}
 .cm-hero canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -42,8 +42,8 @@ body:not(.light) .cm-hero h1{text-shadow:0 0 34px rgba(80,220,230,.55)}
 .cm-res{min-height:62px;margin-top:auto;padding-top:13px}
 .cm-res b{display:block;font-size:20px;font-weight:730;font-variant-numeric:tabular-nums}
 .cm-res small{display:block;margin-top:2px;font-size:13.5px;line-height:1.4;color:var(--soft)}
-.cm-foot{position:relative;display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;color:var(--soft)}
-.cm-foot>span{flex:1}
+.cm-foot{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;color:var(--soft)}
+.cm-foot>span{flex:1 1 100%}.cm-foot .cm-like{margin-right:auto}
 .cm-like{display:inline-flex;align-items:center;gap:6px;min-height:40px;min-width:44px;justify-content:center;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:none;color:var(--soft);font-size:14.5px;font-weight:640;cursor:pointer}
 .cm-like svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2}
 @media(hover:hover){.cm-like:hover{color:var(--fg)}}.cm-like[aria-pressed=true]{color:var(--down)}.cm-like[aria-pressed=true] svg{fill:currentColor}
@@ -125,3 +125,27 @@ a.lb-btn{display:inline-flex;align-items:center;justify-content:center;text-deco
   .bt-past{grid-template-columns:minmax(0,1fr)}.bt-mk{grid-template-columns:1fr 1fr}.bt-pick{padding:18px 16px}
 }
 @media(prefers-reduced-motion:reduce){.bt-side li{transition:none}}
+
+/* ── Usernames, creator pages and the search list ── */
+.cm-who{position:relative;z-index:1;min-height:28px;border:0;background:none;color:var(--cyan);font:inherit;font-weight:640;cursor:pointer;overflow-wrap:anywhere}
+.cm-who::after{content:"";position:absolute;inset:-8px -6px}
+@media(hover:hover){.cm-who:hover{text-decoration:underline;text-underline-offset:3px}}
+.cm-base{margin-top:9px;font-size:14px;line-height:1.5;color:var(--soft)}
+.cm-badge{flex:none;display:block;width:44px;height:44px}
+.cm-me{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;margin:18px 0 26px;padding:20px 22px;border-radius:16px;background:var(--panel)}
+.cm-me .cm-badge{width:72px;height:72px}.cm-me>div:not(.cm-meb){flex:1 1 280px;min-width:0}.cm-me h2{overflow-wrap:anywhere}.cm-me h2:focus{outline:0}
+.cm-me p{margin-top:4px;font-size:16px;line-height:1.5;color:var(--soft)}.cm-me p:empty{display:none}.cm-meb{display:flex;flex-wrap:wrap;gap:8px}.cm-meb .lb-btn{min-height:44px}
+.cm-search{position:relative}
+.cm-pop{position:absolute;z-index:20;top:calc(100% + 8px);left:0;right:0;max-height:min(440px,54dvh);overflow-y:auto;overscroll-behavior:contain;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--panel);box-shadow:0 22px 60px rgba(0,0,0,.5);list-style:none;text-align:left}
+body.light .cm-pop{box-shadow:0 22px 60px rgba(20,50,90,.22)}.cm-pop[hidden]{display:none}
+.cm-pop li{display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;gap:13px;min-height:60px;padding:7px 12px;border-radius:10px;cursor:pointer}
+.cm-pop li[aria-selected=true]{background:var(--panel2)}@media(hover:hover){.cm-pop li:not(.none):hover{background:var(--panel2)}}
+.cm-pop .coins{--coin:30px;justify-self:center}.cm-pop b,.cm-pop small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cm-pop b{font-size:16.5px;font-weight:680}.cm-pop small{margin-top:1px;font-size:14px;color:var(--soft)}.cm-pop em{font-style:normal;font-size:14px;color:var(--soft)}
+.cm-pop .none{display:block;padding:18px 14px;font-size:15.5px;line-height:1.45;color:var(--soft);cursor:default}
+.cm-at{position:relative;display:block}.cm-at i{position:absolute;z-index:1;left:14px;bottom:0;height:46px;display:flex;align-items:center;font-style:normal;font-size:16px;color:var(--soft)}.cm-form .cm-at input{padding-left:33px}
+.cm-dlg .cm-free{min-height:1.5em;margin-top:6px;font-size:15px}.cm-dlg .cm-free.tf-up{color:var(--up)}.cm-dlg .cm-free.tf-down{color:var(--down)}
+.cm-dlg .cm-as{margin-top:18px}
+@media(max-width:680px){.cm-bar{flex-wrap:wrap}.cm-tabs{flex:1 1 100%}.cm-tabs button{flex:1;padding:0 6px;min-height:44px}#cm-share{width:100%}.cm-me{padding:16px;gap:14px}.cm-me .cm-badge{width:56px;height:56px}.cm-me>div:not(.cm-meb){flex:1 1 200px}.cm-meb{flex:1 1 100%}.cm-meb>*{flex:1}.cm-meb span .lb-btn{width:100%}.cm-meb span:empty{display:none}}
+/* A creator page is their bots and nothing else */
+.cm-solo #battle{display:none}.cm-solo #bots{padding-top:30px!important}
+.cm-bar+.cm-off+#cm-body>.lb-link{margin-top:12px;min-height:44px}

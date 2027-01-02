@@ -28,4 +28,18 @@
     if (d.entry) o += '<circle class="su-entry" cx="' + d.entry[0] + '" cy="' + d.entry[1] + '" r="5"/>';
     return '<svg class="su" viewBox="0 0 200 122" aria-hidden="true">' + o + '</svg>';
   };
+  // The same idea drawn as candles, with the trade it would take in green
+  window.setupCandles = function (kind) {
+    var d = D[kind] || D.trend, pts = (d.price + ' ' + d.tail).split(' ').map(function (p) { return p.split(',').map(Number); }), x0 = pts[0][0], x1 = pts[pts.length - 1][0], n = Math.round((x1 - x0) / 10), w = (x1 - x0) / n, o = '';
+    function y(x) { for (var i = 1; i < pts.length; i++) if (x <= pts[i][0]) { var a = pts[i - 1], b = pts[i], f = (x - a[0]) / (b[0] - a[0] || 1); return a[1] + (b[1] - a[1]) * f; } return pts[pts.length - 1][1]; }
+    if (d.box) o += '<rect class="su-box" x="' + d.box[0] + '" y="' + d.box[1] + '" width="' + d.box[2] + '" height="' + d.box[3] + '"/>';
+    d.lines.forEach(function (l) { o += '<polyline class="su-guide" points="' + l[0] + '"/>'; });
+    if (d.entry) { var end = pts[pts.length - 1]; o += '<rect class="su-win" x="' + d.entry[0] + '" y="' + Math.min(end[1], d.entry[1]) + '" width="' + (end[0] - d.entry[0]) + '" height="' + Math.abs(d.entry[1] - end[1]) + '"/>'; }
+    for (var i = 0; i < n; i++) {
+      var a = y(x0 + i * w), b = y(x0 + (i + 1) * w), up = b <= a, c = up ? 'su-up' : 'su-dn', cx = x0 + (i + .5) * w, hi = Math.min(a, b), h = Math.max(3, Math.abs(a - b));
+      o += '<path class="' + c + '" d="M' + cx.toFixed(1) + ' ' + (hi - 2 - i * 7 % 5).toFixed(1) + 'V' + (hi + h + 2 + i * 5 % 6).toFixed(1) + '"/><rect class="' + c + '" x="' + (cx - w * .33).toFixed(1) + '" y="' + hi.toFixed(1) + '" width="' + (w * .66).toFixed(1) + '" height="' + h.toFixed(1) + '"/>';
+    }
+    if (d.entry) o += '<circle class="su-entry" cx="' + d.entry[0] + '" cy="' + d.entry[1] + '" r="5"/>';
+    return '<svg class="su" viewBox="0 0 200 122" aria-hidden="true">' + o + '</svg>';
+  };
 })();
