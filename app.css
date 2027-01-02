@@ -34,7 +34,10 @@ body.light .ct-go{color:#fff}
 .ct-sess .sess-chip,.ct-sess div{all:unset;display:flex;justify-content:space-between;padding:5px 0}
 .ct-sess .open{color:var(--up)!important}
 #notify-on-dot{width:8px;height:8px;margin-left:auto;border-radius:50%;background:var(--up)}
-#watchlist-strip{position:relative;z-index:30;padding:6px 16px!important;background:var(--ink)!important;border-color:var(--line)!important;overflow:visible!important}
+/* The market picker already lists these, so the price strip and the price tables stay off the page */
+#watchlist-strip,#market-overview-panel,#chart-scroll-hint{display:none!important}
+body:not(.ct-more) #chart-scroll-content{display:none}
+#narration-log:has(.narr-empty),#trade-history-section:not(:has(#trade-history-list>:not(.th-empty))){display:none}
 #wl-chips{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0}
 .wl-chip{flex:none;padding:7px 10px!important;border:0!important;background:none!important;border-radius:7px;font-size:14px;gap:7px}
 @media(hover:hover){.wl-chip:hover{background:var(--panel)!important}}
@@ -124,7 +127,6 @@ body.light .ct-go{color:#fff}
   .ct-go{flex:1;justify-content:center}
   .ct-tools summary{min-height:44px}.ct-end .ct-go{min-height:44px}
   .ct-menu{width:min(306px,calc(100vw - 24px))}
-  #watchlist-strip{display:none!important}
   .bsg-platform-grid{grid-template-columns:minmax(0,1fr)!important}
   .bsg-steps{padding:8px 14px!important}
   .bsg-flow{display:none!important}

@@ -5205,7 +5205,7 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
           <button class="ct-tf" onclick="setTF(this,'1D')">1D</button>
         </div>
         <div class="ct-end">
-          <div class="ct-lab" role="group" aria-label="Trading tools"><button data-lab="scan" aria-pressed="false">Scan</button><button data-lab="bots" aria-pressed="false">Bots</button><button data-lab="make" aria-pressed="false">Create</button><button data-lab="test" aria-pressed="false">Backtest</button></div>
+          <div class="ct-lab" role="group" aria-label="Trading tools"><button data-lab="scan" aria-pressed="false">Scan</button><button data-lab="bots" aria-pressed="false">Bots</button><button data-lab="make" aria-pressed="false">Create</button></div>
           <details class="ct-tools">
             <summary>Tools</summary>
             <div class="ct-menu">
@@ -5214,6 +5214,8 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
               <button id="notifyBtn" onclick="openNotifyPanel()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.700 21a2 2 0 01-3.400 0"/></svg>Alerts<span id="notify-on-dot" style="display:none"></span></button>
               <button id="markSetupBtn" onclick="openMarkSetup()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Save this chart with a note</button>
               <button id="soundBtn" onclick="toggleSound()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4zM15.500 8.500a5 5 0 010 7"/></svg>Sound: <span id="sound-label">On</span></button>
+              <button id="ctMoreBtn" onclick="showChartMore();this.closest('details').open=false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Ask about this chart</button>
+              <button id="tvBarBtn" onclick="toggleTVBar();this.closest('details').open=false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18M7 14l4-4 3 3 5-6"/></svg><span id="tvBarText">Show indicators and chart styles</span></button>
               <div class="ct-lay" role="group" aria-label="Charts on screen">Charts on screen
                 <button class="layout-btn active" id="layout-btn-1" onclick="setChartLayout(1)">1</button><button class="layout-btn" id="layout-btn-2" onclick="setChartLayout(2)">2</button><button class="layout-btn" id="layout-btn-4" onclick="setChartLayout(4)">4</button>
               </div>
@@ -5241,7 +5243,7 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
       <aside id="lab" aria-label="Scan, bots and backtest" hidden>
         <button id="lab-x" aria-label="Close panel">×</button>
         <b id="lab-title"></b>
-        <div id="lab-tabs" class="ct-lab"><button data-lab="scan">Scan</button><button data-lab="bots">Bots</button><button data-lab="make">Create</button><button data-lab="test">Backtest</button></div>
+        <div id="lab-tabs" class="ct-lab"><button data-lab="scan">Scan</button><button data-lab="bots">Bots</button><button data-lab="make">Create</button></div>
         <div id="lab-slot"></div>
         <div id="lab-body" tabindex="-1"></div>
       </aside>
@@ -7685,6 +7687,17 @@ const TV_SYMBOLS = {
 };
 const TV_TF = { '1M':'1','5M':'5','15M':'15','1H':'60','4H':'240','1D':'D' };
 
+// The chart's own toolbar repeats our market and time buttons, so it stays hidden until asked for
+function tvBarOn(){ try{ return localStorage.getItem('tf_tv_bar')==='1'; }catch(e){ return false; } }
+function toggleTVBar(){ try{ localStorage.setItem('tf_tv_bar', tvBarOn()?'0':'1'); }catch(e){} loadTVWidget(currentPair, currentTF); }
+// Chart reading, notes, questions and practice trades sit under the chart and open from Tools
+function showChartMore(id){
+  document.body.classList.add('ct-more');
+  const el = document.getElementById(id || 'ai-chat-panel');
+  if(el) el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+  if(!id) document.getElementById('ai-chat-input')?.focus({preventScroll:true});
+}
+
 function loadTVWidget(pair, tf){
   const container = document.getElementById('tv-widget-container');
   if(!container) return;
@@ -7692,7 +7705,8 @@ function loadTVWidget(pair, tf){
   const sym = TV_SYMBOLS[pair] || ('FX:'+pair);
   const interval = TV_TF[tf] || '5';
   // Detect light/dark mode
-  const theme = document.body.classList.contains('light') ? 'light' : 'dark';
+  const theme = document.body.classList.contains('light') ? 'light' : 'dark', full = tvBarOn();
+  document.getElementById('tvBarText').textContent = full ? 'Hide indicators and chart styles' : 'Show indicators and chart styles';
   try{
     tvWidget = new TradingView.widget({
       autosize: true,
@@ -7704,10 +7718,10 @@ function loadTVWidget(pair, tf){
       locale: 'en',
       toolbar_bg: theme==='dark' ? '#04101f' : '#f3f6fb',
       enable_publishing: false,
-      hide_top_toolbar: false,
+      hide_top_toolbar: !full,
       hide_legend: false,
-      withdateranges: true,
-      allow_symbol_change: true,
+      withdateranges: full,
+      allow_symbol_change: false,
       details: false,
       hotlist: false,
       calendar: false,
@@ -10594,8 +10608,7 @@ const _wlQuotes = {};
 function initWatchlist(){
   try{ const s=localStorage.getItem('tf_watchlist'); if(s){ const l=JSON.parse(s).filter(p=>YAHOO_SYM[p]||/^[A-Z.]{1,5}$/.test(p)); if(l.length) _wlPairs=l; } }catch(e){}
   renderWatchlist();
-  setInterval(()=>{ if(activePage()==='page-chart') updateWatchlistPrices(); }, 30000);
-  updateWatchlistPrices();
+  // The strip is hidden, so its prices are not loaded
 
   // Search
   const inp = document.getElementById('wl-search');
@@ -10905,6 +10918,7 @@ async function runAIScan(){
   await new Promise(r=>setTimeout(r,400));
   overlay.style.display='none';
   if(btn) btn.textContent='Read again';
+  showChartMore('ai-analysis-panel');
   await new Promise(r=>setTimeout(r,80));
   applyNativeMarkups();
   syncOverlay();
@@ -11081,6 +11095,7 @@ function msmSelect(group, el){
 }
 
 function saveChartSetup(){
+  document.body.classList.add('ct-more');
   const note  = (document.getElementById('msm-note')||{}).value||'';
   const price = document.getElementById('chartPrice');
   const pair  = document.getElementById('chartPair');
@@ -11927,7 +11942,7 @@ function stLogFeed(session, msgText, type){
   if(!list) return;
 
   // Show feed section
-  if(section) section.style.display = 'block';
+  if(section) section.style.display = 'block'; document.body.classList.add('ct-more');
 
   _sjFeedCount++;
   if(countEl) countEl.textContent = _sjFeedCount + ' event' + (_sjFeedCount !== 1 ? 's' : '');
@@ -15525,6 +15540,7 @@ function mopRenderAll(){
 /* ═══════ MAIN FETCH + REFRESH ═══════ */
 
 async function fetchMarketOverview(){
+  if(!document.getElementById('market-overview-panel')?.offsetParent) return; // hidden: no need to load prices
   const btn = document.getElementById('mop-refresh-btn');
   if(btn) btn.classList.add('spinning');
 

@@ -146,3 +146,6 @@ body.light .lb-btn.go{color:#fff}
 .al-note{min-height:1.5em;margin-top:12px;font-size:15px;color:var(--soft)}
 .al-more summary{padding:12px 0;font-size:15px;font-weight:600;cursor:pointer}
 a.lb-btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+
+#lab details h3{margin-top:14px}#lab summary{min-height:44px;font-size:15.5px}.lb-say{margin:14px 0 4px;font-size:16.5px;line-height:1.5}
+.lb-back{display:block;min-height:40px;margin:-6px 0 4px}

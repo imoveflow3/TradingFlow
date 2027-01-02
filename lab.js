@@ -1,4 +1,4 @@
-// The panel beside the chart: Scan, Bots and Backtest.
+// The panel beside the chart: Scan, Bots and Create. Backtest opens from a bot.
 // Scores come from engine.js (same as the home page), bots from bots.js.
 import { TFS, aggregate, rateTF, compositeOf, verdictOf, buildPlan } from './engine.js';
 import { BOTS, botById, defaults, upgraded, UPGRADES, UP_MARKETS, NO_UPGRADE, signals, run, stats } from './bots.js';
@@ -48,9 +48,9 @@ const fail = t => `<p class="lb-load">${t}</p>`;
 // ─── OPEN, CLOSE, SWITCH ─────────────────────────────────────
 function open(t) {
   tab = t; lab.hidden = false; document.body.classList.toggle('lab-on', true); save('tf_lab_open', t);
-  document.querySelectorAll('[data-lab]').forEach(b => { const on = b.dataset.lab === t; b.setAttribute('aria-pressed', on); });
+  document.querySelectorAll('[data-lab]').forEach(b => { const on = b.dataset.lab === (t === 'test' ? 'bots' : t); b.setAttribute('aria-pressed', on); });
   if (t !== 'test') showStage(false);
-  $('lab-title').textContent = { scan: 'Scan', bots: 'Bots', make: 'Create', test: 'Backtest' }[t];
+  $('lab-title').textContent = { scan: 'Scan', bots: 'Bots', make: 'Create', test: 'Backtest a bot' }[t];
   if (!wide()) { scrollTo(0, 0); $('page-chart').scrollTop = 0; }
   wear(lab, currentPair); body.scrollTop = 0;
   ({ scan, bots, test, make })[t]();
@@ -119,20 +119,21 @@ async function freshSignals(k, tf) {
   for (const b of ALL()) { if (b.max && secs > b.max) continue; const s = signals(d, b, cfg(b.id, k, tf)); for (let i = end - 1; i >= Math.max(0, end - 3); i--) if (s[i]) { out.push({ k, b, dir: s[i], ago: end - 1 - i }); break; } }
   return out;
 }
+let others = false, nums = false;
 async function scan() {
   const id = ++job, k = currentPair, tf = currentTF, live = () => id === job;
   body.innerHTML = `<section id="lb-one">${load1('Checking seven timeframes')}</section>
-    <section><h3>Bots with a new signal</h3><p class="lb-sub">Any market, in the last 3 finished ${TF[tf][2]} candles.</p><div id="lb-sig">${load1('Asking every bot')}</div></section>
-    <section><h3>All markets, strongest first</h3><div id="lb-all">${load1('Scoring 14 markets')}</div></section>`;
+    <section><details id="lb-more"${others ? ' open' : ''}><summary>Look at other markets</summary><h3>Bots with a new signal</h3><p class="lb-sub">Any market, in the last 3 finished ${TF[tf][2]} candles.</p><div id="lb-sig">${load1('Asking every bot')}</div>
+    <h3>All markets, strongest first</h3><div id="lb-all">${load1('Scoring 14 markets')}</div></details></section>`;
   const one = score(k).then(r => {
     if (!live()) return;
     if (!r) { $('lb-one').innerHTML = fail(`Prices for ${esc(nm(k))} did not load. Try again in a minute.`); return; }
     const p = r.plan, f = v => fmt(v, dec(k)), agree = r.results.filter(x => x.rating && lean(x.rating.score) === (r.lean > 0 ? 'up' : 'down')).length, have = r.results.filter(x => x.rating).length;
     $('lb-one').innerHTML = `<div class="lb-top">${coins(k)}<div><b>${esc(nm(k))}</b><strong class="${r.side ? 'tf-' + r.side : ''}">${words(r)}</strong></div></div>
       ${gauge(r.lean)}<div class="lb-ends"><span>Down</span><span>${agree} of ${have} timeframes agree</span><span>Up</span></div>
-      <div class="lb-tfs">${r.results.map(x => { const v = x.rating?.score ?? 0, d = lean(v); return `<div class="${d}">${LABEL[x.tf]}<small>${d ? (d === 'up' ? 'Up' : 'Down') : x.rating ? 'Flat' : '–'}</small></div>`; }).join('')}</div>
-      ${p ? `<p class="lb-say">${advice(r)}</p><dl class="lb-plan"><div><dt>Price</dt><dd>${f(p.entry)}</dd></div><div><dt>Target</dt><dd class="tf-up">${f(p.tp)}</dd></div><div><dt>Stop</dt><dd class="tf-down">${f(p.sl)}</dd></div></dl>
-        ${parseFloat(p.rr) < 1 ? `<p class="lb-warn">The target is closer than the stop, so this risks more than it can make.</p>` : ''}` : `<p class="lb-say">The timeframes disagree, so there is no plan here. Waiting is a fine choice.</p>`}
+      <p class="lb-say">${p ? advice(r) : 'The timeframes disagree, so there is no plan here. Waiting is a fine choice.'}</p>
+      <details id="lb-nums"${nums ? ' open' : ''}><summary>See the numbers</summary><div class="lb-tfs">${r.results.map(x => { const v = x.rating?.score ?? 0, d = lean(v); return `<div class="${d}">${LABEL[x.tf]}<small>${d ? (d === 'up' ? 'Up' : 'Down') : x.rating ? 'Flat' : '–'}</small></div>`; }).join('')}</div>
+        ${p ? `<dl class="lb-plan"><div><dt>Price</dt><dd>${f(p.entry)}</dd></div><div><dt>Target</dt><dd class="tf-up">${f(p.tp)}</dd></div><div><dt>Stop</dt><dd class="tf-down">${f(p.sl)}</dd></div></dl>${parseFloat(p.rr) < 1 ? `<p class="lb-warn">The target is closer than the stop, so this risks more than it can make.</p>` : ''}` : ''}</details>
       <p class="lb-note">This score has lost money in past tests. Use it to find charts to study. <a href="strategy.html#results">See the test</a></p>`;
   });
   const rows = [], sig = [];
@@ -146,7 +147,14 @@ async function scan() {
     else if (done) $('lb-sig').innerHTML = fail('No bot has a new signal on this timeframe.');
   };
   await one.catch(() => {});
-  step('scan'); rows.push(...await board().catch(() => [])); draw(false); const have = new Set(rows.map(r => r.k));
+  if (!live()) return;
+  step('scan');
+  if ($('lb-nums')) $('lb-nums').ontoggle = e => { nums = e.target.open; };
+  // Fourteen markets is a lot to load, so wait until someone opens the list
+  if (!$('lb-more').open) await new Promise(r => $('lb-more').addEventListener('toggle', r, { once: true }));
+  if (!live()) return;
+  others = true; $('lb-more').ontoggle = e => { others = e.target.open; };
+  rows.push(...await board().catch(() => [])); draw(false); const have = new Set(rows.map(r => r.k));
   await pool(LIST, 4, async m => { if (!live()) return; const [r, s] = await Promise.all([have.has(m) ? null : fetch('/api/board?k=' + m).then(r => r.ok ? r.json() : null).catch(() => null), freshSignals(m, tf).catch(() => [])]); if (r?.k) rows.push({ ...r, side: r.verdict === 'NEUTRAL' ? '' : r.lean > 0 ? 'up' : 'down' }); sig.push(...s); draw(false); });
   draw(true);
 }
@@ -211,7 +219,7 @@ async function make() {
 function test() {
   const b = botOf(botId), c = cfg(botId), st = setup(), k = currentPair;
   const num = (key, label, v, lo, hi, step, unit = '') => `<label>${label}<span><input type="number" inputmode="decimal" data-set="${key}" value="${v}" min="${lo}" max="${hi}" step="${step}">${unit}</span></label>`;
-  body.innerHTML = `<section class="lb-pick"><label class="lb-sel">Bot<select id="lb-bot">${ALL().map(x => `<option value="${x.id}"${x.id === botId ? ' selected' : ''}${fits(x) ? '' : ' disabled'}>${esc(x.name)}</option>`).join('')}</select></label>
+  body.innerHTML = `<section class="lb-pick"><button class="lb-link lb-back" data-lab="bots">‹ All bots</button><label class="lb-sel">Bot<select id="lb-bot">${ALL().map(x => `<option value="${x.id}"${x.id === botId ? ' selected' : ''}${fits(x) ? '' : ' disabled'}>${esc(x.name)}</option>`).join('')}</select></label>
       <p class="lb-sub" id="lb-rule">${esc(b.rule(c.p))}</p>${upNote(b)}
       <details${load('tf_lab_more', false) ? ' open' : ''}><summary>Change the settings</summary><div class="lb-set">
         ${b.mine ? '' : b.p.map(([key, label, , lo, hi, step]) => num('p.' + key, label, c.p[key], lo, hi, step || 1)).join('')}
@@ -254,11 +262,12 @@ async function result() {
   out.innerHTML = `<section class="lb-res"><p class="lb-sub">${esc(nm(k))}, ${TF[tf][2]} candles, ${year(d.t[0])} to ${year(d.t.at(-1))}</p>
       <div class="lb-verdict ${tone}"><b>${title}</b><p>${why(s)}</p></div>
       ${s.n ? `<div class="lb-bal"><strong class="${s.bal >= START ? 'tf-up' : 'tf-down'}">${money(s.bal)}</strong><span>from ${money(START)} pretend money, risking ${risk}% a trade</span></div>${curveSvg(s)}<div class="lb-ends"><span>Start</span><span>Shaded: most recent 30%</span></div>
-      <dl class="lb-stats">${cell('Trades', s.n)}${cell('Won', Math.round(s.win * 100) + '%')}${cell('Average trade', signed(s.avg, 2) + 'R', s.avg > 0 ? 'tf-up' : 'tf-down')}${cell('Average win', signed(s.avgWin, 2) + 'R')}${cell('Average loss', signed(s.avgLoss, 2) + 'R')}${cell('Worst drop', '−' + s.dd.toFixed(0) + '%')}${cell('Losses in a row', s.streak)}${cell('Recent 30%', signed(s.late) + 'R', s.late > 0 ? 'tf-up' : 'tf-down')}${cell('Just holding', signed(s.hold, 0) + '%')}</dl>
-      <p class="lb-note">1R is the amount one trade risks. Trades open on the next candle after a signal, costs are taken out, and if a candle touches both the stop and the target we count the loss.</p>` : ''}
+      <dl class="lb-stats">${cell('Trades', s.n)}${cell('Won', Math.round(s.win * 100) + '%')}${cell('Just holding', signed(s.hold, 0) + '%')}</dl>
+      <details><summary>More numbers</summary><dl class="lb-stats">${cell('Average trade', signed(s.avg, 2) + 'R', s.avg > 0 ? 'tf-up' : 'tf-down')}${cell('Average win', signed(s.avgWin, 2) + 'R')}${cell('Average loss', signed(s.avgLoss, 2) + 'R')}${cell('Worst drop', '−' + s.dd.toFixed(0) + '%')}${cell('Losses in a row', s.streak)}${cell('Recent 30%', signed(s.late) + 'R', s.late > 0 ? 'tf-up' : 'tf-down')}</dl>
+      <p class="lb-note">1R is the amount one trade risks. Trades open on the next candle after a signal, costs are taken out, and if a candle touches both the stop and the target we count the loss.</p></details>` : ''}
       <div class="lb-acts">${s.n ? '<button class="lb-btn go" id="lb-play">Watch it trade</button>' : ''}<button class="lb-btn" data-start="${b.id}">Practice live</button></div></section>
-    <section><h3>Compare</h3><div class="lb-acts"><button class="lb-btn" id="lb-vs">All bots on ${esc(nm(k))}</button><button class="lb-btn" id="lb-mk">${esc(b.name)} on 14 markets</button></div><div id="lb-cmp"></div></section>
-    ${s.n ? `<section><h3>Last ${Math.min(30, s.n)} trades</h3>${r.trades.slice(-30).reverse().map(t => `<button class="lb-row tr" data-at="${t.i}"><b class="${t.dir > 0 ? 'tf-up' : 'tf-down'}">${t.dir > 0 ? 'Buy' : 'Sell'}</b><span>${when(t.t, tf)}<small>${fmt(t.entry, dec(k))} to ${fmt(t.exit, dec(k))}, ${t.why === 'stop' && t.r > 0 ? 'trailing stop' : { target: 'hit target', stop: 'hit stop', signal: 'signal flipped', time: 'time was up' }[t.why]}</small></span><em class="${t.r > 0 ? 'tf-up' : 'tf-down'}">${signed(t.r)}R</em></button>`).join('')}</section>` : ''}`;
+    <section><details><summary>Compare it</summary><div class="lb-acts"><button class="lb-btn" id="lb-vs">All bots on ${esc(nm(k))}</button><button class="lb-btn" id="lb-mk">${esc(b.name)} on 14 markets</button></div><div id="lb-cmp"></div></details></section>
+    ${s.n ? `<section><details><summary>Last ${Math.min(30, s.n)} trades</summary>${r.trades.slice(-30).reverse().map(t => `<button class="lb-row tr" data-at="${t.i}"><b class="${t.dir > 0 ? 'tf-up' : 'tf-down'}">${t.dir > 0 ? 'Buy' : 'Sell'}</b><span>${when(t.t, tf)}<small>${fmt(t.entry, dec(k))} to ${fmt(t.exit, dec(k))}, ${t.why === 'stop' && t.r > 0 ? 'trailing stop' : { target: 'hit target', stop: 'hit stop', signal: 'signal flipped', time: 'time was up' }[t.why]}</small></span><em class="${t.r > 0 ? 'tf-up' : 'tf-down'}">${signed(t.r)}R</em></button>`).join('')}</details></section>` : ''}`;
   drawStage();
   if ($('lb-play')) $('lb-play').onclick = play;
   $('lb-vs').onclick = () => compare('bots'); $('lb-mk').onclick = () => compare('markets');
