@@ -10,8 +10,10 @@ export function fmt(v, dec) {
   return v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 }
 
-export const pct = v => v == null || !isFinite(v) ? '–' : (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2) + '%';
-export const dirClass = v => v == null ? '' : v >= 0 ? 'tf-up' : 'tf-down';
+export const pct = v => v == null || !isFinite(v) ? '–' : (Math.abs(v) < .005 ? '' : v > 0 ? '+' : '−') + Math.abs(v).toFixed(2) + '%';
+export const dirClass = v => v == null || Math.abs(v) < .005 ? '' : v > 0 ? 'tf-up' : 'tf-down';
+// A timeframe only leans when its score is clear of the middle. Every page uses this one rule.
+export const lean = v => v > .25 ? 'up' : v < -.25 ? 'down' : '';
 
 export function sparkline(values, { w = 120, h = 34, label = '', area = false } = {}) {
   const v = values.filter(x => x != null);

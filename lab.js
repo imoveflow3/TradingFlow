@@ -5,7 +5,7 @@ import { BOTS, botById, defaults, upgraded, UPGRADES, UP_MARKETS, NO_UPGRADE, si
 import { makeBot } from './rules.js';
 import { mount as mountCreate, edit as editBot } from './create.js';
 import { START, LIST, nm, TF, cost0, bars, series, pool, money, signed, year, GRADE, curveSvg } from './botkit.js';
-import { esc, fmt, pct, dirClass } from './viz.js';
+import { esc, fmt, pct, dirClass, lean } from './viz.js';
 import { step, soon } from './sync.js';
 
 const $ = id => document.getElementById(id), lab = $('lab'), body = $('lab-body'), stage = $('lab-stage');
@@ -127,10 +127,10 @@ async function scan() {
   const one = score(k).then(r => {
     if (!live()) return;
     if (!r) { $('lb-one').innerHTML = fail(`Prices for ${esc(nm(k))} did not load. Try again in a minute.`); return; }
-    const p = r.plan, f = v => fmt(v, dec(k)), agree = r.results.filter(x => x.rating && Math.sign(x.rating.score) === Math.sign(r.lean)).length, have = r.results.filter(x => x.rating).length;
+    const p = r.plan, f = v => fmt(v, dec(k)), agree = r.results.filter(x => x.rating && lean(x.rating.score) === (r.lean > 0 ? 'up' : 'down')).length, have = r.results.filter(x => x.rating).length;
     $('lb-one').innerHTML = `<div class="lb-top">${coins(k)}<div><b>${esc(nm(k))}</b><strong class="${r.side ? 'tf-' + r.side : ''}">${words(r)}</strong></div></div>
       ${gauge(r.lean)}<div class="lb-ends"><span>Down</span><span>${agree} of ${have} timeframes agree</span><span>Up</span></div>
-      <div class="lb-tfs">${r.results.map(x => { const v = x.rating?.score ?? 0, d = v > .25 ? 'up' : v < -.25 ? 'down' : ''; return `<div class="${d}">${LABEL[x.tf]}<small>${d ? (d === 'up' ? 'Up' : 'Down') : x.rating ? 'Flat' : '–'}</small></div>`; }).join('')}</div>
+      <div class="lb-tfs">${r.results.map(x => { const v = x.rating?.score ?? 0, d = lean(v); return `<div class="${d}">${LABEL[x.tf]}<small>${d ? (d === 'up' ? 'Up' : 'Down') : x.rating ? 'Flat' : '–'}</small></div>`; }).join('')}</div>
       ${p ? `<p class="lb-say">${advice(r)}</p><dl class="lb-plan"><div><dt>Price</dt><dd>${f(p.entry)}</dd></div><div><dt>Target</dt><dd class="tf-up">${f(p.tp)}</dd></div><div><dt>Stop</dt><dd class="tf-down">${f(p.sl)}</dd></div></dl>
         ${parseFloat(p.rr) < 1 ? `<p class="lb-warn">The target is closer than the stop, so this risks more than it can make.</p>` : ''}` : `<p class="lb-say">The timeframes disagree, so there is no plan here. Waiting is a fine choice.</p>`}
       <p class="lb-note">This score has lost money in past tests. Use it to find charts to study. <a href="strategy.html#results">See the test</a></p>`;

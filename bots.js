@@ -95,7 +95,7 @@ export const BOTS = [
     rule: p => `Marks the high and low of the first ${p.mins} minutes after 9:30 New York time. Trades the first close outside that box each day.`,
     sig: (d, p) => { let day = null, H, L, done; return d.c.map((c, i) => { const [m, dy] = nyMinutes(d.t[i]); if (m < 570 || m >= 960) return 0; if (dy !== day) { day = dy; H = -Infinity; L = Infinity; done = m > 570 + 15; } if (m < 570 + p.mins) { H = Math.max(H, d.h[i]); L = Math.min(L, d.l[i]); return 0; } if (done || H === -Infinity) return 0; if (c > H) { done = true; return 1; } if (c < L) { done = true; return -1; } return 0; }); } },
   { id: 'score', name: 'Scanner Bot', draw: 'volume', stop: 1.5, target: 2, p: [['edge', 'Score needed', .7, .3, 1, .05]],
-    rule: p => `Trades our own scanner score on this one timeframe. Buys when the score reaches +${p.edge}. Sells at −${p.edge}.`,
+    rule: p => `Trades our own market score on this one timeframe. Buys when the score reaches +${p.edge}. Sells at −${p.edge}.`,
     sig: (d, p) => { let was = 0; return d.c.map((_, i) => { if (i < 130) return 0; const a = i - 129, b = i + 1, r = rateTF({ h: d.h.slice(a, b), l: d.l.slice(a, b), c: d.c.slice(a, b) }), v = r ? r.score : 0, now = v >= p.edge ? 1 : v <= -p.edge ? -1 : 0, s = now && now !== was ? now : 0; was = now; return s; }); } },
 ];
 export const botById = id => BOTS.find(b => b.id === id);

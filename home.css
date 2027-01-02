@@ -93,7 +93,9 @@ body:has(#page-home.active) .tf-head .tf-icon-btn{display:none}
 .fl-m>span>i:not([data-s]){position:absolute;top:0;bottom:0;left:calc(var(--a,50)*1%);width:calc((var(--b,50) - var(--a,50))*1%);min-width:3px;border-radius:5px;background:var(--soft);transition:left .7s,width .7s}
 .fl-m.up>span>i:not([data-s]){background:var(--up);box-shadow:0 0 12px rgba(69,224,138,.6)}
 .fl-m.down>span>i:not([data-s]){background:var(--down);box-shadow:0 0 12px rgba(255,112,134,.5)}
-.u-axis{display:flex;justify-content:space-between;margin:0 74px 6px 130px;font-size:13px;font-weight:600}
+.u-axis{position:relative;display:flex;justify-content:space-between;margin:0 74px 6px 130px;font-size:13px;font-weight:600}
+.u-axis em{position:absolute;left:calc(100% + 12px);width:62px;text-align:right;font-style:normal;color:var(--soft)}
+.u-note{margin:-4px 0 12px;font-size:14.5px;line-height:1.45;color:var(--soft);text-wrap:pretty}
 
 .u-count{font-size:clamp(25px,2.4vw,32px);font-weight:700;line-height:1.15;color:#e9fffa;text-shadow:0 0 26px rgba(70,230,220,.65)}
 .u-next{margin:8px 0 10px;font-size:16px;line-height:1.45}
@@ -151,7 +153,7 @@ body:has(#page-home.active) .tf-head .tf-icon-btn{display:none}
 .td-dots i.on{background:var(--cyan)}
 @media(max-width:768px){.u-today{grid-template-columns:1fr;margin-bottom:48px;padding:22px 20px}.td-act{justify-content:flex-start}}
 /* Visitors who have not joined: the cards behind the paywall are gone, not blurred */
-.tease .u-grid .u-card:has(#h-cal),.tease .u-grid .u-card:has(#h-stocks),.tease .u-grid .u-card:has(.u-learn),.tease .u-true a,.tease .u-axis,.tease .u-today{display:none!important}
+.tease .u-grid .u-card:has(#h-cal),.tease .u-grid .u-card:has(#h-stocks),.tease .u-grid .u-card:has(.u-learn),.tease .u-true a,.tease .u-axis,.tease .u-note,.tease .u-today{display:none!important}
 .fl-m.lock{color:var(--soft)}.fl-m.lock .coins{opacity:.55}.fl-m.lock span:not(.coins) i{display:none}
 .u-join{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;gap:24px}.u-join[hidden]{display:none}
 .u-join h3{font-size:clamp(20px,2.2vw,28px);font-weight:700}.u-join p{margin-top:8px;font-size:16px;line-height:1.5;color:#cfe3f0;max-width:56ch}

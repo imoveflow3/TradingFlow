@@ -4,7 +4,7 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
 <meta http-equiv="Content-Security-Policy" content="frame-src https://tradingflow-ad756.firebaseapp.com https://accounts.google.com https://s.tradingview.com https://www.tradingview.com https://*.tradingview.com; object-src 'none'; base-uri 'self';"/>
-<title>TradingFlow | Live charts, trading bots and news</title>
+<title>TradingFlow | Build and test trading bots in plain words</title>
 <script>
 // The home page opens on a clip of the chase, so ask for it before anything else. Fetched whole because iPhones will not stream it from this host
 (function(){
@@ -28,9 +28,9 @@
 <meta property="og:image:width" content="1200"/>
 <meta property="og:image:height" content="630"/>
 <meta name="twitter:card" content="summary_large_image"/>
-<meta name="description" content="Live charts, trading bots you can build, test and share, and the news that moves prices. Free to use."/>
+<meta name="description" content="Describe a trading bot in plain words, test it on real past prices, and let it practice with pretend money. Live charts and market news too."/>
 <meta property="og:title" content="TradingFlow"/>
-<meta property="og:description" content="Live charts, trading bots and the news that moves prices, in one place."/>
+<meta property="og:description" content="Describe a trading bot in plain words. Test it without risking a dollar."/>
 <meta property="og:type" content="website"/>
 <meta property="og:url" content="https://tradingflow.pages.dev/"/>
 <link rel="canonical" href="https://tradingflow.pages.dev/"/>
@@ -4383,7 +4383,7 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
         <div class="auth-logo">
           <div class="auth-logo-mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
           <div class="auth-title">Join TradingFlow</div>
-          <div class="auth-sub">Create your free account</div>
+          <div class="auth-sub" id="auth-why" style="font-size:15px;line-height:1.5;text-wrap:balance">A free account opens the live chart, lets you test bots on real past prices, and gives each bot $10,000 of pretend money to practice with.</div>
         </div>
         <div class="auth-step-indicator"><div class="auth-dot active" id="su-dot-1"></div><div class="auth-dot" id="su-dot-2"></div><div class="auth-dot" id="su-dot-3"></div></div>
         <button class="auth-google-btn" onclick="authGoogleSignIn()">
@@ -5104,7 +5104,7 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
           <canvas class="s-glit" aria-hidden="true"></canvas>
           <h1>TRADINGFLOW</h1>
           <div class="s-copy">
-            <p>Live charts, trading bots and news, all in one place.</p>
+            <p>Describe a trading bot in plain words. Test it without risking a dollar.</p>
             <div class="u-act">
               <button class="tf-btn" id="hero-main-btn" onclick="heroPrimaryClick()">Sign up free</button>
               <a class="tf-btn quiet" href="community.html">Browse community bots</a>
@@ -5121,7 +5121,7 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
         <p id="fl-sum" aria-live="polite">Checking 14 markets…</p>
         <div class="u-in u-grid">
           <article class="u-card w7"><div class="u-top"><h3>Live chart</h3><a id="u-open" href="./#chart">Open the chart</a></div><div id="fl-stage" style="display:contents"><p class="u-load">Finding the clearest market…</p></div></article>
-          <article class="u-card w5"><div class="u-top"><h3>Strongest markets</h3><a href="community.html">Find a bot</a></div><div class="u-axis"><span class="tf-down">Down</span><span class="tf-up">Up</span></div><div id="fl-cols"></div></article>
+          <article class="u-card w5"><div class="u-top"><h3>Market trends</h3><a href="./#chart">Scan a market</a></div><p class="u-note">The bar is the bigger trend, from one minute to one week. The number is today only, so the two can disagree.</p><div class="u-axis"><span class="tf-down">Down</span><span class="tf-up">Up</span><em>Today</em></div><div id="fl-cols"></div></article>
           <article class="u-card"><div class="u-top"><h3>Next big news</h3><a href="news.html">All news</a></div><div id="h-cal"><p class="u-load">Loading…</p></div></article>
           <article class="u-card"><div class="u-top"><h3>Strongest stocks</h3><a href="picks.html">All stocks</a></div><div id="h-stocks"><p class="u-load">Loading…</p></div></article>
           <article class="u-card"><div class="u-top"><h3>Learn</h3><a href="strategy.html">All strategies</a></div><a class="u-learn" href="strategy.html"><span data-draw="trend"></span><b>Buy the dip in a rising market</b></a><a class="u-row" href="strategy.html"><b>How the market score works</b><small>4 steps</small></a><a class="u-row" href="./#strategies"><b>Strategies you can copy</b><small>With code</small></a><a class="u-row" href="./#bots"><b>Set up a trading bot</b><small>5 guides</small></a></article>
@@ -6778,7 +6778,7 @@ function activePage(){
 }
 const PAGE_KEY = {'page-home':'home','page-chart':'chart','page-firms':'strategies','page-agent':'bots'};
 // Community sends people here to sign up, then gets them back
-let _backTo = { community: 'community.html', join: 'join.html' }[new URLSearchParams(location.search).get('next')] || '';
+let _backTo = { community: 'community.html', join: 'join.html', news: 'news.html', picks: 'picks.html', guide: 'guide.html', strategy: 'strategy.html', home: './' }[new URLSearchParams(location.search).get('next')] || '';
 function goPage(id){
   if(_backTo && _authUser){ location.href = _backTo; return; }
   if(id === 'page-news'){ location.href = 'news.html'; return; }
@@ -14595,6 +14595,7 @@ _fbAuth.onAuthStateChanged(async function(user){
 });
 
 async function _onLoggedIn(){
+  try{ localStorage.setItem('tf_user', '1'); }catch(e){}   // other pages hide their Sign up button
   authHideWall(true);
   await tfPay.ready;
   if(tfPay.on && !tfPay.in() && !_backTo){
@@ -14620,6 +14621,7 @@ function _payHero(){
 tfPay.ready.then(_payHero);
 
 async function _onLoggedOut(){
+  try{ localStorage.removeItem('tf_user'); }catch(e){}
   await tfPay.ready;
   if(tfPay.in()){ await tfPay.post(null, { do: 'out' }); if(tfPay.on){ location.reload(); return; } }
   const btn = document.getElementById('hero-main-btn');
@@ -14651,6 +14653,12 @@ function heroPrimaryClick(){
 
 // ── Show/hide wall ──
 function authShowWall(tab){
+  // Someone who tapped Use or Share in Community gets that back after signing up, so say so
+  try{
+    const p = JSON.parse(localStorage.getItem('tf_pending'));
+    if(_backTo === 'community.html' && p && Date.now() - p.t < 36e5)
+      document.getElementById('auth-why').textContent = p.do === 'use' ? 'Create a free account and ' + p.name + ' opens on your chart, ready to test.' : 'Create a free account to share your bot.';
+  }catch(e){}
   document.getElementById('auth-wall').style.display = 'flex';
   authSwitchTab(tab || 'signup');
   authGoStep('su1');

@@ -1,7 +1,7 @@
 // Fills the home page with live numbers. /api/board works the lean out with the
 // scanner's own maths (engine.js), so home and the scanner never disagree.
 import { STOCKS, scoreStock } from './stocks.js';
-import { candles, sparkline, equity, fmt, pct, dirClass, esc } from './viz.js';
+import { candles, sparkline, equity, fmt, pct, dirClass, lean, esc } from './viz.js';
 import { startScene, startHero } from './home-scene.js';
 
 const $ = id => document.getElementById(id);
@@ -70,7 +70,7 @@ function show(key) {
   wear($('u-deck'), m.key);
   $('fl-stage').innerHTML = `<div class="u-pick"><b>${coins(m.key)}${esc(m.name)}${q ? ` ${fmt(q.price, m.dec)}` : ''}</b><strong class="${s ? 'tf-' + s : ''}">${words(r)}</strong></div>
     ${candles(r.hour, { ...(innerWidth < 769 ? { w: 420, h: 270, bars: 36 } : { w: 760, h: 470, bars: 64 }), dec: m.dec, label: `${m.name} ${r.hourly ? 'hourly' : 'daily'} chart` })}
-    <div class="u-tfs">${r.results.map(x => { const v = x.rating?.score ?? 0, d = v > 0 ? 'up' : v < 0 ? 'down' : ''; return `<div class="${d}">${LABEL[x.tf]}<small>${d ? d[0].toUpperCase() + d.slice(1) : x.rating ? 'Flat' : '–'}</small></div>`; }).join('')}</div>`;
+    <div class="u-tfs">${r.results.map(x => { const v = x.rating?.score ?? 0, d = lean(v); return `<div class="${d}">${LABEL[x.tf]}<small>${d ? d[0].toUpperCase() + d.slice(1) : x.rating ? 'Flat' : '–'}</small></div>`; }).join('')}</div>`;
   $('u-open').href = './#chart=' + m.key;
 }
 
@@ -145,8 +145,8 @@ async function calendar() {
 async function test() {
   try {
     const b = await get('data/backtest.json'), o = b.overall, win = Math.round(o.win * 100), lost = o.avgR < 0;
-    $('h-test-head').textContent = lost ? `It won ${win}% of the time and still lost money` : `It won ${win}% of the time and made money`;
-    $('h-verdict').textContent = `We replayed the score’s trade plan on ${o.n.toLocaleString()} past setups. ` + (lost ? `The losses were bigger than the wins, so it ended ${Math.abs(Math.round(b.curve.at(-1)))}R down (1R is what one trade risks). Use the scanner to see where a market is leaning, not as a signal to copy.` : 'Past results do not promise future ones.');
+    $('h-test-head').textContent = lost ? `Our market score won ${win}% of its trades and still lost money` : `Our market score won ${win}% of its trades and made money`;
+    $('h-verdict').textContent = `We tested it on ${o.n.toLocaleString()} past trades. ` + (lost ? `The losses were bigger than the wins. Use Scan on the chart to see which way a market leans, not as a signal to copy.` : 'Past results do not promise future ones.');
     $('h-curve').innerHTML = equity(b.curve, innerWidth < 769 ? { w: 420, h: 240 } : { w: 700, h: 220 });
   } catch { $('h-verdict').textContent = 'The test results did not load.'; }
 }

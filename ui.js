@@ -84,6 +84,14 @@
     try { localStorage.setItem('tf_theme', light ? 'light' : 'dark'); } catch (e) {}
   };
   end.insertBefore(theme, end.firstChild);
+  // Home and Community handle their own button. Elsewhere it shows unless this browser has signed in.
+  if (!isApp && ['community', 'join'].indexOf(file) < 0) {
+    var inAlready = false; try { inAlready = !!localStorage.getItem('tf_user'); } catch (e) {}
+    if (!inAlready) {
+      var su = document.createElement('a'); su.className = 'tf-btn small'; su.textContent = 'Sign up';
+      su.href = './?next=' + (['news', 'picks', 'guide', 'strategy'].indexOf(file) < 0 ? 'home' : file); end.appendChild(su);
+    }
+  }
   bar.appendChild(end);
   try { if (localStorage.getItem('tf_theme') === 'light') document.body.classList.add('light'); } catch (e) {}
   head.insertBefore(bar, head.firstChild);
@@ -160,7 +168,7 @@
     var last = 0; try { last = +localStorage.getItem('tf_pc_note') || 0; } catch (e) {}
     if (innerWidth > 768 || !matchMedia('(pointer:coarse)').matches || Date.now() - last < 2592e6) return;
     var box = document.createElement('aside'); box.className = 'tf-pc'; box.setAttribute('aria-label', 'Better on a computer');
-    box.innerHTML = '<b>Better on a computer</b><p>It works here too, but the charts are bigger and the tools sit side by side on a computer.</p><div><button type="button">Send me the link</button><button type="button">Got it</button></div>';
+    box.innerHTML = '<b>Better on a computer</b><button type="button">Send link</button><button type="button" aria-label="Close">×</button>';
     var b = box.querySelectorAll('button'), url = location.origin + '/';
     var done = function () { try { localStorage.setItem('tf_pc_note', Date.now()); } catch (e) {} box.remove(); };
     b[1].onclick = done;

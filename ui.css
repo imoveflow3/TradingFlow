@@ -98,11 +98,10 @@ button,summary,select,[role=button],.tf-btn,.tf-tab,.tf-link,.tf-sub a{touch-act
 @media(hover:none){button:active,.tf-btn:active,.tf-tab:active,.tf-sub a:active,summary:active{opacity:.7}}
 
 /* "Better on a computer" note, phones only (ui.js) */
-.tf-pc{position:fixed;left:12px;right:12px;bottom:calc(var(--tabs) + 12px);z-index:130;padding:15px 16px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--fg);box-shadow:0 10px 30px rgba(0,0,0,.35)}
-.tf-pc b{display:block;font-size:17px;font-weight:700;line-height:1.3}
-.tf-pc p{margin-top:4px;font-size:15px;line-height:1.45;color:var(--soft)}
-.tf-pc div{display:flex;gap:8px;margin-top:10px}
-.tf-pc button{flex:1;min-height:44px;border:0;border-radius:8px;background:var(--panel);color:var(--fg);font:650 15px var(--sans);cursor:pointer}
+.tf-pc{position:fixed;left:12px;right:12px;bottom:calc(var(--tabs) + 10px);z-index:130;display:flex;align-items:center;gap:4px;padding:4px 4px 4px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--fg);box-shadow:0 6px 18px rgba(0,0,0,.3)}
+.tf-pc b{flex:1;min-width:0;font-size:15px;font-weight:650;line-height:1.3}
+.tf-pc button{min-width:44px;min-height:44px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--neon,var(--fg));font:650 15px var(--sans);cursor:pointer;touch-action:manipulation}
+.tf-pc button:last-child{font-size:22px;color:var(--soft)}
 @media(min-width:769px){.tf-pc{display:none}}
 
 @media(max-width:768px){

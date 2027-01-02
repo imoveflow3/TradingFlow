@@ -113,7 +113,7 @@ function openDlg(html) { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); d
 dlg.addEventListener('close', () => { if (location.hash) history.replaceState(null, '', location.pathname); document.body.append($('cm-toast')); });
 dlg.addEventListener('click', e => { if (e.target === dlg) { const b = dlg.getBoundingClientRect(); if (e.clientX < b.left || e.clientY < b.top) dlg.close(); } });
 async function detail(id) {
-  let r = rows.get(id); if (!r) { const j = await api('?id=' + encodeURIComponent(id)); r = j.bots?.[0] || HOUSE.find(h => h.id === id); if (!r) { toast('That bot is no longer shared.'); history.replaceState(null, '', location.pathname); return; } rows.set(id, r); }
+  const r = await find(id); if (!r) { toast('That bot is no longer shared.'); history.replaceState(null, '', location.pathname); return; }
   history.replaceState(null, '', '#bot=' + id); const b = botOf(r), c = defaults(b, r.k, r.tf), fits = t => !b.max || TF[t][1] <= b.max;
   openDlg(`${head(r.name)}<span class="lb-draw">${draw(b.draw)}</span><p class="lb-sub">by ${esc(r.nick)}, ${STYLES[r.style]}. ${usedBy(r)}${r.created && !r.site ? `. Shared ${year(r.created)}` : ''}</p>${r.about ? `<p>${esc(r.about)}</p>` : ''}
     <div class="cm-acts"><button class="tf-btn" data-use="${esc(id)}">Use this bot</button>${like(r)}<button class="lb-btn" data-link="${esc(id)}">Share link</button>${r.own ? `<button class="lb-btn" data-change="${esc(id)}">Edit</button>` : ''}${!r.site && (r.own || owner) ? `<button class="lb-btn warn" data-down="${esc(id)}">Take down</button>` : ''}${!r.own && !r.site ? `<button class="lb-btn warn" data-report="${esc(id)}">Report</button>` : ''}</div>
@@ -156,8 +156,16 @@ function shareForm(id, again) {
 // ─── BUTTONS ─────────────────────────────────────────────────
 const toChart = g => { save('tf_lab_go', g); location.href = './#chart'; };
 const sure = (b, text) => { if (b.dataset.sure) return true; const was = b.textContent; b.dataset.sure = 1; b.textContent = text; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = was; } }, 3500); return false; };
+// Kept for an hour, so signing up carries on with what was tapped
+function join(p) { save('tf_pending', { ...p, t: Date.now() }); location.href = './?next=community'; }
+async function find(id) { if (!rows.get(id)) { const j = await api('?id=' + encodeURIComponent(id)), r = j.bots?.[0] || HOUSE.find(h => h.id === id); if (r) rows.set(id, r); } return rows.get(id); }
+async function pickUp() {
+  const p = load('tf_pending', null); localStorage.removeItem('tf_pending'); if (!p || Date.now() - p.t > 36e5) return false;
+  if (p.do === 'share') { show('mine'); shareForm(); return true; }
+  const r = await find(p.id); if (r) await use(r); else toast('That bot is no longer shared.'); return true;
+}
 async function use(r) {
-  if (!user) { toast(say('signin')); setTimeout(() => { location.href = './?next=community'; }, 1200); return; }
+  if (!user) { join({ do: 'use', id: r.id, name: r.name }); return; }
   if (r.spec && !r.own) {
     const all = mine(), had = all.find(m => m.from === r.id);
     if (!had && all.length >= 20) { toast('You have 20 saved bots. Delete one in Chart, Bots first.'); return; }
@@ -189,7 +197,8 @@ document.addEventListener('click', async e => {
   else if (d.report) { if (!user) { toast(say('signin')); return; } if (!sure(b, 'Tap again to report')) return; const j = await api('', { do: 'report', id: r.id }); b.disabled = !j.error; toast(j.error ? say(j.error) : 'Thanks. A bot is hidden once 3 people report it.'); }
 });
 document.querySelector('.cm-tabs').addEventListener('keydown', e => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; const v = view === 'all' ? 'mine' : 'all'; show(v); $(v === 'all' ? 't-all' : 't-mine').focus(); });
-$('cm-share').onclick = () => { if (user) shareForm(); else location.href = './?next=community'; };
+$('cm-share').onclick = () => { if (user) shareForm(); else join({ do: 'share' }); };
+$('cm-join').onclick = () => localStorage.removeItem('tf_pending');
 let typing; const search = () => { clearTimeout(typing); F.q = $('cm-q').value.trim(); if (view !== 'all') show('all'); else explore(); };
 $('cm-q').oninput = () => { clearTimeout(typing); typing = setTimeout(search, 280); }; $('cm-search').onsubmit = e => { e.preventDefault(); $('cm-q').blur(); search(); };
 
@@ -206,5 +215,8 @@ $('cm-q').oninput = () => { clearTimeout(typing); typing = setTimeout(search, 28
 // ─── START ───────────────────────────────────────────────────
 function route() { const [k, v] = location.hash.slice(1).split('='); if (k === 'bot' && v) detail(v); else if (k === 'share') { show('mine'); if (user) shareForm(v); } }
 let first = true;
-auth.onAuthStateChanged(u => { user = u; $('cm-join').hidden = !!u; const h = first; first = false; show(view); if (h) route(); });
+auth.onAuthStateChanged(async u => {
+  user = u; $('cm-join').hidden = !!u; if (u) save('tf_user', 1); else localStorage.removeItem('tf_user');
+  const h = first; first = false; show(view); if (h && !(u && await pickUp())) route();
+});
 addEventListener('hashchange', route);

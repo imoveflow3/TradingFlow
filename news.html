@@ -99,6 +99,11 @@ body{padding-bottom:40px}
 .art-t a:hover{color:var(--neon2)}
 .art-m{display:flex;gap:9px;flex-wrap:wrap;align-items:center;font-family:var(--sans);font-size:12.5px;color:var(--muted)}
 .art-src{color:var(--neon2)}
+.flow-sig .flow-dot{flex:none;width:9px;height:9px;margin-top:.45em;border-radius:50%;background:var(--muted)}.flow-sig.up .flow-dot{background:var(--green2)}.flow-sig.down .flow-dot{background:var(--red2)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.more{display:block;width:100%;min-height:48px;border:0;background:none;color:var(--neon2);font:650 15px var(--sans);cursor:pointer;touch-action:manipulation}
+.caveat summary{padding:11px 0;cursor:pointer;font-weight:650;color:var(--fg)}
+.art:focus,.row:focus{outline:0}
 .art-imp{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
 .imp{font-family:var(--sans);font-size:12.5px;padding:2px 7px;border-radius:5px;white-space:nowrap}
 .imp.up{background:rgba(16,185,129,0.12);color:var(--green2);border:1px solid rgba(16,185,129,0.25)}
@@ -164,7 +169,11 @@ import {
   classifyEvent, newsForEvent, CURRENCY_INSTRUMENTS,
 } from './news-rules.js';
 
-const state = { data: null, theme: 'ALL' };
+const state = { data: null, theme: 'ALL', all: {} };
+// Long lists start short. What was opened stays open when prices refresh.
+const LIMIT = { news: 8, inst: 5, sect: 5 };
+const cut = (key, rows) => state.all[key] ? rows.join('') : rows.slice(0, LIMIT[key]).join('') +
+  (rows.length > LIMIT[key] ? '<button type="button" class="more" data-all="' + key + '">Show all ' + rows.length + '</button>' : '');
 
 function esc(s) {
   return String(s == null ? '' : s)
@@ -275,7 +284,16 @@ function render() {
     r.addEventListener('click', () => r.classList.toggle('open'));
   });
   document.querySelectorAll('.fchip').forEach(c => {
-    c.addEventListener('click', () => { state.theme = c.dataset.theme; render(); });
+    c.addEventListener('click', () => { state.theme = c.dataset.theme; state.all.news = false; render(); });
+  });
+  document.querySelectorAll('.more').forEach(b => {
+    b.addEventListener('click', () => {
+      // Keep the reader's place: focus moves to the first row that was hidden
+      const key = b.dataset.all, box = [...document.querySelectorAll('.panel')].indexOf(b.parentElement);
+      state.all[key] = true; render();
+      const row = document.querySelectorAll('.panel')[box]?.querySelectorAll('.art, .row')[LIMIT[key]];
+      if (row) { row.tabIndex = -1; row.focus({ preventScroll: true }); }
+    });
   });
 }
 
@@ -311,8 +329,7 @@ function flowSection(d) {
 
   return '<div class="sect">' +
     '<div class="sect-h">Where the money is going</div>' +
-    '<div class="sect-sub">Read from live prices, not from the news: the dollar, the 10-year, VIX, the S&amp;P, gold and bitcoin. ' +
-    'This is what capital is doing today, whatever it is being told.</div>' +
+    '<div class="sect-sub">Live prices for the dollar, bonds, stocks, gold and bitcoin show whether money is playing it safe or taking risk today.</div>' +
     '<div class="flow">' +
       '<div class="flow-top">' +
         '<div class="flow-word ' + cls + '">' + esc(f.regime.word) + '</div>' +
@@ -322,7 +339,7 @@ function flowSection(d) {
       '<div class="flow-scale"><span>Playing it safe</span><span>Neutral</span><span>Taking risk</span></div>' +
       '<div class="flow-sigs">' +
         f.signals.map(s => '<div class="flow-sig ' + (s.dir > 0 ? 'up' : s.dir < 0 ? 'down' : '') + '">' +
-          '<span>' + (s.dir > 0 ? '▲' : s.dir < 0 ? '▼' : '•') + '</span><span>' + esc(s.text) + '</span></div>').join('') +
+          '<span class="flow-dot" aria-hidden="true"></span><span>' + esc(s.text) + (s.dir ? '<span class="sr">, ' + (s.dir > 0 ? 'taking risk' : 'playing it safe') + '</span>' : '') + '</span></div>').join('') +
       '</div>' +
     '</div></div>';
 }
@@ -332,7 +349,7 @@ function themeSection(d) {
   if (!d.impact.themes.length) return '';
   return '<div class="sect">' +
     '<div class="sect-h">What is driving it</div>' +
-    '<div class="sect-sub">The themes carrying the most weight in the last ' + d.window.hours + ' hours, by how many articles matched and how strongly.</div>' +
+    '<div class="sect-sub">What the headlines of the last ' + d.window.hours + ' hours are mostly about.</div>' +
     '<div class="themes">' +
       d.impact.themes.map(t => {
         const meta = THEMES[t.theme] || { label: t.theme, icon: '•' };
@@ -355,7 +372,7 @@ function impactSection(d) {
         '<span class="row-name">' + esc(meta.name) +
           (q ? ' · ' + (q.changePct >= 0 ? '+' : '') + q.changePct.toFixed(2) + '% today' : '') + '</span>' +
         '<span class="tagb ' + (lab.dir > 0 ? 'up' : lab.dir < 0 ? 'down' : 'flat') + '">' + lab.word + '</span>' +
-        '<span class="row-n">' + i.articles + ' art.</span>' +
+        '<span class="row-n">' + i.articles + (i.articles === 1 ? ' story' : ' stories') + '</span>' +
       '</div>' +
       '<div class="row-why">' + reasonsHtml(i.reasons) + '</div>' +
     '</div>';
@@ -379,14 +396,12 @@ function impactSection(d) {
 
   return '<div class="sect">' +
     '<div class="sect-h">What the news points at</div>' +
-    '<div class="sect-sub">Each headline is matched to the instruments and sectors that kind of news usually moves. ' +
-    'Tap a row for the reasoning and the stocks involved. A read backed by one article is one keyword match, not a trend — ' +
-    'the article count is shown for exactly that reason.</div>' +
+    '<div class="sect-sub">All the headlines added up, market by market. Tap a row to see why. One story is not a trend, so check how many are behind it.</div>' +
     '<div class="imp-grid">' +
       '<div class="panel"><div class="panel-h">Markets</div>' +
-        (instRows.length ? instRows.join('') : '<div class="loading">Nothing mapped yet.</div>') + '</div>' +
+        (instRows.length ? cut('inst', instRows) : '<div class="loading">Nothing mapped yet.</div>') + '</div>' +
       '<div class="panel"><div class="panel-h">Groups and stocks</div>' +
-        (sectRows.length ? sectRows.join('') : '<div class="loading">Nothing mapped yet.</div>') + '</div>' +
+        (sectRows.length ? cut('sect', sectRows) : '<div class="loading">Nothing mapped yet.</div>') + '</div>' +
     '</div></div>';
 }
 
@@ -429,9 +444,7 @@ function calendarSection(d) {
 
   return '<div class="sect">' +
     '<div class="sect-h">This week\'s calendar</div>' +
-    '<div class="sect-sub">Scheduled releases that move price, in your time (ET). Tap one for what it is, ' +
-    'what it moves, and the headlines already covering it. These are the moments where a clean technical ' +
-    'setup gets invalidated by a number, which is why our market score caps confidence on event days.</div>' +
+    '<div class="sect-sub">Scheduled news that often moves prices, in New York time. Tap one to see what it is and what it can move.</div>' +
     days.join('') + '</div>';
 }
 
@@ -482,28 +495,19 @@ function headlineSection(d) {
 
   return '<div class="sect">' +
     '<div class="sect-h">Headlines</div>' +
-    '<div class="sect-sub">Only stories the rules could map to a market. Personal-finance and lifestyle columns are filtered out before this point.</div>' +
+    '<div class="sect-sub">▲ means this news usually pushes that market up, ▼ down. When a headline says what a market did, the arrow follows the headline.</div>' +
     '<div class="filters">' +
       themes.map(t => '<button class="fchip' + (state.theme === t ? ' active' : '') + '" data-theme="' + esc(t) + '">' +
         (t === 'ALL' ? 'All' : esc(THEMES[t]?.label || t)) + '</button>').join('') +
     '</div>' +
     '<div class="panel">' +
-      (shown.length ? shown.map(articleHtml).join('') : '<div class="loading">Nothing in this theme right now.</div>') +
+      (shown.length ? cut('news', shown.map(articleHtml)) : '<div class="loading">Nothing in this theme right now.</div>') +
     '</div></div>';
 }
 
 function articleHtml(a) {
-  // Collapse this article's rule hits into one impact chip per instrument.
-  const chips = new Map();
-  for (const h of a.hits) {
-    const rule = RULE_BY_ID[h.rule];
-    if (!rule) continue;
-    for (const [sym, dir] of rule.instruments) {
-      if (!INSTRUMENTS[sym]) continue;
-      const cur = chips.get(sym) || 0;
-      chips.set(sym, cur + dir);
-    }
-  }
+  // The markets this story points at: the ones its headline names come first
+  const chips = pointsTo(a.title, a.hits.map(h => RULE_BY_ID[h.rule]).filter(Boolean)).filter(([sym]) => INSTRUMENTS[sym]).slice(0, 4);
 
   return '<div class="art">' +
     '<div class="art-t">' + (a.link
@@ -515,28 +519,26 @@ function articleHtml(a) {
       (a.alsoIn?.length ? '<span>also: ' + esc(a.alsoIn.slice(0, 2).join(', ')) + '</span>' : '') +
       a.hits.map(h => '<span>' + esc(THEMES[h.theme]?.label || h.theme) + '</span>').join('') +
     '</div>' +
-    (chips.size ? '<div class="art-imp">' + [...chips.entries()].map(([sym, dir]) =>
-      '<span class="imp ' + (dir > 0 ? 'up' : dir < 0 ? 'down' : 'flat') + '">' +
-      (dir > 0 ? '▲' : dir < 0 ? '▼' : '•') + ' ' + esc(INSTRUMENTS[sym].disp) + '</span>').join('') + '</div>' : '') +
+    (chips.length ? '<div class="art-imp">' + chips.map(([sym, dir]) =>
+      '<span class="imp ' + (dir > 0 ? 'up' : 'down') + '" title="' + esc(INSTRUMENTS[sym].name) + '">' +
+      (dir > 0 ? '▲' : '▼') + ' ' + esc(INSTRUMENTS[sym].disp) + '</span>').join('') + '</div>' : '') +
   '</div>';
 }
 
 function caveat(d) {
   const failed = d.stats.feeds.filter(f => !f.items);
-  return '<div class="caveat">' +
-    '<b>How to read this.</b> The flow meter is measured from prices and is as real as the market. ' +
-    'The news mapping is keyword rules: it knows that "rate cut" is usually good for the Nasdaq, but it cannot tell ' +
-    '"rate cut delivered" from "rate cut hopes fade". Treat a one-article read as a prompt to go look, and a ' +
-    'ten-article read pointing the same way as something the market has probably already priced.' +
+  return '<details class="caveat"><summary>How to read this page</summary>' +
+    'The meter at the top comes from live prices. The arrows come from simple word rules, so they can miss sarcasm, doubt or a twist in the story. ' +
+    'Use them to decide what to read, not what to trade.' +
     (failed.length ? '<br><br><b>Feeds that failed this build:</b> ' + esc(failed.map(f => f.name).join(', ')) + '.' : '') +
     '<br><br><b>Built:</b> ' + new Date(d.fetchedAt).toLocaleString('en-US', { timeZone: 'America/New_York' }) + ' ET · ' +
     esc(d.stats.rawItems) + ' items in, ' + esc(d.stats.unique) + ' unique, ' + esc(d.stats.kept) + ' mapped to a market.' +
-  '</div>';
+  '</details>';
 }
 
 // The article chips need each rule's instrument list; rebuild the lookup here
 // rather than repeating the impacts inside every article in the JSON.
-import { RULES } from './news-rules.js';
+import { RULES, pointsTo } from './news-rules.js';
 const RULE_BY_ID = Object.fromEntries(RULES.map(r => [r.id, r]));
 
 load();

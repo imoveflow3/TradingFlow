@@ -101,7 +101,7 @@ export const RULES = [
   },
   {
     id: 'jobs-weak', theme: 'JOBS', weight: 2,
-    match: [/payrolls?.{0,24}(?:miss\w*|fell|falls|weak\w*|disappoint\w*)/i, /\blayoffs?\b/i, /\bjob cuts?\b/i, /\bjobless claims? (?:rose|rise|jump\w*|surge\w*)/i, /\brecession\b/i],
+    match: [/payrolls?.{0,24}(?:miss\w*|fell|falls|weak\w*|disappoint\w*)/i, /\b(?:layoffs?|job cuts?)\b(?!.{0,8}\b(?:fell|fall|drop|eas))/i, /\bjobless claims? (?:rose|rise|jump\w*|surge\w*)/i, /\brecession\b/i],
     why: 'Weak labour data brings cuts forward but also threatens earnings — bonds rally, equities are torn.',
     instruments: [['^TNX', -1], ['GC=F', 1], ['^VIX', 1], ['^GSPC', -1]],
     sectors: [['Cons. Disc.', -1], ['Retail', -1], ['Cons. Staples', 1], ['Healthcare', 1]],
@@ -124,21 +124,21 @@ export const RULES = [
   },
   {
     id: 'risk-off', theme: 'GEOPOLITICS', weight: 3,
-    match: [/\brisk-?off\b/i, /\bsafe ?haven\b/i, /\bflight to (?:safety|quality)\b/i, /\bsell-?off\b/i, /\bplunge[sd]?\b/i, /\bslump\w*\b/i, /\bturmoil\b/i, /\bpanic\b/i],
+    match: [/\brisk-?off\b/i, /\bsafe ?haven\b/i, /\bflight to (?:safety|quality)\b/i, /\b(?:stocks|equities|wall street|s&p 500|nasdaq|markets)\b.{0,40}\b(?:sell-?off|plunge[sd]?|slump\w*|tumbl\w*)\b/i, /\b(?:stock|market|equity) (?:sell-?off|slump|rout|turmoil)\b/i, /\bmarket panic\b/i],
     why: 'When capital runs for cover it buys dollars, Treasuries, gold and yen, and sells everything with beta.',
     instruments: [['^VIX', 1], ['GC=F', 1], ['DX-Y.NYB', 1], ['^TNX', -1], ['^GSPC', -1], ['^NDX', -1], ['BTC-USD', -1], ['USDJPY=X', -1]],
     sectors: [['Software', -1], ['AI / Data', -1], ['Gaming', -1], ['Cons. Disc.', -1], ['Defense', 1], ['Cons. Staples', 1]],
   },
   {
     id: 'risk-on', theme: 'GEOPOLITICS', weight: 2,
-    match: [/\brisk-?on\b/i, /\brally\b/i, /\brecord high\b/i, /\bsurges?\b/i, /\boptimism\b/i, /\bceasefire\b/i, /\bpeace deal\b/i],
+    match: [/\brisk-?on\b/i, /\b(?:stocks|equities|wall street|s&p 500|nasdaq|markets)\b.{0,40}\b(?:rall(?:y|ies|ied)|record highs?|surges?|soars?|optimism)\b/i, /\bceasefire\b/i, /\bpeace deal\b/i],
     why: 'Appetite for risk sends money out of safety and into equities and crypto.',
     instruments: [['^GSPC', 1], ['^NDX', 1], ['BTC-USD', 1], ['^VIX', -1], ['GC=F', -1]],
     sectors: [['Software', 1], ['AI / Data', 1], ['Gaming', 1], ['Cons. Disc.', 1], ['Defense', -1]],
   },
   {
     id: 'war', theme: 'GEOPOLITICS', weight: 3,
-    match: [/\bwar\b/i, /\bstrikes?\b.{0,24}\b(?:iran|russia|israel|ukraine|yemen|houthi)\b/i, /\bmilitary\b/i, /\bsanctions?\b/i, /\battack\w*\b/i, /\bmissile\w*\b/i, /\bconflict\b/i],
+    match: [/\bwar\b/i, /\bstrikes?\b.{0,24}\b(?:iran|russia|israel|ukraine|yemen|houthi)\b/i, /\biran\b.{0,12}\bstrikes?\b/i, /\bmilitary\b/i, /\bsanctions?\b/i, /\battack\w*\b/i, /\bmissile\w*\b/i, /\bconflict\b/i],
     why: 'Conflict bids energy and defence, and drives capital into safe havens.',
     instruments: [['CL=F', 1], ['NG=F', 1], ['GC=F', 1], ['^VIX', 1], ['DX-Y.NYB', 1], ['^GSPC', -1]],
     sectors: [['Defense', 1], ['Energy', 1], ['Cons. Disc.', -1]],
@@ -181,14 +181,14 @@ export const RULES = [
     sectors: [['Software', 1], ['AI / Data', 1], ['Fintech', 1]],
   },
   {
-    id: 'crypto-move', theme: 'CRYPTO', weight: 2,
+    id: 'crypto-move', theme: 'CRYPTO', weight: 2, follow: true,
     match: [/\bbitcoin\b/i, /\bethereum\b/i, /\bcrypto\b/i, /\bstablecoin\b/i, /\bspot etf\b/i, /\bdigital assets?\b/i],
     why: 'Crypto trades as the highest-beta expression of risk appetite and of expected liquidity.',
     instruments: [['BTC-USD', 1]],
     sectors: [['Fintech', 1]],
   },
   {
-    id: 'ai-capex', theme: 'AI', weight: 2,
+    id: 'ai-capex', theme: 'AI', weight: 2, follow: true,
     match: [/\bai\b.{0,30}\b(?:capex|spending|investment|data cent\w+|buildout)\b/i, /\bchips?\b.{0,24}\b(?:demand|export|ban|restriction)\w*/i, /\bsemiconductors?\b/i, /\bnvidia\b/i, /\bdata cent\w+\b/i],
     why: 'AI capital spending is the largest single earnings driver in the index right now, which makes it the largest concentration risk.',
     instruments: [['^NDX', 1], ['^GSPC', 1]],
@@ -209,7 +209,7 @@ export const RULES = [
     sectors: [],
   },
   {
-    id: 'gold-move', theme: 'ENERGY', weight: 2,
+    id: 'gold-move', theme: 'ENERGY', weight: 2, follow: true,
     match: [/\bgold (?:rose|rises|falls|fell|slips?|climbs?|jumps?|slides?|steadies|hits?)\b/i, /\bbullion\b/i, /\bprecious metals?\b/i, /\bsilver (?:rose|rises|falls|fell|jumps?)\b/i],
     why: 'Gold is the clearest single read on real yields and on how much faith capital has in paper money.',
     instruments: [['GC=F', 1], ['SI=F', 1]],
@@ -223,7 +223,7 @@ export const RULES = [
     sectors: [],
   },
   {
-    id: 'global-equities', theme: 'EARNINGS', weight: 1,
+    id: 'global-equities', theme: 'EARNINGS', weight: 1, follow: true,
     match: [/\bnikkei\b/i, /\bhang seng\b/i, /\bftse\b/i, /\bdax\b/i, /\bcac\b/i, /\bstoxx\b/i, /\bshanghai composite\b/i, /\bs&p 500\b/i, /\bnasdaq\b/i, /\bdow\b/i, /\bstock (?:funds?|markets?)\b.{0,20}\b(?:up|rose|rises|gain)\w*/i],
     why: 'Overseas indices lead the US open; the overnight session is where the tone is usually set.',
     instruments: [['^GSPC', 1], ['^NDX', 1]],
@@ -259,7 +259,7 @@ export const RULES = [
     sectorWhy: 'Cheaper or faster-permitted power is a direct input subsidy for data centres.',
   },
   {
-    id: 'china', theme: 'CHINA', weight: 2,
+    id: 'china', theme: 'CHINA', weight: 2, follow: true,
     match: [/\bchina\b/i, /\bbeijing\b/i, /\byuan\b/i, /\brenminbi\b/i, /\bpboc\b/i],
     why: 'China sets the marginal bid for industrial commodities, which is why the Australian dollar trades as a proxy for it.',
     instruments: [['AUDUSD=X', 1], ['CL=F', 1]],
@@ -396,6 +396,60 @@ export function classify(title, summary = '') {
   return hits;
 }
 
+// ─── WHAT THE HEADLINE SAYS ──────────────────────────────────
+// A rule knows what a kind of news usually does. The headline may say outright
+// what happened ("bitcoin slides"), and then the headline wins.
+const ROSE = String.raw`up|ris(?:e|es|en|ing)|rose|gain(?:s|ed|ing)?|climb(?:s|ed|ing)?|jump(?:s|ed|ing)?|surg(?:e|es|ed|ing)|rall(?:y|ies|ied|ying)|soar(?:s|ed|ing)?|rebound(?:s|ed|ing)?|bounc(?:e|es|ed|ing)|advanc(?:e|es|ed|ing)|recover(?:s|ed|ing|y)?|comeback|higher|record highs?|all-time highs?|best|strong(?:er|est)?|strengthen(?:s|ed)?|lift(?:s|ed)?|boost(?:s|ed)?`;
+const FELL = String.raw`down|fall(?:s|en|ing)?|fell|drop(?:s|ped|ping)?|slid(?:e|es|ing)?|slip(?:s|ped|ping)?|sink(?:s|ing)?|sank|plung(?:e|es|ed|ing)|tumbl(?:e|es|ed|ing)|slump(?:s|ed|ing)?|declin(?:e|es|ed|ing)|retreat(?:s|ed|ing)?|eas(?:e|es|ed|ing)|crash(?:es|ed|ing)?|loss(?:es)?|los(?:e|es|ing)|lost|lower|record lows?|worst|weak(?:er|est|ens|ened|ness)?|sell-?off|selloff|rout|flunk(?:s|ed)?`;
+const MOVE = new RegExp(`\\b(?:(${ROSE})|(${FELL}))\\b`, 'gi');
+const NAMED = {
+  'BTC-USD': /\b(?:bitcoin|btc)\b/i,
+  'GC=F': /\b(?:gold|bullion)\b/i,
+  'SI=F': /\bsilver\b/i,
+  'CL=F': /\b(?:oil|crude|brent|wti)\b/i,
+  'NG=F': /\b(?:natural|europe(?:an)?) gas\b/i,
+  '^GSPC': /(?<!(?:asian?|europe(?:an)?|china|chinese|japan(?:ese)?|emerging|bank|chip|energy|tech) )\b(?:stocks|equities|wall street)\b|\bs&p 500\b(?! (?:stock|performer|compan|member))/i,
+  '^NDX': /(?<!(?:asian?|europe(?:an)?|china|chinese|japan(?:ese)?|emerging|bank|energy) )\b(?:stocks|equities|wall street)\b|\bnasdaq\b(?! (?:stock|performer|compan|member))/i,
+  '^TNX': /\b(?:treasury|bond|10-year(?: treasury)?) yields?\b/i,
+  'DX-Y.NYB': /(?<!(?:australian|canadian|zealand|hong kong|singapore) )\bdollar\b/i,
+  'EURUSD=X': /\beuro\b/i,
+  'GBPUSD=X': /\b(?:sterling|british pound)\b/i,
+  'AUDUSD=X': /\b(?:aussie|australian) dollar\b/i,
+};
+const plain = t => t
+  .replace(/\b(?:pares?|pared|trims?|trimmed|erases?|erased|gives? up|gave up)\b.{0,16}\b(?:gains?|rally)\b.*/i, 'falls')
+  .replace(/\b(?:pares?|pared|trims?|trimmed|erases?|erased)\b.{0,16}\b(?:loss(?:es)?|declines?|drop)\b.*/i, 'rises')
+  .replace(/\b(?:from|off|below)\b(?: \S+){0,2} (?:highs?|peaks?|lows?)\b/gi, '');
+
+/** What the headline itself says each market did: { 'BTC-USD': -1 } for "bitcoin slides". */
+export function saidOf(title) {
+  const out = {};
+  for (const part of String(title).split(/[,;:?!]|\.\s|\s(?:as|while|after|amid|but|despite|following|when|before)\s/i)) {
+    const t = plain(part); if (/\b(?:not|fails?|failed|never|unlikely)\b/i.test(t)) continue;
+    for (const [sym, re] of Object.entries(NAMED)) {
+      const m = re.exec(t); if (!m || sym in out) continue;
+      // The first move after the name, or one right before it ("weaker dollar")
+      const end = m.index + m[0].length, all = [...t.matchAll(MOVE)];
+      const hit = all.find(x => x.index >= end) || all.findLast(x => x.index < m.index && /^(?:\s\S+)?\s$/.test(t.slice(x.index + x[0].length, m.index)));
+      if (hit) out[sym] = hit[1] ? 1 : -1;
+    }
+  }
+  return out;
+}
+
+const GOOD = new RegExp(`\\b(?:${ROSE}|deals?|stimulus|approv\\w+|expands?|growth|beats?|optimism)\\b`, 'i');
+const BAD = new RegExp(`\\b(?:${FELL}|curbs?|restrict\\w*|bans?|block(?:s|ed)?|sanctions?|tensions?|crackdown|tariffs?|contracts|shrinks?|slowdown|scandal|probe|hack|crisis|uncertainty|tumultuous|takes down)\\b`, 'i');
+/** Good or bad news on the whole. 0 when the headline says both, or neither. */
+export function toneOf(title) { const t = plain(title); return GOOD.test(t) - BAD.test(t); }
+
+/** The markets one story points at, with the ones its headline names first. */
+export function pointsTo(title, rules) {
+  const said = saidOf(title), tone = toneOf(title), sum = {};
+  for (const rule of rules) for (const [sym, dir] of rule.instruments) sum[sym] = (sum[sym] || 0) + (rule.follow ? dir * tone : dir);
+  const rest = Object.entries(sum).filter(([sym, v]) => !(sym in said) && v).map(([sym, v]) => [sym, Math.sign(v)]);
+  return [...Object.entries(said), ...rest];
+}
+
 // Net direction per instrument and per sector across a set of articles.
 //
 // Returns scores normalised to -1..1 plus the article count behind each, so a
@@ -404,25 +458,27 @@ export function aggregateImpact(articles) {
   const inst = {}, sect = {}, themes = {};
 
   for (const a of articles) {
+    const said = saidOf(a.title || ''), tone = toneOf(a.title || '');
     for (const { rule, strength } of a.hits || []) {
       const w = rule.weight * strength;
       themes[rule.theme] = (themes[rule.theme] || 0) + w;
 
-      for (const [sym, dir] of rule.instruments) {
+      for (const [sym, usual] of rule.instruments) {
+        const dir = said[sym] ?? (rule.follow ? usual * tone : usual);
         inst[sym] = inst[sym] || { score: 0, weight: 0, articles: new Set(), reasons: new Map() };
         inst[sym].score += dir * w;
         inst[sym].weight += w;
         inst[sym].articles.add(a.id);
-        if (!inst[sym].reasons.has(rule.id)) inst[sym].reasons.set(rule.id, { dir, why: rule.why, theme: rule.theme });
+        const why = inst[sym].reasons.get(rule.id) || { dir: 0, why: rule.why, theme: rule.theme }; why.dir += dir; inst[sym].reasons.set(rule.id, why);
       }
-      for (const [s, dir] of rule.sectors) {
+      for (const [s, usual] of rule.sectors) {
+        const dir = rule.follow ? usual * tone : usual;
         sect[s] = sect[s] || { score: 0, weight: 0, articles: new Set(), reasons: new Map() };
         sect[s].score += dir * w;
         sect[s].weight += w;
         sect[s].articles.add(a.id);
-        if (!sect[s].reasons.has(rule.id)) {
-          sect[s].reasons.set(rule.id, { dir, why: rule.sectorWhy || rule.why, theme: rule.theme });
-        }
+        const why = sect[s].reasons.get(rule.id) || { dir: 0, why: rule.sectorWhy || rule.why, theme: rule.theme };
+        why.dir += dir; sect[s].reasons.set(rule.id, why);
       }
     }
   }
@@ -432,7 +488,7 @@ export function aggregateImpact(articles) {
     bias: v.weight ? v.score / v.weight : 0,   // -1..1
     weight: v.weight,
     articles: v.articles.size,
-    reasons: [...v.reasons.values()],
+    reasons: [...v.reasons.values()].map(x => ({ ...x, dir: Math.sign(x.dir) })),
   })).sort((a, b) => Math.abs(b.bias) * b.weight - Math.abs(a.bias) * a.weight);
 
   return {

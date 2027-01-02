@@ -169,7 +169,7 @@ export function assemble(results, quotes, { hours = 48, max = 160 } = {}) {
   classified.sort((a, b) => (b.ts || 0) - (a.ts || 0));
   const kept = classified.slice(0, max);
 
-  const impact = aggregateImpact(kept.map(a => ({ id: a.id, hits: a._hits })));
+  const impact = aggregateImpact(kept.map(a => ({ id: a.id, title: a.title, hits: a._hits })));
   const flow = moneyFlow(quotes);
 
   for (const a of kept) delete a._hits;

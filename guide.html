@@ -79,9 +79,10 @@ document.querySelectorAll('.gd-prog i').forEach((e, i) => e.classList.toggle('on
 document.getElementById('gd-n').textContent = n ? n + ' of 5 done' : 'Five short steps';
 document.querySelectorAll('[data-go]').forEach(a => { a.onclick = () => { try { localStorage.setItem('tf_lab_go', a.dataset.go); } catch {} }; });
 document.querySelectorAll('[data-draw]').forEach(e => { e.innerHTML = window.setupSvg(e.dataset.draw); });
+const { lean } = await import('./viz.js');
 const box = document.getElementById('gd-lean');
 try {
-  const r = await fetch('/api/board?k=BTCUSD').then(r => r.json()), up = r.lean > 0, s = r.verdict === 'NEUTRAL' ? '' : up ? 'up' : 'down', a = r.results.filter(x => x.rating), same = a.filter(x => Math.sign(x.rating.score) === Math.sign(r.lean)).length;
+  const r = await fetch('/api/board?k=BTCUSD').then(r => r.json()), up = r.lean > 0, s = r.verdict === 'NEUTRAL' ? '' : up ? 'up' : 'down', a = r.results.filter(x => x.rating), same = a.filter(x => lean(x.rating.score) === (up ? 'up' : 'down')).length;
   box.innerHTML = `<b>Bitcoin right now</b><strong class="${s && 'tf-' + s}">${!s ? 'No clear direction' : (r.verdict.includes('STRONG') ? 'Strongly ' : 'Leaning ') + s}</strong><div class="gd-bar"><i class="${s}" style="left:${50 + Math.min(0, r.lean) * 50}%;width:${Math.max(2, Math.abs(r.lean) * 50)}%"></i></div><div class="gd-ends"><span>Down</span><span>${same} of ${a.length} timeframes agree</span><span>Up</span></div>`;
 } catch { box.innerHTML = '<p style="margin:0">Live prices did not load. The Scan button still works.</p>'; }
 </script>
