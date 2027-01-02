@@ -69,7 +69,7 @@ function go(k, tf) {
 function handoff() {
   const g = load('tf_lab_go', null); if (!g || !$('page-chart').classList.contains('active')) return false;
   localStorage.removeItem('tf_lab_go'); mine = load('tf_my_bots', []); made = mine.map(makeBot);
-  if (g.bot) botId = g.bot; if (g.tab === 'make') editBot(g.edit ? mine.find(m => m.id === g.edit) : null);
+  if (g.bot) botId = g.bot; if (g.tab === 'make') editBot(g.edit ? mine.find(m => m.id === g.edit) : g.draft || null);
   tab = ''; save('tf_lab_open', g.tab); if (g.k) go(g.k, g.tf); else open(g.tab); return true;
 }
 // Another device changed something: use the new copy

@@ -5117,36 +5117,78 @@ body.light .profile-field-row{background:rgba(0,0,0,0.03);border-color:rgba(0,0,
 
       <section class="u-tick" id="u-tick" aria-label="Live prices"></section>
 
-      <section class="u-deck" id="u-deck">
-        <div class="u-in"><div class="u-today" id="u-today" hidden></div></div>
-        <h2>The market right now</h2>
-        <p id="fl-sum" aria-live="polite">Checking 14 markets…</p>
-        <div class="u-in u-grid">
-          <article class="u-card w7"><div class="u-top"><h3>Live chart</h3><a id="u-open" href="./#chart">Open the chart</a></div><div id="fl-stage" style="display:contents"><p class="u-load">Finding the clearest market…</p></div></article>
-          <article class="u-card w5"><div class="u-top"><h3>Market trends</h3><a href="./#chart">Scan a market</a></div><p class="u-note">The bar is the bigger trend, from one minute to one week. The number is today only, so the two can disagree.</p><div class="u-axis"><span class="tf-down">Down</span><span class="tf-up">Up</span><em>Today</em></div><div id="fl-cols"></div></article>
-          <article class="u-card"><div class="u-top"><h3>Next big news</h3><a href="news.html">All news</a></div><div id="h-cal"><p class="u-load">Loading…</p></div></article>
-          <article class="u-card"><div class="u-top"><h3>Strongest stocks</h3><a href="picks.html">All stocks</a></div><div id="h-stocks"><p class="u-load">Loading…</p></div></article>
-          <article class="u-card"><div class="u-top"><h3>Learn</h3><a href="strategy.html">All strategies</a></div><a class="u-learn" href="strategy.html"><span data-draw="trend"></span><b>Buy the dip in a rising market</b></a><a class="u-row" href="strategy.html"><b>How the market score works</b><small>4 steps</small></a><a class="u-row" href="./#strategies"><b>Strategies you can copy</b><small>With code</small></a><a class="u-row" href="./#bots"><b>Set up a trading bot</b><small>5 guides</small></a></article>
-          <article class="u-card u-join" id="u-join" hidden><div><h3>Members get the rest</h3><p>All 14 market scores, every bot and backtest, the news calendar, stock rankings and the community.</p></div><a class="tf-btn" href="join.html">See what you get for $9 a month</a></article>
-          <article class="u-card u-true"><div><h3 id="h-test-head">We tested our market score on past trades</h3><p id="h-verdict"></p><a href="strategy.html#results">See the full test</a></div><div id="h-curve"></div></article>
+      <div class="d-in"><div class="u-today" id="u-today" hidden></div></div>
+
+      <section class="d-desk" id="d-desk">
+        <div class="d-in">
+          <h2 id="d-h">In testing, four bots turned $10,000 into $72,592</h2>
+          <p class="d-lead" id="d-sub">Watch every trade they took on real past prices. This is a test, not real money.</p>
+          <div class="d-term" id="d-term">
+            <div class="d-main">
+              <div class="d-tabs" id="d-tabs" role="group" aria-label="Market to watch"></div>
+              <canvas id="d-chart" role="img" aria-label="Daily candles with the trades the bots took. Green boxes show what a trade is after, red boxes show what it risks."></canvas>
+            </div>
+            <div class="d-side">
+              <p class="d-bal"><span>Bot account</span><b id="d-bal">$10,000</b></p>
+              <dl><div><dt>Just holding</dt><dd id="d-hold">$10,000</dd></div><div><dt>Trades won</dt><dd id="d-won">0</dd></div><div><dt>Open now</dt><dd id="d-on">0</dd></div></dl>
+              <h3>Last trades to close</h3>
+              <ul id="d-log"><li class="d-wait">Loading the trades…</li></ul>
+            </div>
+            <div class="d-acct">
+              <div class="d-bar"><button type="button" class="tf-btn small" id="d-play">Play</button><div class="d-speed" id="d-speed" role="group" aria-label="Speed"><button type="button" data-x="1" aria-pressed="true">1×</button><button type="button" data-x="3" aria-pressed="false">3×</button><button type="button" data-x="8" aria-pressed="false">8×</button></div><b id="d-date"></b><p><span class="k-bot">Bots</span><span class="k-hold">Just holding</span></p></div>
+              <div class="d-line"><canvas id="d-curve" aria-hidden="true"></canvas><input type="range" id="d-seek" step="1" aria-label="Move through the test"></div>
+            </div>
+          </div>
+          <details class="d-how"><summary>How we tested this, and what it can’t tell you</summary><ul id="d-how"></ul></details>
         </div>
       </section>
 
-      <section class="s-track" id="s-track">
-        <div class="s-stage">
-          <canvas class="s-sky" aria-hidden="true"></canvas>
-          <canvas class="s-land" aria-hidden="true"></canvas>
-          <canvas class="s-glit" aria-hidden="true"></canvas>
-          <div class="s-copy">
-            <h2>Six months of prices, from above</h2>
-            <a class="tf-btn" href="./#chart">Open the chart</a>
-          </div>
-          <div class="s-mks" id="s-mks"></div>
-          <div class="s-fin">
-            <h2>That mountain was a real chart</h2>
-            <p id="s-fin">So was every one you just flew over.</p>
-            <a class="tf-btn" href="./#chart=NAS100">Open this chart</a>
-          </div>
+      <section class="y-say">
+        <div class="d-in">
+          <h2>Say how you trade. Get a bot.</h2>
+          <p class="d-lead">Type your idea the way you’d text it to a friend. It turns into rules and runs on every day since 2019. Got a screenshot of a setup? The AI on the chart page reads pictures too.</p>
+          <form class="y-form" id="y-form"><textarea id="y-text" rows="2" maxlength="300" aria-label="How should the bot trade?" enterkeyhint="go" spellcheck="false"></textarea><button class="tf-btn">Test it</button></form>
+          <p class="y-err" id="y-err" role="status"></p>
+          <div class="y-try"><span>Or try one:</span><div id="y-try"></div></div>
+          <div class="y-out" id="y-out"></div>
+        </div>
+      </section>
+
+      <section class="o-odds">
+        <div class="d-in o-in">
+          <div><h2>A bot can lose most of its trades and still make money</h2>
+            <p class="d-lead">What matters is how big the wins are next to the losses. Each dot is one of our bots on one market. Above the line it made money, below it lost.</p>
+            <p class="o-fact up" id="o-good"></p><p class="o-fact down" id="o-bad"></p></div>
+          <div><div id="o-plot"></div><p class="o-say" id="o-say" aria-live="polite">Point at a dot, or tap it, to see which bot it is.</p></div>
+        </div>
+      </section>
+
+      <section class="k-risk">
+        <div class="d-in k-in">
+          <div class="k-plot"><div id="k-bars" role="img"></div></div>
+          <div><h2>Small bets survive bad streaks</h2>
+            <p class="d-lead">The worst losing streak in our test was <span id="k-n">17</span> trades in a row. Slide to see what that does to $10,000 at different bet sizes.</p>
+            <label class="k-slide"><span>Risk on each trade</span><b id="k-pct">1%</b><input type="range" id="k-risk" min="1" max="20" value="1"></label>
+            <dl><div><dt>Left after the streak</dt><dd id="k-left"></dd></div><div><dt>Gain needed to get back</dt><dd id="k-back"></dd></div></dl></div>
+        </div>
+      </section>
+
+      <section class="r-hours">
+        <div class="d-in">
+          <h2>Every market has a rush hour</h2>
+          <p class="d-lead">Brighter means it moves more in that hour, New York time. All four are busiest between 8 and 11 in the morning, which is when a breakout has something to break.</p>
+          <div id="r-grid"></div>
+          <p class="o-say" id="r-say" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <section class="e-end">
+        <canvas id="e-floor" aria-hidden="true"></canvas>
+        <div class="d-in">
+          <h2>Give a bot $10,000 of pretend money</h2>
+          <p class="d-lead">Use one of ours, copy one from the community, or make your own. It trades on live prices, and you see what it would have won or lost before you risk a real dollar.</p>
+          <div class="u-act" id="e-act"><button class="tf-btn" id="e-main">Sign up free</button><a class="tf-btn quiet" href="community.html">Browse community bots</a></div>
+          <div class="u-join" id="u-join" hidden><p>Members get every market score, every bot and backtest, the news calendar, stock rankings and the community.</p><a class="tf-btn" href="join.html">See what you get for $9 a month</a></div>
         </div>
       </section>
       </main>

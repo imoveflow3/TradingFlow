@@ -1,185 +1,48 @@
-// Fills the home page with live numbers. /api/board works the lean out with the
-// scanner's own maths (engine.js), so home and the scanner never disagree.
-import { STOCKS, scoreStock } from './stocks.js';
-import { candles, sparkline, equity, fmt, pct, dirClass, lean, esc } from './viz.js';
-import { startScene, startHero } from './home-scene.js';
+// Runs the home page: live prices, the snowboard chase and the sections under it (desk.js).
+// /api/board works the market lean out with the scanner's own maths (engine.js), and its hourly
+// candles are the hill the robot rides.
+import { fmt, pct, dirClass, esc } from './viz.js';
+import { startHero } from './home-scene.js';
+import { startDesk } from './desk.js';
 
 const $ = id => document.getElementById(id);
 const get = async url => { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); };
 
-// sym: price feed, key: chart page, short: wall label, name: in a sentence
-const MARKETS = [
-  ['EURUSD=X', 'EURUSD', 'EUR/USD', 'Euro / US dollar', 5],
-  ['GBPUSD=X', 'GBPUSD', 'GBP/USD', 'Pound / US dollar', 5],
-  ['AUDUSD=X', 'AUDUSD', 'AUD/USD', 'Australian / US dollar', 5],
-  ['NZDUSD=X', 'NZDUSD', 'NZD/USD', 'New Zealand / US dollar', 5],
-  ['USDJPY=X', 'USDJPY', 'USD/JPY', 'US dollar / yen', 3],
-  ['USDCHF=X', 'USDCHF', 'USD/CHF', 'US dollar / Swiss franc', 5],
-  ['USDCAD=X', 'USDCAD', 'USD/CAD', 'US / Canadian dollar', 5],
-  ['EURGBP=X', 'EURGBP', 'EUR/GBP', 'Euro / pound', 5],
-  ['EURJPY=X', 'EURJPY', 'EUR/JPY', 'Euro / yen', 3],
-  ['GBPJPY=X', 'GBPJPY', 'GBP/JPY', 'Pound / yen', 3],
-  ['HL:GOLD', 'XAUUSD', 'Gold', 'Gold', 2],
-  ['BTC-USD', 'BTCUSD', 'Bitcoin', 'Bitcoin', 0],
-  ['^GSPC', 'SPX500', 'S&P 500', 'S&P 500', 2],
-  ['^NDX', 'NAS100', 'Nasdaq', 'Nasdaq 100', 2],
-].map(([sym, key, short, name, dec]) => ({ sym, key, short, name, dec }));
-const LABEL = { '1W': 'Week', '1D': 'Day', '4H': '4h', '1H': '1h', '15M': '15m', '5M': '5m', '1M': '1m' };
+const KEYS = ['EURUSD', 'GBPUSD', 'AUDUSD', 'NZDUSD', 'USDJPY', 'USDCHF', 'USDCAD', 'EURGBP', 'EURJPY', 'GBPJPY', 'XAUUSD', 'BTCUSD', 'SPX500', 'NAS100'];
+// The price strip: feed, chart page, name, decimals
+const TICK = [['BTC-USD', 'BTCUSD', 'Bitcoin', 0], ['HL:GOLD', 'XAUUSD', 'Gold', 2], ['^GSPC', 'SPX500', 'S&P 500', 2], ['^NDX', 'NAS100', 'Nasdaq 100', 2], ['EURUSD=X', 'EURUSD', 'Euro / US dollar', 5], ['USDJPY=X', 'USDJPY', 'US dollar / yen', 3]];
 
-const found = {}, quotes = {};
-let picked = null, chosen = false, teaser = false;
-
-const STALE = 6 * 60e3, byKey = Object.fromEntries(MARKETS.map(m => [m.key, m]));
-const take = r => { const m = byKey[r?.k]; if (!m) return; found[m.key] = { ...r, m }; paint(m); };
-// Visitors get Bitcoin in full and only the names of the rest. The server decides that, not this page.
-function tease() { teaser = true; document.body.classList.add('tease'); $('u-join').hidden = false; $('fl-cols').append(...[...$('fl-cols').children].sort((a, b) => (b.dataset.k === 'BTCUSD') - (a.dataset.k === 'BTCUSD'))); }
-const one = m => get('/api/board?k=' + m.key).then(take);
-
-const side = r => r.verdict === 'NEUTRAL' ? '' : r.lean > 0 ? 'up' : 'down';
-const words = r => !side(r) ? 'No clear direction' : (r.verdict.includes('STRONG') ? 'Strongly ' : 'Leaning ') + side(r);
-
-function buildWall() {
-  $('fl-cols').innerHTML = MARKETS.map(m => `<button class="fl-m" data-k="${m.key}" aria-pressed="false" aria-label="${esc(m.name)}, checking" style="--m1:${money(m.key)[0]}">${coins(m.key)}<b>${esc(m.short)}</b><span><i></i></span><small>…</small></button>`).join('');
-  $('fl-cols').onclick = e => {
-    const b = e.target.closest('.fl-m');
-    if (b && found[b.dataset.k]?.locked) { tfPay.join('chart'); return; }
-    if (!b || !found[b.dataset.k]) return;
-    chosen = true; show(b.dataset.k);
-    const box = $('fl-stage').parentElement;
-    if (box.getBoundingClientRect().bottom < 200) box.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-  };
-}
-
-function paint(m) {
-  const b = document.querySelector(`.fl-m[data-k="${m.key}"]`), r = found[m.key], q = quotes[m.sym], small = b.querySelector('small');
-  if (r?.locked) { b.classList.add('lock'); small.textContent = 'Locked'; small.className = ''; b.setAttribute('aria-label', m.name + ', members only'); return; }
-  small.textContent = q ? pct(q.changePct) : '–';
-  small.className = q ? dirClass(q.changePct) : '';
-  if (!r) return;
-  b.style.setProperty('--a', (50 + Math.min(0, r.lean) * 50).toFixed(1));
-  b.style.setProperty('--b', (50 + Math.max(0, r.lean) * 50).toFixed(1));
-  b.classList.remove('up', 'down');
-  if (side(r)) b.classList.add(side(r));
-  b.setAttribute('aria-label', `${m.name}: ${words(r).toLowerCase()}${q ? ', ' + pct(q.changePct) + ' today' : ''}`);
-}
-
-function show(key) {
-  picked = key;
-  document.querySelectorAll('.fl-m').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === key));
-  const r = found[key], m = r.m, q = quotes[m.sym], s = side(r);
-  wear($('u-deck'), m.key);
-  $('fl-stage').innerHTML = `<div class="u-pick"><b>${coins(m.key)}${esc(m.name)}${q ? ` ${fmt(q.price, m.dec)}` : ''}</b><strong class="${s ? 'tf-' + s : ''}">${words(r)}</strong></div>
-    ${candles(r.hour, { ...(innerWidth < 769 ? { w: 420, h: 270, bars: 36 } : { w: 760, h: 470, bars: 64 }), dec: m.dec, label: `${m.name} ${r.hourly ? 'hourly' : 'daily'} chart` })}
-    <div class="u-tfs">${r.results.map(x => { const v = x.rating?.score ?? 0, d = lean(v); return `<div class="${d}">${LABEL[x.tf]}<small>${d ? d[0].toUpperCase() + d.slice(1) : x.rating ? 'Flat' : '–'}</small></div>`; }).join('')}</div>`;
-  $('u-open').href = './#chart=' + m.key;
-}
-
-function summary() {
-  const all = Object.values(found).filter(r => !r.locked);
-  if (teaser && all.length) { $('fl-sum').textContent = 'Bitcoin is open to everyone. Members see all 14 markets.'; show('BTCUSD'); return; }
-  if (!all.length) { $('fl-sum').textContent = 'Live prices did not load. Refresh to try again.'; $('fl-stage').innerHTML = '<p class="u-load">No live prices right now. Refresh to try again.</p>'; return; }
-  const up = all.filter(r => side(r) === 'up').length, down = all.filter(r => side(r) === 'down').length, calm = all.length - up - down;
-  const top = all.reduce((a, b) => Math.abs(b.lean) > Math.abs(a.lean) ? b : a);
-  const parts = [[down, 'down'], [up, 'up']].sort((a, b) => b[0] - a[0]).map(([n, w]) => `${n} lean${n === 1 ? 's' : ''} ${w}`);
-  $('fl-sum').textContent = `Of ${all.length} markets, ${parts.join(', ')}${calm ? ` and ${calm} can’t decide` : ''}. ` + (side(top) ? `${top.m.name} has the clearest direction: ${side(top)}.` : 'Nothing has a clear direction.');
-  show(chosen && found[picked] ? picked : top.m.key);
-}
+const found = {}, STALE = 6 * 60e3;
+let teaser = false;
+const take = r => { if (KEYS.includes(r?.k)) found[r.k] = r; };
+// Visitors who have not joined, once the paywall is on. The server decides that, not this page.
+function tease() { teaser = true; document.body.classList.add('tease'); $('u-join').hidden = false; $('e-act').hidden = true; }
 
 async function prices() {
   try {
-    const first = !Object.keys(quotes).length;
-    Object.assign(quotes, (await get('/api/quotes?symbols=' + encodeURIComponent(MARKETS.map(m => m.sym).join(',')))).quotes);
-    MARKETS.forEach(paint);
-    if (first && picked) show(picked); // the chart can arrive before its price
-    rangeLabels();
-    $('u-tick').innerHTML = ['BTCUSD', 'XAUUSD', 'SPX500', 'NAS100', 'EURUSD', 'USDJPY'].map(k => { const m = MARKETS.find(x => x.key === k), q = quotes[m.sym]; return q ? `<a href="./#chart=${k}" style="--m1:${money(k)[0]}"><span>${coins(k)}${esc(m.name)}</span><b>${fmt(q.price, m.dec)}</b><em class="${dirClass(q.changePct)}">${pct(q.changePct)}</em></a>` : ''; }).join('');
-  } catch { /* the lean still shows without today's change */ }
+    const { quotes } = await get('/api/quotes?symbols=' + encodeURIComponent(TICK.map(m => m[0]).join(',')));
+    $('u-tick').innerHTML = TICK.map(([sym, k, name, dec]) => { const q = quotes[sym]; return q ? `<a href="./#chart=${k}" style="--m1:${money(k)[0]}"><span>${coins(k)}${esc(name)}</span><b>${fmt(q.price, dec)}</b><em class="${dirClass(q.changePct)}">${pct(q.changePct)}</em></a>` : ''; }).join('');
+  } catch { /* the strip keeps what it had */ }
 }
 
-// One request brings every market. Only the ones that have aged are asked for again.
+// One request brings every market. Only the ones that have aged are asked for again, which also
+// keeps the scores on the chart page fresh.
 async function wall() {
   const { rows, teaser: part } = await get('/api/board').catch(() => ({ rows: [] }));
   if (part && !teaser) tease();
-  rows.forEach(take);
-  // A market the server has not worked out yet is still locked for visitors
-  if (teaser) MARKETS.forEach(m => { if (m.key !== 'BTCUSD' && !found[m.key]) take({ k: m.key, locked: true, day: [] }); });
-  if (rows.length) { summary(); ranges(); ride(); }
-  const old = MARKETS.filter(m => !found[m.key]?.locked && !(Date.now() - found[m.key]?.at < STALE)), was = Object.keys(found).length;
-  await Promise.all(Array.from({ length: 4 }, async () => { for (let m; (m = old.shift());) await one(m).catch(() => {}); }));
-  if (!rows.length || Object.keys(found).length > was) ranges();
-  summary(); ride();
+  rows.forEach(take); if (rows.length) ride();
+  const old = KEYS.filter(k => !(teaser && k !== 'BTCUSD') && !found[k]?.locked && !(Date.now() - found[k]?.at < STALE));
+  await Promise.all(Array.from({ length: 4 }, async () => { for (let k; (k = old.shift());) await get('/api/board?k=' + k).then(take).catch(() => {}); }));
+  ride();
 }
 
-async function stocks() {
-  try {
-    const { series } = await get('/api/closes?symbols=' + ['SPY', ...STOCKS.map(s => s[0])].join(','));
-    const spy = series.SPY, spy3m = (spy.c.at(-1) / spy.c.at(-64) - 1) * 100;
-    const rows = STOCKS.filter(s => series[s[0]] && spy.t - series[s[0]].t < 5 * 86400).map(s => scoreStock(s, series[s[0]], spy3m)).sort((a, b) => b.n - a.n || b.m3 - a.m3).slice(0, 5);
-    $('h-stocks').innerHTML = rows.map(r => `<a class="u-row st" href="picks.html"><div><b>${esc(r.name.replace(/,? (Inc\.?|Holdings|Co\.|Corp\.?|Corporation|Ltd\.?)$/, ''))}</b><small>${r.t}, ${r.n}/7 checks</small></div>${sparkline(r.c.slice(-64), { label: r.t + ', last three months' })}<em class="${dirClass(r.m3)}">${(r.m3 >= 0 ? '+' : '−') + Math.abs(r.m3).toFixed(1)}%</em></a>`).join('') + '<p class="u-next"><small>Change over the last three months.</small></p>';
-  } catch (e) { if (/ 402$/.test(e.message)) return; $('h-stocks').innerHTML = '<p class="tf-err">Stock prices did not load. Refresh to try again.</p>'; }
-}
-
-const MONEY = { USD: 'the US dollar', EUR: 'the euro', GBP: 'the pound', JPY: 'the yen', CHF: 'the Swiss franc', CAD: 'the Canadian dollar', AUD: 'the Australian dollar', NZD: 'the New Zealand dollar', CNY: 'the Chinese yuan' };
-let nextAt = 0;
-function countdown() {
-  const el = $('fl-count'); if (!el) return;
-  const min = Math.max(0, Math.ceil((nextAt - Date.now()) / 60000)), d = Math.floor(min / 1440), h = Math.floor(min / 60) % 24, u = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-  el.textContent = !min ? 'Out now' : 'In ' + (d ? `${u(d, 'day')} ${u(h, 'hour')}` : h ? `${u(h, 'hour')} ${min % 60} min` : u(min, 'minute'));
-}
-async function calendar() {
-  try {
-    const { events } = await get('/api/calendar').catch(() => get('data/calendar.json'));
-    const next = events.map(e => ({ ...e, t: Date.parse(e.date) })).filter(e => e.t > Date.now() && e.impact !== 'Holiday');
-    const rank = { High: 0, Medium: 1 }, by = e => rank[e.impact] ?? 2;
-    const [big, ...rest] = next.sort((a, b) => by(a) - by(b) || a.t - b.t).slice(0, 5);
-    if (!big) { $('h-cal').innerHTML = `<p class="u-load">Nothing big is left on this week’s calendar.</p>`; return; }
-    const when = t => new Date(t).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
-    const moves = e => MONEY[e.country] ? 'Can move ' + MONEY[e.country] : esc(e.country);
-    nextAt = big.t;
-    $('h-cal').innerHTML = `<div class="u-count u-num" id="fl-count"></div><p class="u-next"><b>${esc(big.title)}</b>, ${when(big.t)} your time. ${moves(big)}.</p>
-      ${rest.sort((a, b) => a.t - b.t).map(e => `<a class="u-row" href="news.html"><div><b>${esc(e.title)}</b><small>${moves(e)}</small></div><em>${when(e.t)}</em></a>`).join('')}`;
-    countdown();
-  } catch (e) { if (/ 402$/.test(e.message)) return; $('h-cal').innerHTML = `<p class="u-load">The calendar did not load. Refresh to try again.</p>`; }
-}
-
-async function test() {
-  try {
-    const b = await get('data/backtest.json'), o = b.overall, win = Math.round(o.win * 100), lost = o.avgR < 0;
-    $('h-test-head').textContent = lost ? `Our market score won ${win}% of its trades and still lost money` : `Our market score won ${win}% of its trades and made money`;
-    $('h-verdict').textContent = `We tested it on ${o.n.toLocaleString()} past trades. ` + (lost ? `The losses were bigger than the wins. Use Scan on the chart to see which way a market leans, not as a signal to copy.` : 'Past results do not promise future ones.');
-    $('h-curve').innerHTML = equity(b.curve, innerWidth < 769 ? { w: 420, h: 240 } : { w: 700, h: 220 });
-  } catch { $('h-verdict').textContent = 'The test results did not load.'; }
-}
-
-document.querySelectorAll('[data-draw]').forEach(e => { e.innerHTML = window.setupSvg(e.dataset.draw); });
-
-// The mountains, far to near: six months of daily closes for three markets
-const RANGES = ['NAS100', 'XAUUSD', 'BTCUSD'].map(k => MARKETS.find(m => m.key === k));
-const plain = { EURUSD: 'Euro', GBPUSD: 'Pound' };
-$('s-mks').innerHTML = [...RANGES].reverse().map(m => `<div class="s-mk" data-k="${m.key}" style="--m1:${money(m.key)[0]}"><h2>${esc(plain[m.key] || m.short)}</h2><p></p></div>`).join('');
-const fly = startScene($('s-track')), hero = startHero($('s-open'));
-function rangeLabels() {
-  for (const m of RANGES) {
-    const q = quotes[m.sym], el = document.querySelector(`.s-mk[data-k="${m.key}"] p`);
-    if (q) el.innerHTML = `<b>${fmt(q.price, m.dec)}</b><em class="${dirClass(q.changePct)}">${pct(q.changePct)} today</em>`;
-  }
-  const q = quotes['^NDX'];
-  if (q) $('s-fin').textContent = `This is the Nasdaq over the last six months, now at ${fmt(q.price, 2)}.`;
-}
-let flying = false;
-function ranges() {
-  if (flying) return;
-  const rows = RANGES.map(m => { const c = found[m.key]?.day || [], lo = Math.min(...c), hi = Math.max(...c); return c.length > 20 ? { v: c.map(v => (v - lo) / (hi - lo || 1)), lo, hi, fmt: v => fmt(v, m.dec) } : null; });
-  // The flight names each range, so it only runs when all three are real
-  if (rows.every(Boolean)) { flying = true; fly(rows); $('s-track').classList.remove('flat'); }
-  else if (Object.keys(found).length > 10 || !Object.keys(found).length) { $('s-track').classList.add('flat'); fly(rows.filter(Boolean)); }
-}
+const hero = startHero($('s-open'));
 // The chase: a robot snowboarding down the cleanest real drop on the board, and the first thing on the page.
 // A still (chase.webp) is there at once and a clip of it (chase.mp4, started in index.html) plays within moments. The live one is built meanwhile and takes over.
 const here = !!$('s-open').clientWidth, lite = navigator.connection?.saveData, fetchChase = () => Promise.all([import('./chase.js'), fetch('crew.bin?v=3').then(r => { if (!r.ok) throw Error('crew ' + r.status); return r.arrayBuffer(); })]);
 let parts = here && !lite ? fetchChase() : null, riding = false, waiting = null; parts?.catch(() => {});
 async function ride() {
-  const rows = Object.values(found).filter(r => r.hourly !== false && r.hour?.o).map(r => ({ k: r.m.key, hour: r.hour }));
+  const rows = Object.values(found).filter(r => r.hourly !== false && r.hour?.o).map(r => ({ k: r.k, hour: r.hour }));
   if (riding || !rows.length || lite) return;
   // On another page of the site: wait until they come home
   if (!$('s-open').clientWidth) { waiting ||= new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); waiting = null; ride(); } }); waiting.observe($('s-open')); return; }
@@ -191,7 +54,11 @@ async function ride() {
     dress(clothes); const c = await startChase(box); await c.course(hour, drop); hero(c); requestAnimationFrame(() => { box.classList.add('on'); setTimeout(() => { const v = box.querySelector('video'); if (v) { v.pause(); URL.revokeObjectURL(v.src); v.remove(); } }, 600); });
   } catch (e) { console.warn('chase', e.message); box.querySelector('canvas')?.remove(); }
 }
-buildWall(); prices(); wall(); stocks(); calendar(); test();
+// The last button does whatever the first one does: sign up, join, or open the chart
+const main = $('hero-main-btn'), end = $('e-main'), match = () => { end.textContent = main.textContent; };
+end.onclick = () => main.click(); match(); new MutationObserver(match).observe(main, { childList: true, characterData: true, subtree: true });
+
+prices(); wall(); startDesk();
 const live = () => !document.hidden && $('page-home').classList.contains('active');
-setInterval(() => { if (live()) prices(); countdown(); }, 60000);
+setInterval(() => { if (live()) prices(); }, 60000);
 setInterval(() => { if (live()) wall(); }, 300000);
